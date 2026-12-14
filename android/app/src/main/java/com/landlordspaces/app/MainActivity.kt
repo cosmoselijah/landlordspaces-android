@@ -29,6 +29,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Architecture
+import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Handshake
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.AddBox
 import androidx.compose.material.icons.outlined.AddBox
@@ -180,9 +188,10 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     var bQuery by remember { mutableStateOf("") }
     val compare = remember { mutableStateListOf<Listing>() }
     var unreadMsgs by remember { mutableIntStateOf(0) }
+    var unreadNotes by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         while (true) {
-            online { repo.home() }.onSuccess { unreadMsgs = it.optJSONObject("kpi")?.optInt("unread_messages") ?: 0 }
+            online { repo.home() }.onSuccess { unreadMsgs = it.optJSONObject("kpi")?.optInt("unread_messages") ?: 0; unreadNotes = it.optJSONObject("kpi")?.optInt("unread_notifications") ?: 0 }
             delay(30000)
         }
     }
@@ -254,6 +263,19 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     BackHandler(enabled = stack.isEmpty() && dest != homeOf(env)) { pick(homeOf(env)) }
 
     val badges = mapOf("messages" to unreadMsgs)
+    // With the full sidebar the page sits to the right of it, so screens split their own width evenly instead of at the hinge.
+    val fullSide = size == WidthClass.Expanded
+    val paneHinge = if (fullSide) null else hinge
+    val sideLinks = listOf(
+        SideLink(Icons.Outlined.Groups, "Tenants") { push(TenantsRoute) },
+        SideLink(Icons.Outlined.Handshake, "Connect (Services)") { openWeb("Landlordspaces Connect", "/connect") },
+        SideLink(Icons.Outlined.Shield, "Deals & Deposits") { push(DealsRoute) },
+        SideLink(Icons.Outlined.Savings, "Rent Finance") { openWeb("Rent Finance", "/account/rent-savings") },
+        SideLink(Icons.Outlined.Architecture, "Studio (Floor Plan)") { openWeb("Floor Plan Studio", "/account/studio") },
+        SideLink(Icons.Outlined.Notifications, "Notifications", unreadNotes) { push(NotificationsRoute) },
+        SideLink(Icons.Outlined.Insights, "Reports & Analytics") { openWeb("Property Analytics", "/account/analytics") },
+        SideLink(Icons.Outlined.Settings, "Settings") { push(SecurityRoute) },
+    )
     val content: @Composable () -> Unit = {
         Column(Modifier.fillMaxSize()) {
             val band = false // both environment home screens carry their own switch now
@@ -262,15 +284,16 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             val inner = if (band) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
             Box(Modifier.weight(1f).fillMaxWidth().then(inner)) {
                 when (dest) {
-                    "home" -> MarketHome(repo, size != WidthClass.Compact, hinge, env, { switchEnv(it) }, openListing, openBrowse, openWeb, { push(NotificationsRoute) }, openMessages, { pick("map") }, { go(Env.WORK, "money") })
-                    "search" -> SearchGlass(repo, size != WidthClass.Compact, hinge, bMarket, bCat, bQuery, openListing)
+                    "home" -> MarketHome(repo, size != WidthClass.Compact, paneHinge, env, { switchEnv(it) }, openListing, openBrowse, openWeb, { push(NotificationsRoute) }, openMessages, { pick("map") }, { go(Env.WORK, "money") },
+                        { push(DealsRoute) }, { go(Env.WORK, "properties") }, { go(Env.MARKET, "profile") })
+                    "search" -> SearchGlass(repo, size != WidthClass.Compact, paneHinge, bMarket, bCat, bQuery, openListing)
                     "map" -> ExploreMapScreen(repo, size != WidthClass.Compact, openListing)
                     "saved" -> SavedGlass(repo, size != WidthClass.Compact, openListing, { pick("search") })
-                    "overview" -> WorkHome(repo, size != WidthClass.Compact, hinge, env, { switchEnv(it) }, openListing, { pick("properties") }, { pick("money") }, { pick("messages") }, { push(NotificationsRoute) }, openWeb)
+                    "overview" -> WorkHome(repo, size != WidthClass.Compact, paneHinge, env, { switchEnv(it) }, openListing, { pick("properties") }, { pick("money") }, { pick("messages") }, { push(NotificationsRoute) }, openWeb)
                     "properties" -> ListScreen(session, repo, openWeb, { pick("overview") }, { push(NotificationsRoute) }, { push(AiRoute) }, openAccount, { pick("overview") })
-                    "money" -> WalletScreen(repo, size != WidthClass.Compact, openWeb, hinge)
+                    "money" -> WalletScreen(repo, size != WidthClass.Compact, openWeb, paneHinge)
                     "messages" -> MessagesGlass(repo, size != WidthClass.Compact) { push(ChatRoute(it)) }
-                    else -> ProfileGlass(repo, size != WidthClass.Compact, hinge, openWeb, { push(ProfileRoute) }, { push(SecurityRoute) }, { push(HelpRoute) }, { push(AiRoute) },
+                    else -> ProfileGlass(repo, size != WidthClass.Compact, paneHinge, openWeb, { push(ProfileRoute) }, { push(SecurityRoute) }, { push(HelpRoute) }, { push(AiRoute) },
                         { go(Env.MARKET, "saved") }, { push(NotificationsRoute) }, { go(Env.WORK, "money") },
                         { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() }, { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() })
                 }
@@ -289,7 +312,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         }
     } else {
         Row(Modifier.fillMaxSize().glassBackground()) {
-            GlassSideNav(env, dest, badges, size == WidthClass.Expanded && hinge == null, { pick(it) }, { switchEnv(it) })
+            GlassSideNav(env, dest, badges, fullSide, { pick(it) }, { switchEnv(it) }, if (fullSide) sideLinks else emptyList())
             Box(Modifier.weight(1f).fillMaxHeight()) { content() }
         }
     }

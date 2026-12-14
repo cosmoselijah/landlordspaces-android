@@ -182,7 +182,11 @@ private fun NavItem(d: NavDest, on: Boolean, badge: Int, modifier: Modifier, onC
 
 /** Tablets and unfolded foldables: a floating glass rail (Medium) or a glass sidebar with labels (Expanded). */
 @Composable
-fun GlassSideNav(env: String, current: String, badges: Map<String, Int>, expanded: Boolean, onPick: (String) -> Unit, onEnv: (String) -> Unit) {
+/** A shortcut in the sidebar under the main destinations: opens a screen without changing the tab. */
+class SideLink(val icon: ImageVector, val label: String, val badge: Int = 0, val go: () -> Unit)
+
+@Composable
+fun GlassSideNav(env: String, current: String, badges: Map<String, Int>, expanded: Boolean, onPick: (String) -> Unit, onEnv: (String) -> Unit, links: List<SideLink> = emptyList()) {
     val dests = destsOf(env)
     if (expanded) {
         Column(Modifier.width(232.dp).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(start = 14.dp, top = 12.dp, bottom = 12.dp)
@@ -203,6 +207,17 @@ fun GlassSideNav(env: String, current: String, badges: Map<String, Int>, expande
                         Text(d.label, fontSize = 13.5.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) Glass.Mint else Glass.Text, modifier = Modifier.weight(1f))
                         val b = badges[d.key] ?: 0
                         if (b > 0) Box(Modifier.defaultMinSize(20.dp, 20.dp).clip(CircleShape).background(Brand.Gold), contentAlignment = Alignment.Center) { Text("$b", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1F1300), modifier = Modifier.padding(horizontal = 5.dp)) }
+                    }
+                }
+                if (links.isNotEmpty()) {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(Glass.Edge))
+                    links.forEach { l ->
+                        Row(Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = l.label) { l.go() }.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(l.icon, null, Modifier.size(19.dp), tint = Glass.Text2)
+                            Text(l.label, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = Glass.Text, modifier = Modifier.weight(1f), maxLines = 1)
+                            if (l.badge > 0) Box(Modifier.defaultMinSize(20.dp, 20.dp).clip(CircleShape).background(Color(0xFFDC2626)), contentAlignment = Alignment.Center) { Text(if (l.badge > 99) "99+" else "${l.badge}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 5.dp)) }
+                        }
                     }
                 }
             }
