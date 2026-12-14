@@ -62,7 +62,14 @@ jobs:
           LS_KEY_PASSWORD: ${{ secrets.LS_KEY_PASSWORD }}
         run: |
           set -o pipefail
-          gradle --no-daemon assembleRelease bundleRelease 2>&1 | tee "$RUNNER_TEMP/build.log" || {
+          # Maven Central sometimes answers "429 Too Many Requests" while downloading libraries: wait and try again (up to twice) before reporting a failure.
+          ok=0
+          for attempt in 1 2 3; do
+            if gradle --no-daemon assembleRelease bundleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"; then ok=1; break; fi
+            grep -qE 'status code (429|5[0-9][0-9])|Read timed out|Connection reset' "$RUNNER_TEMP/build.log" || break
+            echo "Library download refused (attempt $attempt). Waiting before trying again."; sleep $((attempt * 90))
+          done
+          [ "$ok" = 1 ] || {
             {
               echo "## Build errors (copy these to Claude)"
               echo '```'
