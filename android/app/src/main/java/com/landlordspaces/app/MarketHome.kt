@@ -149,13 +149,14 @@ fun MarketHome(
     StatusBar(darkBackground = true)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var point by remember { mutableStateOf(lastKnownPoint(ctx)) }
+    var point by remember { mutableStateOf(LocationSync.areaPoint(ctx) ?: lastKnownPoint(ctx)) }
     val featuredPath = "/listings?page=1&per=12&sort=relevance"
     val nearPath = point.let { p -> if (p != null) "/listings?near=" + p.first + "," + p.second else "/listings?page=1&per=12&sort=newest" }
     fun fromCache(path: String): List<Listing> = try { repo.session.cacheGet("hm:$path")?.let { JSONObject(it).optJSONArray("listings").objects().map { o -> Listing.from(o) } } ?: emptyList() } catch (e: Exception) { emptyList() }
     var featured by remember { mutableStateOf(fromCache(featuredPath)) }
     var near by remember(nearPath) { mutableStateOf(fromCache(nearPath)) }
-    var place by remember { mutableStateOf(repo.session.cacheGet("hm:place") ?: "") }
+    var place by remember { mutableStateOf(LocationSync.area(ctx).ifEmpty { repo.session.cacheGet("hm:place") ?: "" }) }
+    var picking by remember { mutableStateOf(false) }
     var unread by remember { mutableIntStateOf(0) }
     var msgs by remember { mutableIntStateOf(0) }
     var balance by remember { mutableStateOf<String?>(null) }
@@ -169,21 +170,12 @@ fun MarketHome(
         return j.optJSONArray("listings").objects().map { Listing.from(it) }
     }
     fun loadPlace() {
-        scope.launch {
-            val p = point; val q = if (p != null) "?lat=" + p.first + "&lng=" + p.second else ""
-            online { repo.session.fresh("GET", "/location/state$q") }.onSuccess { j ->
-                val area = j.optJSONObject("area")
-                if (area != null) {
-                    place = area.str("label").ifEmpty { listOf(area.str("city"), area.str("country")).filter { it.isNotEmpty() }.joinToString(", ") }
-                    repo.session.cachePut("hm:place", place)
-                }
-            }
-        }
+        // The website's location engine names the place and decides the area (a place chosen on the app or the website wins).
+        scope.launch { val a = LocationSync.sync(ctx, repo.session); if (a.isNotEmpty()) { place = a; repo.session.cachePut("hm:place", a) }; point = LocationSync.areaPoint(ctx) ?: lastKnownPoint(ctx) }
     }
     fun load() {
         error = ""
         scope.launch { online { fetch(featuredPath) }.onSuccess { featured = it }.onFailure { if (featured.isEmpty() && near.isEmpty()) error = friendly(it) }; loading = false }
-        scope.launch { online { fetch(nearPath) }.onSuccess { near = it; error = "" }.onFailure { if (featured.isEmpty() && near.isEmpty()) error = friendly(it) } }
         scope.launch { online { repo.home() }.onSuccess { h -> unread = h.optJSONObject("kpi")?.optInt("unread_notifications") ?: 0; msgs = h.optJSONObject("kpi")?.optInt("unread_messages") ?: 0 } }
         // The balance is shown only as the ledger gives it; if the wallet cannot be read, the card is not shown at all.
         scope.launch {
@@ -195,16 +187,17 @@ fun MarketHome(
         loadPlace()
     }
     LaunchedEffect(Unit) { load() }
+    LaunchedEffect(nearPath) { online { fetch(nearPath) }.onSuccess { near = it; error = "" }.onFailure { if (featured.isEmpty() && near.isEmpty()) error = friendly(it) } }
     fun toggle(l: Listing) {
         l.saved = !l.saved; featured = featured.toList(); near = near.toList()
         scope.launch { online { repo.toggleSave(l.id) }.onSuccess { l.saved = it; featured = featured.toList(); near = near.toList() } }
     }
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
-        if (r.values.any { it }) { point = lastKnownPoint(ctx); if (point == null) ctx.say("Location is on. Your area updates as soon as the phone has a fix."); load() }
+        if (r.values.any { it }) load()
         else ctx.say("Location was not allowed. You can still search any area.")
     }
     val locate: () -> Unit = {
-        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) { point = lastKnownPoint(ctx); load(); ctx.say("Updating your location") }
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) { load(); ctx.say("Updating your location") }
         else askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -252,8 +245,8 @@ fun MarketHome(
     val locationRow: @Composable (Modifier) -> Unit = { m ->
         Row(m.glass(RoundedCornerShape(16.dp)).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Outlined.LocationOn, null, Modifier.size(20.dp), tint = Glass.Mint)
-            Column(Modifier.weight(1f).clickable { openMap() }) {
-                Text(if (point != null) "Current location" else "Your area", fontSize = 11.sp, color = Glass.Text2)
+            Column(Modifier.weight(1f).clickable { picking = true }) {
+                Text(if (LocationSync.areaKind(ctx) == "preferred") "Your chosen area" else if (point != null) "Current location" else "Your area", fontSize = 11.sp, color = Glass.Text2)
                 Text(place.ifEmpty { "Set your location" }, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Glass.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             GlassIconButton(Icons.Outlined.MyLocation, "Use my location", locate)
@@ -340,7 +333,7 @@ fun MarketHome(
             }
         }
     }
-    val nearTitle = if (point != null) "Near you" else "Recently added"
+    val nearTitle = if (point == null) "Recently added" else if (LocationSync.areaKind(ctx) == "preferred") "Near " + place.substringBefore(",") else "Near you"
 
     Box(Modifier.fillMaxSize().glassBackground()) {
         if (!wide) {
@@ -406,6 +399,7 @@ fun MarketHome(
         }
     }
 
+    if (picking) AreaPicker(repo.session) { changed -> picking = false; if (changed) { place = LocationSync.area(ctx); point = LocationSync.areaPoint(ctx) ?: lastKnownPoint(ctx); load() } }
     if (more) ModalBottomSheet(onDismissRequest = { more = false }, containerColor = Color(0xFF0B3B37)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("More", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color.White)

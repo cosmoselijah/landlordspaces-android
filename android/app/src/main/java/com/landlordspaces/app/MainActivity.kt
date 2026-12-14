@@ -216,6 +216,8 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             delay(15000)
         }
     }
+    // Location in step with the website: a reading now and every 10 minutes while the app is open.
+    LaunchedEffect(Unit) { while (true) { LocationSync.sync(context, session); delay(10 * 60_000L) } }
     // Keep the listing form's choices on the phone so the form opens with no connection.
     LaunchedEffect(Unit) { online { repo.listingForm() } }
     val askNotify = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
@@ -357,5 +359,6 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             }
         }
     }
+    LocationGuard(session) { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() }
 }
 

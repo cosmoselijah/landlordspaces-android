@@ -213,6 +213,8 @@ fun DetailGlass(
                         x.amenities.forEach { a -> Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Glass.Fill2).padding(horizontal = 10.dp, vertical = 5.dp)) { Text(a, color = Glass.Text, fontSize = 12.5.sp) } }
                     }
                 }
+                DetailFacts(x)
+                NearbyPanel(repo, key)
                 val pin = target.pin
                 if (pin != null) Column(Modifier.fillMaxWidth().glass().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Location", fontWeight = FontWeight.ExtraBold, color = Glass.Text, fontSize = 15.sp)

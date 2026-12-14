@@ -105,7 +105,7 @@ class MapTarget(val title: String, val address: String, val area: String, val co
 }
 
 private class RouteInfo(val meters: Double, val seconds: Double, val via: String, val coords: String, val steps: List<String> = emptyList(), val saved: Boolean = false)
-private class Fix(val point: Pair<Double, Double>?, val error: String)
+internal class Fix(val point: Pair<Double, Double>?, val error: String)
 
 // ---------- map page (Leaflet bundled inside the app, drawn in a WebView; tiles are cached on the phone) ----------
 internal object MapAssets {
@@ -385,7 +385,7 @@ internal fun hasLocation(ctx: Context): Boolean =
     ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-private fun locate(ctx: Context, done: (Fix) -> Unit) {
+internal fun locate(ctx: Context, done: (Fix) -> Unit) {
     try {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         // GPS satellites first (exact, works without internet); the network position is only the fallback.
