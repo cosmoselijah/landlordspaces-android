@@ -47,6 +47,8 @@ object Launch {
     var signedIn = false
     /** A short message for the sign-in screen, such as "Your session has ended". */
     var notice = ""
+    /** When the app last went to the background (for the fingerprint re-check). */
+    var awayAt = 0L
 }
 
 /** People who turned animations off in Android's settings get no film. */

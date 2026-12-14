@@ -55,6 +55,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -121,6 +122,18 @@ fun App(session: Session, link: MutableState<String?>) {
             delay(3000)
             if (!session.signedIn()) { Launch.signedIn = false; Launch.notice = "Your session has ended. Please sign in again."; phase = "auth" }
         }
+    }
+    // Fingerprint sign-in: after 5 minutes in the background the app asks for the fingerprint again.
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) Launch.awayAt = System.currentTimeMillis()
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START && phase == "main" && session.bio && Launch.awayAt > 0 && System.currentTimeMillis() - Launch.awayAt > 5 * 60_000 && Bio.available(context)) {
+                Launch.signedIn = false; phase = "bio"
+            }
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
     }
     // Warm the first screen's data while the opening film plays, so the app is ready the moment it ends.
     LaunchedEffect(Unit) { online { Repo(session).listings("", "", "", "", "", 1) } }

@@ -232,6 +232,8 @@ function fit(){
   if(more){map.fitBounds(b,{padding:[60,60]});}else{map.setView(P,17);}
 }
 function zoom(d){map.setZoom(map.getZoom()+d);}
+function follow(a,b,z){setMe(a,b);map.setView([a,b],z||Math.max(map.getZoom(),17),{animate:true});}
+function setRouteQuiet(c){if(route){map.removeLayer(route);route=null;}route=L.polyline(c.map(function(p){return [p[1],p[0]];}),{color:'#0e7c56',weight:7,opacity:0.92}).addTo(map);}
 function center(a,b){map.setView([a,b],17);}
 if(typeof L==='undefined'){if(window.LS){LS.onFail();}}else{init();}
 </script></body></html>
@@ -285,7 +287,7 @@ fun LeafletMap(
 }
 
 // ---------- real services: routing (OpenStreetMap routing servers) and address search (Nominatim) ----------
-private fun httpGet(url: String): String {
+internal fun httpGet(url: String): String {
     val c = URL(url).openConnection() as HttpURLConnection
     try {
         c.connectTimeout = 15000
@@ -307,7 +309,7 @@ private fun geocode(query: String): Pair<Double, Double>? {
     return Pair(o.getString("lat").toDouble(), o.getString("lon").toDouble())
 }
 
-private fun stepText(type: String, mod: String, name: String, exit: Int, dist: Double): String {
+internal fun stepText(type: String, mod: String, name: String, exit: Int, dist: Double): String {
     val on = if (name.isNotBlank()) " onto $name" else ""
     val text = when {
         type == "arrive" -> "You have arrived at the property"
@@ -372,14 +374,14 @@ private fun savedRoute(ctx: Context, mode: String, to: Pair<Double, Double>): Ro
     null
 }
 
-private fun fmtDistance(m: Double): String = if (m < 1000) m.toInt().toString() + " m" else String.format(java.util.Locale.US, "%.1f km", m / 1000)
+internal fun fmtDistance(m: Double): String = if (m < 1000) m.toInt().toString() + " m" else String.format(java.util.Locale.US, "%.1f km", m / 1000)
 
-private fun fmtTime(s: Double): String {
+internal fun fmtTime(s: Double): String {
     val min = Math.round(s / 60.0).toInt()
     return if (min < 60) "$min min" else (min / 60).toString() + " h " + (min % 60).toString() + " min"
 }
 
-private fun hasLocation(ctx: Context): Boolean =
+internal fun hasLocation(ctx: Context): Boolean =
     ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
@@ -498,6 +500,7 @@ fun MapScreen(target: MapTarget, autoRoute: Boolean, onBack: () -> Unit) {
     var showSteps by remember { mutableStateOf(false) }
     var saveMsg by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
+    var navigating by remember { mutableStateOf(false) }
     val d = dest
 
     // A property saved without coordinates is found from its address; nothing is invented.
@@ -716,13 +719,21 @@ fun MapScreen(target: MapTarget, autoRoute: Boolean, onBack: () -> Unit) {
                 )
                 if (saveMsg.isNotEmpty()) Text(saveMsg, color = Brand.Muted, fontSize = 13.sp)
                 PrimaryButton(
-                    "Start Navigation", { openDirections(ctx, dest, target.address.ifBlank { target.area }, mode, origin, true) },
+                    if (mode == "transit") "Open public transport directions" else "Start navigation",
+                    {
+                        // Driving, walking and cycling are guided inside the app with voice. Public transport opens the maps app.
+                        if (mode == "transit" || dest == null) openDirections(ctx, dest, target.address.ifBlank { target.area }, mode, origin, true)
+                        else if (!hasLocation(ctx)) askLocation()
+                        else navigating = true
+                    },
                     Modifier.fillMaxWidth(), icon = Icons.Filled.Navigation,
                 )
                 OutlineButton("Open in Google Maps", { openInMaps(ctx, dest, target.address.ifBlank { target.area }, target.title) }, Modifier.fillMaxWidth())
             }
         }
     }
+    val navTo = dest
+    if (navigating && navTo != null) TurnByTurn(navTo, target.title, mode) { navigating = false }
 
     if (rationale) {
         AlertDialog(

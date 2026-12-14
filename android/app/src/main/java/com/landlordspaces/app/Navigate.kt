@@ -1,0 +1,218 @@
+package com.landlordspaces.app
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.speech.tts.TextToSpeech
+import android.webkit.WebView
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
+
+/** One manoeuvre of the route: what to do, where it happens, and the road length after it. */
+private class NavStep(val type: String, val mod: String, val text: String, val lat: Double, val lng: Double, val after: Double)
+private class NavRoute(val steps: List<NavStep>, val line: List<Pair<Double, Double>>, val coords: String, val meters: Double, val seconds: Double)
+
+private fun loadNavRoute(mode: String, from: Pair<Double, Double>, to: Pair<Double, Double>): NavRoute {
+    val profile = when (mode) { "walk" -> "routed-foot"; "bike" -> "routed-bike"; else -> "routed-car" }
+    val j = JSONObject(httpGet("https://routing.openstreetmap.de/" + profile + "/route/v1/driving/" + from.second + "," + from.first + ";" + to.second + "," + to.first + "?overview=full&geometries=geojson&steps=true"))
+    if (j.optString("code") != "Ok") throw Exception("No route")
+    val r = j.getJSONArray("routes").getJSONObject(0)
+    val steps = ArrayList<NavStep>()
+    val legs = r.optJSONArray("legs") ?: JSONArray()
+    for (li in 0 until legs.length()) {
+        val st = legs.getJSONObject(li).optJSONArray("steps") ?: continue
+        for (si in 0 until st.length()) {
+            val o = st.getJSONObject(si); val m = o.optJSONObject("maneuver") ?: continue
+            val loc = m.optJSONArray("location") ?: continue
+            val type = m.optString("type"); val mod = m.optString("modifier")
+            val text = stepText(type, mod, o.optString("name"), m.optInt("exit", 0), 0.0).substringBefore("  ·  ")
+            steps.add(NavStep(type, mod, text, loc.getDouble(1), loc.getDouble(0), o.optDouble("distance", 0.0)))
+        }
+    }
+    val c = r.getJSONObject("geometry").getJSONArray("coordinates")
+    val line = (0 until c.length()).map { val p = c.getJSONArray(it); Pair(p.getDouble(1), p.getDouble(0)) }
+    return NavRoute(steps, line, c.toString(), r.getDouble("distance"), r.getDouble("duration"))
+}
+
+private fun meters(a: Double, b: Double, c: Double, d: Double): Double { val out = FloatArray(1); Location.distanceBetween(a, b, c, d, out); return out[0].toDouble() }
+
+/** Shortest distance in metres from the phone to the route line. */
+private fun offRoute(p: Pair<Double, Double>, line: List<Pair<Double, Double>>): Double {
+    if (line.size < 2) return 0.0
+    val k = 111320.0 * Math.cos(Math.toRadians(p.first))
+    var best = Double.MAX_VALUE
+    for (i in 0 until line.size - 1) {
+        val ax = (line[i].second - p.second) * k; val ay = (line[i].first - p.first) * 111320.0
+        val bx = (line[i + 1].second - p.second) * k; val by = (line[i + 1].first - p.first) * 111320.0
+        val dx = bx - ax; val dy = by - ay; val len = dx * dx + dy * dy
+        val t = if (len == 0.0) 0.0 else (-(ax * dx + ay * dy) / len).coerceIn(0.0, 1.0)
+        val x = ax + t * dx; val y = ay + t * dy
+        best = minOf(best, Math.sqrt(x * x + y * y))
+    }
+    return best
+}
+
+private fun turnIcon(s: NavStep?): ImageVector = when {
+    s == null -> Icons.Outlined.Navigation
+    s.type == "arrive" -> Icons.Outlined.Flag
+    s.type.startsWith("roundabout") || s.type == "rotary" -> Icons.Outlined.RotateRight
+    s.mod == "uturn" -> Icons.Outlined.UTurnLeft
+    s.mod.contains("left") -> Icons.Outlined.TurnLeft
+    s.mod.contains("right") -> Icons.Outlined.TurnRight
+    else -> Icons.Outlined.Straight
+}
+
+private fun spoken(m: Double): String = when {
+    m >= 1000 -> String.format(Locale.US, "%.1f kilometres", m / 1000).replace(".0 ", " ")
+    m >= 100 -> ((m / 50).toInt() * 50).toString() + " metres"
+    else -> ((m / 10).toInt() * 10).coerceAtLeast(10).toString() + " metres"
+}
+
+/** In-app turn-by-turn navigation with voice. Follows the phone's GPS, speaks each turn ahead of time and again at the turn,
+ *  and finds a new route when the driver leaves this one. Routes come from the OpenStreetMap routing service. */
+@SuppressLint("MissingPermission")
+@Composable
+fun TurnByTurn(dest: Pair<Double, Double>, title: String, mode: String, onClose: () -> Unit) {
+    StatusBar(darkBackground = true)
+    val ctx = LocalContext.current
+    val view = LocalView.current
+    var web by remember { mutableStateOf<WebView?>(null) }
+    var ready by remember { mutableStateOf(false) }
+    var route by remember { mutableStateOf<NavRoute?>(null) }
+    var next by remember { mutableIntStateOf(1) }
+    var here by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var toNext by remember { mutableStateOf(0.0) }
+    var left by remember { mutableStateOf(0.0) }
+    var status by remember { mutableStateOf("Finding your position…") }
+    var arrived by remember { mutableStateOf(false) }
+    var muted by remember { mutableStateOf(false) }
+    var rerouteAsk by remember { mutableIntStateOf(0) }
+    val said = remember { HashSet<String>() }
+    var offCount by remember { mutableIntStateOf(0) }
+    var lastRoute by remember { mutableStateOf(0L) }
+    val far = if (mode == "drive") 400.0 else 120.0
+    val near = if (mode == "drive") 45.0 else 18.0
+
+    val tts = remember { mutableStateOf<TextToSpeech?>(null) }
+    DisposableEffect(Unit) {
+        var t: TextToSpeech? = null
+        t = TextToSpeech(ctx.applicationContext) { ok -> if (ok == TextToSpeech.SUCCESS) { t?.language = if (Locale.getDefault().language == "en") Locale.getDefault() else Locale.UK; tts.value = t } }
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false; t?.stop(); t?.shutdown() }
+    }
+    fun say(key: String, text: String) { if (said.add(key) && !muted) tts.value?.speak(text, TextToSpeech.QUEUE_ADD, null, key) }
+
+    // Route from where the phone is now. Called at the start and whenever the driver leaves the route.
+    LaunchedEffect(rerouteAsk, here != null) {
+        val from = here ?: return@LaunchedEffect
+        if (route != null && rerouteAsk == 0) return@LaunchedEffect
+        lastRoute = System.currentTimeMillis()
+        status = if (route == null) "Finding the route…" else "Finding a new route…"
+        val r = withContext(Dispatchers.IO) { runCatching { loadNavRoute(mode, from, dest) } }.getOrNull()
+        if (r == null) { status = "No route could be loaded. Check your connection; trying again as you move."; return@LaunchedEffect }
+        route = r; next = if (r.steps.size > 1) 1 else 0; said.clear(); offCount = 0; status = ""
+        web?.evaluateJavascript("setRouteQuiet(" + r.coords + ")", null)
+        if (rerouteAsk == 0) say("start", "Starting navigation to " + title.ifBlank { "the property" } + ". " + spoken(r.meters) + ".") else say("re$rerouteAsk", "New route found.")
+    }
+    LaunchedEffect(ready, route) { val r = route; if (ready && r != null) web?.evaluateJavascript("setRouteQuiet(" + r.coords + ")", null) }
+
+    // GPS: every fix moves the map, measures the distance to the next turn and checks the driver is still on the route.
+    DisposableEffect(Unit) {
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val l = LocationListener { loc ->
+            val p = Pair(loc.latitude, loc.longitude); here = p
+            web?.evaluateJavascript("follow(" + p.first + "," + p.second + ")", null)
+            val r = route ?: return@LocationListener
+            if (meters(p.first, p.second, dest.first, dest.second) < (if (mode == "drive") 35.0 else 20.0)) {
+                if (!arrived) { arrived = true; say("arrive", "You have arrived at " + title.ifBlank { "the property" } + ".") }
+                return@LocationListener
+            }
+            var n = next
+            while (n < r.steps.size - 1 && meters(p.first, p.second, r.steps[n].lat, r.steps[n].lng) < near * 0.5) n++
+            val s = r.steps.getOrNull(n)
+            if (s != null) {
+                val d = meters(p.first, p.second, s.lat, s.lng)
+                toNext = d
+                left = d + r.steps.drop(n).sumOf { it.after }
+                if (d < far && d > near * 1.5) say("far$n", "In " + spoken(d) + ", " + s.text.replaceFirstChar { it.lowercase() } + ".")
+                if (d <= near) { say("now$n", s.text + "."); if (n < r.steps.size - 1) n++ }
+            }
+            next = n
+            val off = offRoute(p, r.line)
+            offCount = if (off > (if (mode == "drive") 60.0 else 35.0) && loc.accuracy < 40f) offCount + 1 else 0
+            if (offCount >= 3 && System.currentTimeMillis() - lastRoute > 15000) { offCount = 0; rerouteAsk += 1; say("off$rerouteAsk", "Rerouting.") }
+        }
+        try {
+            lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { here = Pair(it.latitude, it.longitude) }
+            if (here == null) lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)?.let { here = Pair(it.latitude, it.longitude) }
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 2f, l)
+            try { lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000L, 10f, l) } catch (e: Exception) { /* GPS alone is enough */ }
+        } catch (e: Exception) { status = "Location is off. Turn on location to navigate." }
+        onDispose { lm.removeUpdates(l) }
+    }
+    BackHandler { onClose() }
+
+    val r = route
+    val s = r?.steps?.getOrNull(next)
+    Box(Modifier.fillMaxSize().background(Color(0xFF041F1C)).pointerInput(Unit) { detectTapGestures { } }) {
+        LeafletMap(dest.first, dest.second, true, Modifier.fillMaxSize(), onWeb = { web = it }, onReady = { ready = true; here?.let { p -> web?.evaluateJavascript("follow(" + p.first + "," + p.second + ",17)", null) } })
+        // Next manoeuvre
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xF00B3B37)).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.size(54.dp).clip(RoundedCornerShape(14.dp)).background(Brand.Primary), contentAlignment = Alignment.Center) { Icon(if (arrived) Icons.Outlined.Flag else turnIcon(s), null, Modifier.size(34.dp), tint = Color.White) }
+            Column(Modifier.weight(1f)) {
+                when {
+                    arrived -> { Text("You have arrived", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = Color.White); Text(title, color = Color(0xCCFFFFFF), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    s != null && status.isEmpty() -> { Text(fmtDistance(toNext), fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = Color.White); Text(s.text, color = Color.White, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                    else -> Text(status, color = Color.White, fontSize = 15.sp)
+                }
+            }
+            Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable { muted = !muted; if (muted) tts.value?.stop() }, contentAlignment = Alignment.Center) {
+                Icon(if (muted) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp, if (muted) "Turn voice on" else "Mute voice", tint = Color.White)
+            }
+        }
+        // Remaining trip and the end button
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(12.dp).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                if (r != null && !arrived) {
+                    val secs = if (r.meters > 0) r.seconds * (left / r.meters) else 0.0
+                    Text(fmtTime(secs), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = Brand.Success)
+                    Text(fmtDistance(left) + " · " + when (mode) { "walk" -> "walking"; "bike" -> "cycling"; else -> "driving" }, fontSize = 13.sp, color = Brand.Muted)
+                } else Text(if (arrived) "Trip complete" else "Getting ready…", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Brand.Ink)
+            }
+            Box(Modifier.clip(RoundedCornerShape(22.dp)).background(if (arrived) Brand.Primary else Brand.Danger).clickable { onClose() }.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Text(if (arrived) "Done" else "End", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}

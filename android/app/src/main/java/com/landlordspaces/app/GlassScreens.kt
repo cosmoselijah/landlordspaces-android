@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -195,13 +196,21 @@ fun SavedGlass(repo: Repo, wide: Boolean, openListing: (Int) -> Unit, openSearch
     var rows by remember { mutableStateOf<List<Listing>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
-    fun load() { scope.launch { loading = true; error = ""; online { repo.saved() }.onSuccess { rows = it }.onFailure { error = friendly(it) }; loading = false } }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var offlineCopy by remember { mutableStateOf(false) }
+    fun load() { scope.launch { loading = true; error = ""; online { repo.saved() }.onSuccess { rows = it; offlineCopy = repo.session.offline; if (!repo.session.offline) OfflineSaved.keep(ctx, repo, it) }.onFailure { error = friendly(it) }; loading = false } }
     LaunchedEffect(Unit) { load() }
     fun unsave(l: Listing) { rows = rows.filter { it.id != l.id }; scope.launch { online { repo.toggleSave(l.id) } } }
     Box(Modifier.fillMaxSize().glassBackground()) {
         LazyVerticalGrid(GridCells.Adaptive(if (wide) 230.dp else 300.dp), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) { GlassTitle("Saved properties", if (loading) "Loading…" else "${rows.size} saved") }
+            if (offlineCopy && rows.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                GlassPanel(Modifier.fillMaxWidth()) { Text("You are offline. These are the copies kept on this phone" + OfflineSaved.lastKept(ctx).let { if (it > 0) ", last updated " + android.text.format.DateUtils.getRelativeTimeSpanString(it) else "" } + ". Prices and availability may have changed.", color = Glass.Text, fontSize = 13.sp) }
+            }
+            if (!offlineCopy && rows.isNotEmpty() && !loading) item(span = { GridItemSpan(maxLineSpan) }) {
+                Text("Saved properties open even with no connection.", color = Glass.Text2, fontSize = 12.sp)
+            }
             if (loading && rows.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Glass.Mint) } }
             if (error.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { GlassMessage("Saved properties did not load", error, "Try again") { load() } }
             if (!loading && error.isEmpty() && rows.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { GlassMessage("Nothing saved yet", "Tap the heart on any property to keep it here.", "Find properties", openSearch) }
@@ -252,6 +261,30 @@ fun MessagesGlass(repo: Repo, wide: Boolean, openChat: (Int) -> Unit) {
 }
 
 // ================================================================ Profile
+/** Turns fingerprint sign-in on (after a successful fingerprint check) or off. The fingerprint never leaves the phone. */
+@Composable
+private fun FingerprintRow(session: Session) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var on by remember { mutableStateOf(session.bio) }
+    var note by remember { mutableStateOf("") }
+    Column {
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Outlined.Fingerprint, null, Modifier.size(20.dp), tint = Brand.Primary)
+            Column(Modifier.weight(1f)) {
+                Text("Fingerprint sign-in", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Brand.Ink)
+                Text(if (on) "The app opens with your fingerprint, and asks again after 5 minutes away." else "Open the app with your fingerprint instead of your password.", fontSize = 12.sp, color = Brand.Muted)
+            }
+            androidx.compose.material3.Switch(on, { want ->
+                note = ""
+                if (!want) { session.bio = false; on = false }
+                else if (!Bio.available(ctx)) note = Bio.problem(ctx)
+                else Bio.prompt(ctx, "Turn on fingerprint sign-in", "Touch the sensor to confirm", "Cancel", { session.bio = true; on = true; Launch.signedIn = true }, { kind, msg -> if (kind == 0 && msg.isNotEmpty()) note = msg })
+            }, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = Brand.Primary))
+        }
+        if (note.isNotEmpty()) Text(note, fontSize = 12.sp, color = Brand.Danger, modifier = Modifier.padding(start = 36.dp, bottom = 6.dp))
+    }
+}
+
 @Composable
 private fun ProfileRow(icon: ImageVector, label: String, onClick: () -> Unit, tint: Color = Brand.Primary, badge: Int = 0) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onClick() }.padding(vertical = 11.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -309,6 +342,7 @@ fun ProfileGlass(
             ProfileRow(Icons.Outlined.Person, "My profile", openProfile)
             ProfileRow(Icons.Outlined.Verified, "Verification", { openWeb("Verification", "/account/verify") })
             ProfileRow(Icons.Outlined.Security, "Security and sign-in", openSecurity)
+            FingerprintRow(repo.session)
             ProfileRow(Icons.Outlined.Notifications, "Notifications", openNotifications, badge = sum?.optInt("unread_notifications") ?: 0)
         }
     }
