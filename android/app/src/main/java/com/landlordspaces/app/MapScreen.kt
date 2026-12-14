@@ -501,6 +501,11 @@ fun MapScreen(target: MapTarget, autoRoute: Boolean, onBack: () -> Unit) {
     var saveMsg by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var navigating by remember { mutableStateOf(false) }
+    // Google navigation first; if it cannot start, the app's own voice navigation takes over at once.
+    val googleNav = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        val why = r.data?.getStringExtra(GoogleNavActivity.REASON)
+        if (r.resultCode != android.app.Activity.RESULT_OK && why != null) { notice = why + " Using Landlordspaces navigation instead."; navigating = true }
+    }
     val d = dest
 
     // A property saved without coordinates is found from its address; nothing is invented.
@@ -724,6 +729,7 @@ fun MapScreen(target: MapTarget, autoRoute: Boolean, onBack: () -> Unit) {
                         // Driving, walking and cycling are guided inside the app with voice. Public transport opens the maps app.
                         if (mode == "transit" || dest == null) openDirections(ctx, dest, target.address.ifBlank { target.area }, mode, origin, true)
                         else if (!hasLocation(ctx)) askLocation()
+                        else if (BuildConfig.GOOGLE_NAV && dest != null) googleNav.launch(GoogleNavActivity.intent(ctx, dest!!.first, dest!!.second, target.title, mode))
                         else navigating = true
                     },
                     Modifier.fillMaxWidth(), icon = Icons.Filled.Navigation,

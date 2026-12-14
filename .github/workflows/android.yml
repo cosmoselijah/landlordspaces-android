@@ -60,8 +60,10 @@ jobs:
           LS_KEYSTORE_PASSWORD: ${{ secrets.LS_KEYSTORE_PASSWORD }}
           LS_KEY_ALIAS: ${{ secrets.LS_KEY_ALIAS }}
           LS_KEY_PASSWORD: ${{ secrets.LS_KEY_PASSWORD }}
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
           set -o pipefail
+          if [ -n "$MAPS_API_KEY" ]; then echo "Google navigation key: present"; else echo "Google navigation key: not set (the app uses its own navigation)"; fi
           # Maven Central sometimes answers "429 Too Many Requests" while downloading libraries: wait and try again (up to twice) before reporting a failure.
           ok=0
           for attempt in 1 2 3; do
@@ -85,9 +87,6 @@ jobs:
 
       - name: Show checksum
         run: sha256sum app/build/outputs/apk/release/*.apk app/build/outputs/bundle/release/*.aab
-
-      - name: Navigation SDK versions on Google Maven (information)
-        run: curl -s https://dl.google.com/dl/android/maven2/com/google/android/libraries/navigation/navigation/maven-metadata.xml | grep -o '<version>[^<]*</version>' | tr '\n' ' ' || true
 
       - name: Show signing certificate fingerprints (public; needed for Google API key restrictions)
         run: |

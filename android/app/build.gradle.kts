@@ -17,8 +17,12 @@ android {
         applicationId = "com.landlordspaces.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 31
-        versionName = "3.0.0"
+        versionCode = 32
+        versionName = "3.1.0"
+        // Google Navigation SDK key: from the MAPS_API_KEY repository secret at build time, never stored in the code.
+        val mapsKey = System.getenv("MAPS_API_KEY") ?: ""
+        manifestPlaceholders["MAPS_API_KEY"] = mapsKey
+        buildConfigField("boolean", "GOOGLE_NAV", if (mapsKey.isNotBlank()) "true" else "false")
     }
 
     signingConfigs {
@@ -47,6 +51,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true // needed by the Google Navigation SDK
     }
     kotlinOptions { jvmTarget = "17" }
     // Release lint is a separate quality report; it must never stop the APK from being built.
@@ -54,7 +59,12 @@ android {
     packaging { resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES") }
 }
 
+// The Navigation SDK carries its own map; a second copy of the Maps SDK is not allowed.
+configurations.all { exclude(group = "com.google.android.gms", module = "play-services-maps") }
+
 dependencies {
+    implementation("com.google.android.libraries.navigation:navigation:6.3.3")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)
     implementation("androidx.activity:activity-compose:1.9.3")
