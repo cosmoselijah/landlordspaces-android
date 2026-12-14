@@ -295,7 +295,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     stack.forEachIndexed { i, s ->
         Box(Modifier.fillMaxSize().background(Brand.Bg).pointerInput(Unit) { detectTapGestures { } }) {
             when (s) {
-                is ListingScreen -> DetailScreen(repo, s.key, { pop() }, openListing, { push(ChatRoute(it)) }, openWeb, compare.any { c -> c.id.toString() == s.key || c.id == (s.key.toIntOrNull() ?: -1) }, toggleCompare, { tg, auto -> push(MapRoute(tg, auto)) })
+                is ListingScreen -> DetailGlass(repo, s.key, size != WidthClass.Compact, hinge, { pop() }, openListing, { push(ChatRoute(it)) }, openWeb, compare.any { c -> c.id.toString() == s.key || c.id == (s.key.toIntOrNull() ?: -1) }, toggleCompare, { tg, auto -> push(MapRoute(tg, auto)) })
                 is ChatRoute -> ChatScreen(repo, s.id, { pop() }, openListing)
                 is WebRoute -> Column(Modifier.fillMaxSize()) {
                     StatusBar(darkBackground = false)
