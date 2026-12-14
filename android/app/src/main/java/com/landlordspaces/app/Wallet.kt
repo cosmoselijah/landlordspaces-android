@@ -3,6 +3,9 @@ package com.landlordspaces.app
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,33 +100,43 @@ private fun WalletAction(icon: ImageVector, label: String, modifier: Modifier, e
     }
 }
 
-/** Wallet: balances straight from the Landlordspaces ledger, the history with each step, and withdrawals that can never be sent twice. */
+/** Wallet & Finance in the Glass UI: balances straight from the ledger, money in and out per month, Rent Savings and Rent Loan,
+ *  the history with each step, adding money through the payment provider's own checkout, and withdrawals that can never be sent twice. */
 @Composable
-fun WalletScreen(repo: Repo, wide: Boolean, openWeb: (String, String) -> Unit) {
-    StatusBar(darkBackground = false)
+fun WalletScreen(repo: Repo, wide: Boolean, openWeb: (String, String) -> Unit, hinge: Hinge? = null) {
+    StatusBar(darkBackground = true)
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<JSONObject?>(null) }
     var rows by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var monthly by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var finance by remember { mutableStateOf<JSONObject?>(null) }
     var page by remember { mutableIntStateOf(1) }
     var pages by remember { mutableIntStateOf(1) }
+    var filter by rememberSaveable { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var hidden by rememberSaveable { mutableStateOf(false) }
     var withdrawing by remember { mutableStateOf(false) }
-    var openRef by remember { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    var openRef by rememberSaveable { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf("") }
 
+    fun loadTx() { scope.launch { online { repo.walletTxns(1, filter) }.onSuccess { t -> rows = t.optJSONArray("rows").objects(); page = 1; pages = t.optInt("pages", 1) } } }
     fun load() {
         scope.launch {
             loading = true; error = ""
-            online { Pair(repo.wallet(), repo.walletTxns(1)) }
-                .onSuccess { (w, t) -> data = w; rows = t.optJSONArray("rows").objects(); page = 1; pages = t.optInt("pages", 1) }
+            online { repo.wallet() }
+                .onSuccess { w -> data = w }
                 .onFailure { e -> error = if (e is ApiError && e.status == 404) "The wallet needs the latest website update. Please try again later." else friendly(e) }
             loading = false
         }
+        loadTx()
+        scope.launch { online { repo.session.fresh("GET", "/wallet/monthly") }.onSuccess { monthly = it.optJSONArray("months").objects() } }
+        scope.launch { online { repo.session.fresh("GET", "/rent-finance") }.onSuccess { finance = it } }
     }
-    fun more() { scope.launch { online { repo.walletTxns(page + 1) }.onSuccess { t -> rows = rows + t.optJSONArray("rows").objects(); page += 1; pages = t.optInt("pages", pages) } } }
+    fun more() { scope.launch { online { repo.walletTxns(page + 1, filter) }.onSuccess { t -> rows = rows + t.optJSONArray("rows").objects(); page += 1; pages = t.optInt("pages", pages) } } }
     LaunchedEffect(Unit) { load() }
+    LaunchedEffect(filter) { loadTx() }
 
     val bal = data?.optJSONArray("balances").objects().let { l -> l.firstOrNull { it.str("currency") == "NGN" } ?: l.firstOrNull() }
     val cur = bal?.str("currency")?.ifEmpty { "NGN" } ?: "NGN"
@@ -131,97 +144,235 @@ fun WalletScreen(repo: Repo, wide: Boolean, openWeb: (String, String) -> Unit) {
     val banks = data?.optJSONArray("banks").objects()
     val open = data?.optJSONArray("open_withdrawals").objects()
 
-    Column(Modifier.fillMaxSize().background(Brand.Bg)) {
-        Row(Modifier.fillMaxWidth().background(Color.White).statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Wallet", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = Brand.Ink)
-                Text("Balances from the Landlordspaces ledger", fontSize = 12.sp, color = Brand.Muted)
+    val card: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Glass.E2, Glass.E1)))
+            .border(1.dp, Color(0x595EEAD4), RoundedCornerShape(20.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text("Available balance", color = Color(0xFFB9DCD6), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (hidden) "••••••" else money2(bal?.optDouble("available", 0.0) ?: 0.0, cur), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                IconButton({ hidden = !hidden }) { Icon(if (hidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, if (hidden) "Show balance" else "Hide balance", tint = Color.White) }
             }
-            IconButton({ load() }) { Icon(Icons.Outlined.Refresh, "Refresh", tint = Brand.Ink) }
+            Row {
+                WalletAction(Icons.Outlined.Add, "Add money", Modifier.weight(1f), enabled = !frozen) { adding = true }
+                WalletAction(Icons.Outlined.ArrowUpward, "Withdraw", Modifier.weight(1f), enabled = !frozen) { if (banks.isEmpty()) openWeb("Bank accounts", "/account/wallet/withdraw") else withdrawing = true }
+                WalletAction(Icons.Outlined.Description, "Statement", Modifier.weight(1f)) { openWeb("Statements", "/account/wallet/statements") }
+                WalletAction(Icons.Outlined.AccountBalance, "Banks", Modifier.weight(1f)) { openWeb("Bank accounts", "/account/wallet/withdraw") }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Outlined.Lock, null, Modifier.size(14.dp), tint = Color(0xFFB9DCD6))
+                Text(if (frozen) "Your wallet is paused while our team checks your account." else "Read live from the Landlordspaces ledger", color = Color(0xFFB9DCD6), fontSize = 11.5.sp)
+            }
         }
-        Loadable(loading && data == null, error, { load() }) {
-            val card: @Composable () -> Unit = {
-                Surface(shape = RoundedCornerShape(16.dp), color = Brand.Deep) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Row(verticalAlignment = Alignment.Top) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Available balance", color = Color(0xFFB9DCD6), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                                Text(if (hidden) "••••••" else money2(bal?.optDouble("available", 0.0) ?: 0.0, cur), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                            }
-                            IconButton({ hidden = !hidden }) { Icon(if (hidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, if (hidden) "Show balance" else "Hide balance", tint = Color.White) }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                            Column { Text("Held in Deal Guard", color = Color(0xFFB9DCD6), fontSize = 12.sp); Text(if (hidden) "••••" else money2(bal?.optDouble("held", 0.0) ?: 0.0, cur), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
-                            Column { Text("Withdrawals in progress", color = Color(0xFFB9DCD6), fontSize = 12.sp); Text(if (hidden) "••••" else money2(bal?.optDouble("pending", 0.0) ?: 0.0, cur), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
-                        }
-                        Row {
-                            WalletAction(Icons.Outlined.Add, "Add money", Modifier.weight(1f), enabled = !frozen) { openWeb("Add money", "/account/wallet/add") }
-                            WalletAction(Icons.Outlined.ArrowUpward, "Withdraw", Modifier.weight(1f), enabled = !frozen) { if (banks.isEmpty()) openWeb("Bank accounts", "/account/wallet/withdraw") else withdrawing = true }
-                            WalletAction(Icons.Outlined.Description, "Statement", Modifier.weight(1f)) { openWeb("Statements", "/account/wallet/statements") }
-                            WalletAction(Icons.Outlined.AccountBalance, "Banks", Modifier.weight(1f)) { openWeb("Bank accounts", "/account/wallet/withdraw") }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Outlined.Lock, null, Modifier.size(14.dp), tint = Color(0xFFB9DCD6))
-                            Text(if (frozen) "Your wallet is paused while our team checks your account." else "Read live from the Landlordspaces ledger", color = Color(0xFFB9DCD6), fontSize = 11.5.sp)
-                        }
+    }
+    val small: @Composable () -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SolidPanel(Modifier.weight(1f), 12.dp) {
+                Text("Held in Deal Guard", fontSize = 11.5.sp, color = Brand.Muted)
+                Text(if (hidden) "••••" else money2(bal?.optDouble("held", 0.0) ?: 0.0, cur), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
+            }
+            SolidPanel(Modifier.weight(1f), 12.dp) {
+                Text("Withdrawals in progress", fontSize = 11.5.sp, color = Brand.Muted)
+                Text(if (hidden) "••••" else money2(bal?.optDouble("pending", 0.0) ?: 0.0, cur), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
+            }
+        }
+    }
+    val notes: @Composable () -> Unit = {
+        if (notice.isNotEmpty()) SolidPanel(Modifier.fillMaxWidth(), 12.dp) { Text(notice, color = Brand.PrimaryDark, fontSize = 13.sp) }
+        open.forEach { p ->
+            SolidPanel(Modifier.fillMaxWidth(), 12.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Withdrawal to " + p.str("bank"), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Brand.Ink)
+                        Text("Ref " + p.str("reference"), fontSize = 12.sp, color = Brand.Muted)
+                        if (p.str("review_reason").isNotEmpty()) Text(p.str("review_reason"), fontSize = 12.sp, color = Brand.Warn)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(money2(p.optDouble("amount", 0.0), p.str("currency")), fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = Brand.Ink)
+                        StatusChip(if (p.str("status") == "review") "Being checked" else "Processing", "processing")
                     }
                 }
             }
-            val side: @Composable () -> Unit = {
-                if (notice.isNotEmpty()) Surface(shape = RoundedCornerShape(10.dp), color = Brand.MintSoft) { Text(notice, color = Brand.PrimaryDark, fontSize = 13.sp, modifier = Modifier.padding(12.dp)) }
-                open.forEach { p ->
-                    Surface(shape = RoundedCornerShape(12.dp), color = Color.White, border = BorderStroke(1.dp, Brand.Line)) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Withdrawal to " + p.str("bank"), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("Ref " + p.str("reference"), fontSize = 12.sp, color = Brand.Muted)
-                                if (p.str("review_reason").isNotEmpty()) Text(p.str("review_reason"), fontSize = 12.sp, color = Brand.Warn)
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(money2(p.optDouble("amount", 0.0), p.str("currency")), fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                                StatusChip(if (p.str("status") == "review") "Being checked" else "Processing", "processing")
-                            }
+        }
+    }
+    val chart: @Composable () -> Unit = {
+        if (monthly.isNotEmpty()) SolidPanel(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Money in and out", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = Brand.Ink, modifier = Modifier.weight(1f))
+                Text("From the ledger", fontSize = 11.sp, color = Brand.Muted)
+            }
+            val top = monthly.maxOf { maxOf(it.optDouble("money_in", 0.0), it.optDouble("money_out", 0.0)) }.coerceAtLeast(1.0)
+            Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                monthly.forEach { m ->
+                    Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Box(Modifier.width(9.dp).fillMaxHeight((m.optDouble("money_in", 0.0) / top).toFloat().coerceIn(0.02f, 1f)).clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)).background(Brand.Primary))
+                            Box(Modifier.width(9.dp).fillMaxHeight((m.optDouble("money_out", 0.0) / top).toFloat().coerceIn(0.02f, 1f)).clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)).background(Brand.Gold))
                         }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(onClick = { openWeb("Protected Deposits", "/account/deals") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), color = Color.White, border = BorderStroke(1.dp, Brand.Line)) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Icon(Icons.Outlined.Shield, null, tint = Brand.Primary); Text("Deals & deposits", fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
-                    }
-                    Surface(onClick = { openWeb("Rent Finance", "/account/rent-savings") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), color = Color.White, border = BorderStroke(1.dp, Brand.Line)) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Icon(Icons.Outlined.AccountBalance, null, tint = Brand.Primary); Text("Rent Finance", fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
+                        val mm = m.str("month")
+                        val names = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+                        Text(mm.takeLast(2).toIntOrNull()?.let { names.getOrNull(it - 1) } ?: mm, fontSize = 10.5.sp, color = Brand.Muted, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
             }
-            val list: @Composable (Modifier) -> Unit = { m ->
-                LazyColumn(m, contentPadding = PaddingValues(bottom = 24.dp)) {
-                    item { Text("Transactions", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, modifier = Modifier.padding(vertical = 8.dp)) }
-                    if (rows.isEmpty()) item { EmptyState("No transactions yet", "Money in and out of your wallet will show here.") }
-                    items(rows, key = { it.str("ref") }) { t -> TxRow(t) { openRef = t.str("ref") } }
-                    if (page < pages) item { TextButton({ more() }, Modifier.fillMaxWidth()) { Text("Show more", color = Brand.Primary, fontWeight = FontWeight.SemiBold) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(Brand.Primary)); Text("Money in", fontSize = 11.5.sp, color = Brand.Muted)
+                Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(Brand.Gold)); Text("Money out", fontSize = 11.5.sp, color = Brand.Muted)
+            }
+        }
+    }
+    val financeCards: @Composable () -> Unit = {
+        val f = finance
+        if (f != null) {
+            f.optJSONArray("goals").objects().firstOrNull { it.str("status") == "saving" || it.str("status") == "ready" }?.let { g ->
+                val target = g.optDouble("target", 0.0); val saved = g.optDouble("saved", 0.0)
+                SolidPanel(Modifier.fillMaxWidth().clickable { openWeb("Rent Savings", "/account/rent-savings") }, 12.dp) {
+                    Text("Rent Savings · " + g.str("title"), fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = Brand.Ink)
+                    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Brand.MintSoft)) {
+                        Box(Modifier.fillMaxWidth(if (target > 0) (saved / target).toFloat().coerceIn(0f, 1f) else 0f).fillMaxHeight().background(Brand.Primary))
+                    }
+                    Text(money2(saved, g.str("currency")) + " of " + money2(target, g.str("currency")), fontSize = 12.sp, color = Brand.Muted)
                 }
             }
-            if (wide) {
-                Row(Modifier.fillMaxSize().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Column(Modifier.width(360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) { card(); side() }
-                    Surface(Modifier.weight(1f).fillMaxSize(), shape = RoundedCornerShape(14.dp), color = Color.White, border = BorderStroke(1.dp, Brand.Line)) { list(Modifier.padding(horizontal = 16.dp)) }
-                }
-            } else {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item { card() }
-                    item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { side() } }
-                    item { Text("Transactions", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) }
-                    if (rows.isEmpty()) item { EmptyState("No transactions yet", "Money in and out of your wallet will show here.") }
-                    items(rows, key = { it.str("ref") }) { t -> Surface(shape = RoundedCornerShape(12.dp), color = Color.White) { Box(Modifier.padding(horizontal = 12.dp)) { TxRow(t) { openRef = t.str("ref") } } } }
-                    if (page < pages) item { TextButton({ more() }, Modifier.fillMaxWidth()) { Text("Show more", color = Brand.Primary, fontWeight = FontWeight.SemiBold) } }
+            f.optJSONArray("loans").objects().firstOrNull { it.str("status") == "active" || it.str("status") == "approved" }?.let { l ->
+                val inst = l.optJSONArray("installments").objects()
+                val paid = inst.count { it.str("status") == "paid" }
+                val next = inst.firstOrNull { it.str("status") != "paid" }
+                SolidPanel(Modifier.fillMaxWidth().clickable { openWeb("Rent Loan", "/account/rent-loan") }, 12.dp) {
+                    Text("Rent Loan · " + l.str("status_text"), fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = Brand.Ink)
+                    Text("$paid of ${inst.size} instalments paid" + (next?.let { " · next " + money2(it.optDouble("amount", 0.0), l.str("currency")) + " on " + it.str("due") } ?: ""), fontSize = 12.sp, color = Brand.Muted)
                 }
             }
+        }
+    }
+    val txPanel: @Composable (Modifier) -> Unit = { m ->
+        Column(m.solid()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                listOf("" to "All", "deposit" to "Money in", "withdrawal" to "Withdrawals", "payment" to "Payments").forEach { (k, t) ->
+                    val on = filter == k
+                    Text(t, fontSize = 12.5.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, color = if (on) Brand.PrimaryDark else Brand.Muted,
+                        modifier = Modifier.clickable { filter = k }.padding(vertical = 12.dp))
+                }
+            }
+            LazyColumn(Modifier.weight(1f).padding(horizontal = 14.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
+                if (rows.isEmpty()) item { Text("No transactions yet. Money in and out of your wallet will show here.", color = Brand.Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 16.dp)) }
+                items(rows, key = { it.str("ref") }) { t -> TxRow(t) { openRef = t.str("ref") } }
+                if (page < pages) item { TextButton({ more() }, Modifier.fillMaxWidth()) { Text("Show more", color = Brand.Primary, fontWeight = FontWeight.SemiBold) } }
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        if (loading && data == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Glass.Mint) }
+        else if (data == null) Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            GlassPanel(Modifier.fillMaxWidth()) { Text(error.ifEmpty { "The wallet could not be loaded." }, color = Glass.Text); PrimaryButton("Try again", { load() }) }
+        } else if (!wide) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item {
+                    Row(Modifier.statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Wallet & Finance", fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, color = Glass.Text, modifier = Modifier.weight(1f))
+                        GlassIconButton(Icons.Outlined.Refresh, "Refresh", { load() })
+                    }
+                }
+                item { card() }
+                item { small() }
+                item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { notes(); financeCards(); chart() } }
+                item { GlassSectionHead("Transactions") }
+                item { txPanel(Modifier.fillMaxWidth().height(520.dp)) }
+            }
+        } else {
+            TwoPane(hinge, 0.48f, Modifier.statusBarsPadding().navigationBarsPadding().padding(14.dp),
+                start = {
+                    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        item { Text("Wallet & Finance", fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, color = Glass.Text) }
+                        item { card() }
+                        item { small() }
+                        item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { notes(); financeCards(); chart() } }
+                    }
+                },
+                end = { txPanel(Modifier.fillMaxSize()) },
+            )
         }
     }
 
     if (withdrawing && data != null) WithdrawDialog(repo, cur, bal?.optDouble("available", 0.0) ?: 0.0, data?.optDouble("min_withdrawal", 0.0) ?: 0.0, banks,
         onClose = { msg -> withdrawing = false; if (msg.isNotEmpty()) { notice = msg; load() } })
+    if (adding) AddMoneyFlow(repo, cur) { msg -> adding = false; if (msg.isNotEmpty()) { notice = msg; load() } }
     openRef?.let { ref -> TxDialog(repo, ref) { openRef = null } }
+}
+
+/** Add money: amount here, then the payment provider's own secure checkout inside the app, then the server asks the provider whether it was paid.
+ *  The app never says the money arrived unless the server confirms it. */
+@Composable
+private fun AddMoneyFlow(repo: Repo, currency: String, onClose: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var amount by remember { mutableStateOf("") }
+    var starting by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var checkout by remember { mutableStateOf<Triple<String, String, String>?>(null) } // url, return prefix, reference
+    var checking by remember { mutableStateOf(false) }
+    val key = remember { "t" + UUID.randomUUID().toString().replace("-", "") }
+    val value = amount.replace(",", "").toDoubleOrNull() ?: 0.0
+    fun confirm(ref: String) {
+        checking = true
+        scope.launch {
+            online { repo.session.fresh("GET", "/wallet/topup/" + ref) }
+                .onSuccess { r -> checking = false; onClose(r.optString("message", "We are checking the payment.")) }
+                .onFailure { checking = false; onClose("We could not reach the server to confirm the payment. Your wallet will update when it is confirmed.") }
+        }
+    }
+    val c = checkout
+    if (c == null) {
+        AlertDialog(
+            onDismissRequest = { if (!starting) onClose("") },
+            title = { Text("Add money", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LsField(amount, { v -> amount = v.filter { it.isDigit() || it == '.' } }, "Amount ($currency)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    Text("You pay on the payment provider's secure page. The money shows in your wallet once the provider confirms it.", fontSize = 12.5.sp, color = Brand.Muted)
+                    if (error.isNotEmpty()) Text(error, color = Brand.Danger, fontSize = 13.sp)
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    starting = true; error = ""
+                    scope.launch {
+                        online { repo.session.fresh("POST", "/wallet/topup", JSONObject().put("amount", value).put("currency", currency).put("idempotency_key", key)) }
+                            .onSuccess { r -> starting = false; checkout = Triple(r.str("checkout_url"), r.str("return_prefix"), r.str("reference")) }
+                            .onFailure { e -> starting = false; error = friendly(e) }
+                    }
+                }, enabled = value > 0 && !starting) { if (starting) CircularProgressIndicator(Modifier.size(18.dp), color = Brand.Primary, strokeWidth = 2.dp) else Text("Continue to payment", color = Brand.Primary, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton({ onClose("") }, enabled = !starting) { Text("Cancel", color = Brand.Muted) } },
+        )
+    } else {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { confirm(c.third) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxSize().background(Color.White)) {
+                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Lock, null, Modifier.padding(start = 8.dp).size(16.dp), tint = Brand.Success)
+                    Text("Secure payment · " + money2(value, currency), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Brand.Ink, modifier = Modifier.padding(start = 8.dp).weight(1f))
+                    TextButton({ confirm(c.third) }) { Text("Close", color = Brand.Primary, fontWeight = FontWeight.SemiBold) }
+                }
+                if (checking) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(color = Brand.Primary); Text("Confirming the payment…", color = Brand.Muted) }
+                } else androidx.compose.ui.viewinterop.AndroidView(modifier = Modifier.fillMaxSize(), factory = { ctx ->
+                    android.webkit.WebView(ctx).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        webViewClient = object : android.webkit.WebViewClient() {
+                            override fun shouldOverrideUrlLoading(view: android.webkit.WebView, request: android.webkit.WebResourceRequest): Boolean {
+                                val u = request.url.toString()
+                                if (c.second.isNotEmpty() && u.startsWith(c.second)) { confirm(c.third); return true }
+                                return false
+                            }
+                        }
+                        loadUrl(c.first)
+                    }
+                })
+            }
+        }
+    }
 }
 
 @Composable

@@ -264,7 +264,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                     "saved" -> SavedScreen(repo, { pick("home") }, openListing)
                     "overview" -> WorkHome(repo, size != WidthClass.Compact, hinge, env, { switchEnv(it) }, openListing, { pick("properties") }, { pick("money") }, { pick("messages") }, { push(NotificationsRoute) }, openWeb)
                     "properties" -> ListScreen(session, repo, openWeb, { pick("overview") }, { push(NotificationsRoute) }, { push(AiRoute) }, openAccount, { pick("overview") })
-                    "money" -> WalletScreen(repo, size == WidthClass.Expanded, openWeb)
+                    "money" -> WalletScreen(repo, size != WidthClass.Compact, openWeb, hinge)
                     "messages" -> MessagesScreen(repo, { push(ChatRoute(it)) }, openListing, { go(Env.MARKET, "search") }, { pick("overview") }, { push(AiRoute) }, { push(NotificationsRoute) }, openAccount)
                     else -> AccountScreen(repo, openWeb, { go(Env.MARKET, "saved") }, { push(NotificationsRoute) }, { switchEnv(Env.WORK) }, { push(AiRoute) }, { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() })
                 }
