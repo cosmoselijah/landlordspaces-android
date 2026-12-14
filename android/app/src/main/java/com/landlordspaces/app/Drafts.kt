@@ -128,6 +128,9 @@ object Drafts {
      * Sends every queued listing, then its photos one by one, resuming where it stopped if the network drops.
      * Returns how many listings were completed.
      */
+    /** Stop sending a property: it goes back to a draft on this phone and keeps what was already sent, so Send continues from there. */
+    fun stop(c: Context, id: String) { update(c, id) { if (it.state == "queued" || it.state == "sending") it.state = "draft" } }
+
     fun sync(c: Context, session: Session): Int {
         if (!session.signedIn()) return 0
         return synchronized(SYNC_LOCK) {
@@ -142,7 +145,10 @@ object Drafts {
                         update(c, id) { it.serverId = j.optInt("id") }
                         d = get(c, id) ?: continue
                     }
+                    var stopped = false
                     while (d.uploaded < d.photos.size) {
+                        if (d.state == "draft") { stopped = true; break } // the member tapped "Stop sending"
+                        update(c, id) { it.note = "Sending photo " + (it.uploaded + 1) + " of " + it.photos.size }
                         val f = File(d.photos[d.uploaded])
                         if (f.exists()) {
                             try {
@@ -155,6 +161,7 @@ object Drafts {
                         update(c, id) { it.uploaded += 1 }
                         d = get(c, id) ?: break
                     }
+                    if (stopped || get(c, id)?.state == "draft") { update(c, id) { it.note = "Stopped. " + it.uploaded + " of " + it.photos.size + " photos sent. Tap Send to continue." }; continue }
                     update(c, id) { x ->
                         x.photos.forEach { try { File(it).delete() } catch (e: Exception) { } }
                         x.state = "sent"
@@ -173,6 +180,28 @@ object Drafts {
                 }
             }
             done
+        }
+    }
+}
+
+/** Sends queued properties and photos in the background, even after the app is closed. Runs when there is a connection and retries with growing waits. */
+class UploadWorker(private val ctx: Context, params: androidx.work.WorkerParameters) : androidx.work.Worker(ctx, params) {
+    override fun doWork(): Result {
+        val session = Session(ctx)
+        if (!session.signedIn()) return Result.success()
+        return try {
+            Drafts.sync(ctx, session)
+            if (Drafts.waiting(ctx) > 0) Result.retry() else Result.success()
+        } catch (e: Exception) { Result.retry() }
+    }
+
+    companion object {
+        fun start(c: Context) {
+            val req = androidx.work.OneTimeWorkRequest.Builder(UploadWorker::class.java)
+                .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build())
+                .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 30, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+            androidx.work.WorkManager.getInstance(c).enqueueUniqueWork("ls_uploads", androidx.work.ExistingWorkPolicy.KEEP, req)
         }
     }
 }

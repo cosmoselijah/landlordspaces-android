@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAPhoto
+import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -65,10 +66,10 @@ private fun JSONArray?.texts(): List<String> {
 
 internal fun statusText(d: Draft): String = when (d.state) {
     "queued" -> "Waiting for network. It will send by itself."
-    "sending" -> "Sending..."
+    "sending" -> d.note.ifBlank { "Sending..." }
     "sent" -> "Saved to your account as a draft. Open My Properties to preview and publish."
     "failed" -> d.note.ifBlank { "The server could not accept this property." }
-    else -> "Draft saved on this phone."
+    else -> d.note.ifBlank { "Draft saved on this phone." }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -114,6 +115,27 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
             paths.forEach { photos.add(it); addedNow.add(it) }
             adding = false
         }
+    }
+
+    // Native camera: the photo is written to the app's private cache, then resized and kept with the draft like a gallery photo.
+    var shot by remember { mutableStateOf<android.net.Uri?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val u = shot
+        if (ok && u != null && photos.size < 20) scope.launch {
+            adding = true
+            val path = withContext(Dispatchers.IO) { Drafts.addPhoto(ctx, u) }
+            if (path != null) { photos.add(path); addedNow.add(path) }
+            try { ctx.contentResolver.delete(u, null, null) } catch (e: Exception) { }
+            adding = false
+        }
+    }
+    fun takePhoto() {
+        try {
+            val f = File(ctx.cacheDir, "cam_" + System.currentTimeMillis() + ".jpg")
+            val u = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+            shot = u
+            camera.launch(u)
+        } catch (e: Exception) { error = "The camera could not open on this phone." }
     }
 
     fun cancel() {
@@ -199,9 +221,14 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
             }
             Text("Photos (${photos.size}/20)", fontWeight = FontWeight.SemiBold, color = Brand.Ink)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(Modifier.size(88.dp).clickable { if (!adding && photos.size < 20) takePhoto() }, shape = RoundedCornerShape(12.dp), color = Brand.Primary) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Icon(Icons.Filled.AddAPhoto, null, tint = Color.White); Text("Camera", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
                 Surface(Modifier.size(88.dp).clickable { if (!adding && photos.size < 20) picker.launch("image/*") }, shape = RoundedCornerShape(12.dp), color = Brand.MintSoft) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (adding) Text("...", color = Brand.Primary) else Icon(Icons.Filled.AddAPhoto, "Add photos", tint = Brand.Primary)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        if (adding) Text("...", color = Brand.Primary) else { Icon(Icons.Filled.Collections, null, tint = Brand.Primary); Text("Gallery", color = Brand.Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                     }
                 }
                 photos.toList().forEach { p ->

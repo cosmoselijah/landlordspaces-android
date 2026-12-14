@@ -187,6 +187,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     // Actions made offline (messages, saved homes) are sent as soon as there is a connection.
     LaunchedEffect(Unit) {
         while (true) {
+            if (Drafts.waiting(context) > 0) UploadWorker.start(context)
             if (session.pending() > 0 || Drafts.waiting(context) > 0) online { session.flush(); Drafts.sync(context, session) }
             delay(15000)
         }

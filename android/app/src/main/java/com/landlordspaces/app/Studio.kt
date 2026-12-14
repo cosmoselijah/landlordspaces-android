@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -174,6 +175,9 @@ fun ListScreen(
         }
     }
     fun syncNow() {
+        UploadWorker.start(ctx) // keeps sending in the background if the app is closed
+        syncing = true
+        scope.launch { while (syncing) { kotlinx.coroutines.delay(800); drafts = Drafts.all(ctx) } } // live photo progress
         scope.launch {
             syncing = true
             online { Drafts.sync(ctx, session) }
@@ -248,18 +252,18 @@ fun ListScreen(
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Bg)) {
+    BoxWithConstraints(Modifier.fillMaxSize().glassBackground()) {
         val twoCol = maxWidth >= 320.dp
         Column(Modifier.fillMaxSize()) {
-            // ---- header ----
-            GreenHeader {
+            // ---- header (Glass UI) ----
+            Box(Modifier.fillMaxWidth().statusBarsPadding()) {
                 Column(Modifier.padding(bottom = 14.dp)) {
                     Row(Modifier.padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Menu, "Menu", Modifier.clickable { openMenu() }.padding(6.dp).size(24.dp), tint = Color.White)
                         LsLogo(40.dp)
                         Column(Modifier.padding(start = 8.dp).weight(1f)) {
-                            Text("LandlordSpaces", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
-                            Text("World Smartest Real Estate Marketplace", color = Color.White.copy(alpha = 0.9f), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Landlordspaces", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
+                            Text("My Workspace · Properties", color = Color.White.copy(alpha = 0.9f), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Surface(onClick = openAi, shape = RoundedCornerShape(20.dp), color = Color.Transparent, border = BorderStroke(1.5.dp, Brand.Gold), modifier = Modifier.height(40.dp)) {
                             Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -347,7 +351,7 @@ fun ListScreen(
                     }
                 }
                 // ---- overview ----
-                item(key = "overhead") { Text("Your Property Overview", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Brand.Ink, modifier = Modifier.padding(top = 4.dp)) }
+                item(key = "overhead") { Text("Your Property Overview", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Glass.Text, modifier = Modifier.padding(top = 4.dp)) }
                 item(key = "stats1") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Stat(Icons.Outlined.EditNote, two(draftCount), "Draft properties", Modifier.weight(1f)) { tab = "drafts"; expanded = true }
@@ -366,18 +370,18 @@ fun ListScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 when (tab) { "published" -> "Published (" + published + ")"; "pending" -> "Pending Sync (" + pendingSync + ")"; "archived" -> "Archived (" + counts.optInt("archived") + ")"; else -> "My Drafts (" + draftCount + ")" },
-                                fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Brand.Ink, modifier = Modifier.weight(1f),
+                                fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Glass.Text, modifier = Modifier.weight(1f),
                             )
                             Row(Modifier.clickable { expanded = !expanded }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(if (expanded) "Show less" else "See All", color = Brand.Primary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                                Icon(Icons.Filled.ArrowForward, null, Modifier.padding(start = 4.dp).size(18.dp), tint = Brand.Primary)
+                                Text(if (expanded) "Show less" else "See All", color = Glass.Mint, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                Icon(Icons.Filled.ArrowForward, null, Modifier.padding(start = 4.dp).size(18.dp), tint = Glass.Mint)
                             }
                         }
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(TABS) { (k, label) -> Pill(label, tab == k, { tab = k; expanded = false }) }
                         }
-                        if (serverNote.isNotEmpty()) Text(serverNote, color = Brand.Muted, fontSize = 12.sp)
-                        if (message.isNotEmpty()) Text(message, color = Brand.Primary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        if (serverNote.isNotEmpty()) Text(serverNote, color = Glass.Text2, fontSize = 12.sp)
+                        if (message.isNotEmpty()) Text(message, color = Glass.Mint, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     }
                 }
                 when (tab) {
@@ -389,7 +393,7 @@ fun ListScreen(
                         items(shown.take(limit), key = { "l" + it.id }) { d ->
                             LocalDraftCard(d, { editing = d }, { editing = d }, { duplicate(d) }, { previewing = d }, { renaming = d }, { deleting = d }, {
                                 d.state = "queued"; d.note = ""; Drafts.save(ctx, d); syncNow()
-                            })
+                            }, { Drafts.stop(ctx, d.id); refreshAll(); message = "Stopped. Photos already sent are kept." })
                         }
                         items(server.take(maxOf(0, limit - shown.size)), key = { "s" + it.optInt("id") }) { s ->
                             ServerCard(s, tab, { openWeb("Edit property", "/account/listings/" + s.optInt("id") + "/edit") }, openWeb, { st, done -> statusChange(s.optInt("id"), st, done) })
@@ -409,7 +413,7 @@ fun ListScreen(
                         items(q.take(if (expanded) Int.MAX_VALUE else 3), key = { "l" + it.id }) { d ->
                             LocalDraftCard(d, { editing = d }, { editing = d }, { duplicate(d) }, { previewing = d }, { renaming = d }, { deleting = d }, {
                                 d.state = "queued"; d.note = ""; Drafts.save(ctx, d); syncNow()
-                            })
+                            }, { Drafts.stop(ctx, d.id); refreshAll(); message = "Stopped. Photos already sent are kept." })
                         }
                     }
                     else -> {
@@ -597,7 +601,7 @@ private fun DraftShell(
 
 @Composable
 private fun LocalDraftCard(
-    d: Draft, onOpen: () -> Unit, onEdit: () -> Unit, onDuplicate: () -> Unit, onPreview: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onSend: () -> Unit,
+    d: Draft, onOpen: () -> Unit, onEdit: () -> Unit, onDuplicate: () -> Unit, onPreview: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onSend: () -> Unit, onStop: () -> Unit = {},
 ) {
     val p = progressOf(d)
     val (badge, color) = when (d.state) {
@@ -616,7 +620,8 @@ private fun LocalDraftCard(
         MenuItem({ Text("Preview") }, { onPreview() })
         MenuItem({ Text("Duplicate") }, { onDuplicate() })
         MenuItem({ Text("Rename") }, { onRename() })
-        if (d.state == "draft" || d.state == "failed" || d.state == "queued") MenuItem({ Text(if (d.state == "queued") "Send now" else "Synchronise") }, { onSend() })
+        if (d.state == "draft" || d.state == "failed" || d.state == "queued") MenuItem({ Text(if (d.state == "queued") "Send now" else "Send") }, { onSend() })
+        if (d.state == "queued" || d.state == "sending") MenuItem({ Text("Stop sending") }, { onStop() })
         if (d.state != "sending") MenuItem({ Text("Delete", color = Brand.Danger) }, { onDelete() })
     }
 }
