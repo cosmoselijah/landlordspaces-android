@@ -7,6 +7,11 @@ import android.location.LocationManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -162,13 +167,14 @@ private fun HeadIcon(icon: ImageVector, label: String, badge: Int, onClick: () -
     }
 }
 
-/** Marketplace Home (v2.0). Shows what the phone already has at once, then refreshes in the background with two calls in parallel. */
+/** Marketplace Home in the approved Glass UI. Shows what the phone already has at once, then refreshes in the background.
+ *  Phones: one column with a floating bar. Unfolded foldables and tablets: two panels, one on each side of the hinge. */
 @Composable
 fun MarketHome(
-    repo: Repo, wide: Boolean, openListing: (Int) -> Unit, openSearch: (String, String, String) -> Unit, openWeb: (String, String) -> Unit,
-    openNotifications: () -> Unit, openMessages: () -> Unit, openMap: () -> Unit,
+    repo: Repo, wide: Boolean, hinge: Hinge?, env: String, onEnv: (String) -> Unit, openListing: (Int) -> Unit, openSearch: (String, String, String) -> Unit, openWeb: (String, String) -> Unit,
+    openNotifications: () -> Unit, openMessages: () -> Unit, openMap: () -> Unit, openWallet: () -> Unit,
 ) {
-    StatusBar(darkBackground = false)
+    StatusBar(darkBackground = true)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val point = remember { lastKnownPoint(ctx) }
@@ -178,9 +184,9 @@ fun MarketHome(
     var featured by remember { mutableStateOf(fromCache(featuredPath)) }
     var near by remember { mutableStateOf(fromCache(nearPath)) }
     var place by remember { mutableStateOf(repo.session.cacheGet("hm:place") ?: "") }
-    var placeKind by remember { mutableStateOf("Current location") }
     var unread by remember { mutableIntStateOf(0) }
     var msgs by remember { mutableIntStateOf(0) }
+    var balance by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(featured.isEmpty() && near.isEmpty()) }
     var error by remember { mutableStateOf("") }
 
@@ -190,16 +196,16 @@ fun MarketHome(
         return j.optJSONArray("listings").objects().map { Listing.from(it) }
     }
     fun load() {
+        error = ""
+        scope.launch { online { fetch(featuredPath) }.onSuccess { featured = it }.onFailure { if (featured.isEmpty() && near.isEmpty()) error = friendly(it) }; loading = false }
+        scope.launch { online { fetch(nearPath) }.onSuccess { near = it; error = "" }.onFailure { if (featured.isEmpty() && near.isEmpty()) error = friendly(it) } }
+        scope.launch { online { repo.home() }.onSuccess { h -> unread = h.optJSONObject("kpi")?.optInt("unread_notifications") ?: 0; msgs = h.optJSONObject("kpi")?.optInt("unread_messages") ?: 0 } }
+        // The balance is shown only as the ledger gives it; if the wallet cannot be read, the card is not shown at all.
         scope.launch {
-            error = ""
-            online { fetch(featuredPath) }.onSuccess { featured = it }.onFailure { if (featured.isEmpty() && near.isEmpty()) error = friendly(it) }
-            loading = false
-        }
-        scope.launch {
-            online { fetch(nearPath) }.onSuccess { near = it; error = "" }.onFailure { if (featured.isEmpty() && near.isEmpty()) error = friendly(it) }
-        }
-        scope.launch {
-            online { repo.home() }.onSuccess { h -> unread = h.optJSONObject("kpi")?.optInt("unread_notifications") ?: 0; msgs = h.optJSONObject("kpi")?.optInt("unread_messages") ?: 0 }
+            online { repo.wallet() }.onSuccess { w ->
+                val b = w.optJSONArray("balances").objects().let { l -> l.firstOrNull { it.str("currency") == "NGN" } ?: l.firstOrNull() }
+                balance = if (b == null) null else money2(b.optDouble("available", 0.0), b.str("currency").ifEmpty { "NGN" })
+            }.onFailure { balance = null }
         }
         scope.launch {
             val q = if (point != null) "?lat=" + point.first + "&lng=" + point.second else ""
@@ -207,7 +213,6 @@ fun MarketHome(
                 val area = j.optJSONObject("area")
                 if (area != null) {
                     place = area.str("label").ifEmpty { listOf(area.str("city"), area.str("country")).filter { it.isNotEmpty() }.joinToString(", ") }
-                    placeKind = if (area.str("kind") == "preferred") "Preferred location" else "Current location"
                     repo.session.cachePut("hm:place", place)
                 }
             }
@@ -218,64 +223,115 @@ fun MarketHome(
         l.saved = !l.saved; featured = featured.toList(); near = near.toList()
         scope.launch { online { repo.toggleSave(l.id) }.onSuccess { l.saved = it; featured = featured.toList(); near = near.toList() } }
     }
+    val nearTitle = if (point != null) "Near you" else "Recently added"
 
-    val nearTitle = if (point != null) "Near you" else "Latest properties"
-    LazyVerticalGrid(
-        columns = if (wide) GridCells.Adaptive(240.dp) else GridCells.Fixed(1),
-        modifier = Modifier.fillMaxSize().background(if (wide) Brand.Bg else Color.White),
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(if (wide) 14.dp else 0.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(Modifier.background(Color.White).then(if (wide) Modifier.statusBarsPadding() else Modifier).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LsLogo(32.dp)
-                    Text("Landlordspaces", fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, color = Brand.Ink, modifier = Modifier.padding(start = 10.dp).weight(1f))
-                    HeadIcon(Icons.Outlined.ChatBubbleOutline, "Messages", msgs, openMessages)
-                    Spacer(Modifier.width(8.dp))
-                    HeadIcon(Icons.Outlined.Notifications, "Notifications", unread, openNotifications)
-                }
-                if (place.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.LocationOn, null, Modifier.size(20.dp), tint = Brand.Primary)
-                    Column { Text(placeKind, fontSize = 11.5.sp, color = Brand.Muted); Text(place, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Brand.Ink) }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(onClick = { openSearch("", "", "") }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(10.dp), color = Color.White, border = BorderStroke(1.dp, Brand.Line)) {
-                        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Outlined.Search, null, Modifier.size(20.dp), tint = Brand.Muted)
-                            Text("Search properties, places or agents", color = Brand.Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    Surface(onClick = { openSearch("", "", "") }, shape = RoundedCornerShape(10.dp), color = Brand.Primary, modifier = Modifier.size(48.dp)) {
-                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Tune, "Filters", tint = Color.White) }
-                    }
-                }
-                if (wide) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { HOME_CATS.forEach { c -> Box(Modifier.weight(1f)) { CatButton(c) { c.go(openSearch, openWeb) } } } }
-                else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    HOME_CATS.chunked(4).forEach { row -> Row { row.forEach { c -> Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { CatButton(c) { c.go(openSearch, openWeb) } } } } }
+    val header: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LsLogo(32.dp)
+            Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                Text("Landlordspaces", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Glass.Text)
+                if (place.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Icon(Icons.Outlined.LocationOn, null, Modifier.size(13.dp), tint = Glass.Text2)
+                    Text(place, fontSize = 11.5.sp, color = Glass.Text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+            GlassIconButton(Icons.Outlined.ChatBubbleOutline, "Messages", openMessages, msgs)
+            Spacer(Modifier.width(8.dp))
+            GlassIconButton(Icons.Outlined.Notifications, "Notifications", openNotifications, unread)
         }
-        if (error.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(error, color = Brand.Muted, fontSize = 14.sp); PrimaryButton("Try again", { loading = true; load() })
+    }
+    val tiles: @Composable (Int) -> Unit = { perRow ->
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HOME_CATS.take(if (perRow == 4 && !wide) 4 else 8).chunked(perRow).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { c -> GlassTile(c.icon, c.label, { c.go(openSearch, openWeb) }, Modifier.weight(1f)) } }
             }
         }
+    }
+    val walletCard: @Composable () -> Unit = {
+        val b = balance
+        if (b != null) Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(Glass.E2, Glass.E1))).border(1.dp, Color(0x595EEAD4), RoundedCornerShape(16.dp))
+                .clickable { openWallet() }.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(Icons.Outlined.AccountBalanceWallet, null, tint = Glass.Mint)
+            Column(Modifier.weight(1f)) {
+                Text("Wallet · available", fontSize = 11.5.sp, color = Color(0xFFB9DCD6))
+                Text(b, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            }
+            Icon(Icons.Outlined.ChevronRight, "Open wallet", tint = Color.White)
+        }
+    }
+    val errorBox: @Composable () -> Unit = {
+        if (error.isNotEmpty()) GlassPanel(Modifier.fillMaxWidth()) {
+            Text(error, color = Glass.Text, fontSize = 13.5.sp)
+            PrimaryButton("Try again", { loading = true; load() })
+        }
+    }
+    val row: @Composable (Listing) -> Unit = { l ->
+        Row(Modifier.fillMaxWidth().solid(RoundedCornerShape(14.dp)).clickable { openListing(l.id) }.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            AsyncImage(model = l.cover, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(78.dp, 60.dp).clip(RoundedCornerShape(10.dp)).background(Brand.Bg))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(l.priceText, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = Brand.Ink)
+                    if (l.periodText.isNotEmpty()) Text(" / " + l.periodText.removePrefix("/"), fontSize = 11.5.sp, color = Brand.Muted)
+                }
+                Text(l.title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(l.area, fontSize = 11.5.sp, color = Brand.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().glassBackground()) {
         if (!wide) {
-            item { SectionHead("Featured", "See all") { openSearch("", "", "") } }
-            item {
-                if (loading && featured.isEmpty()) LoadingStrip() else LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(featured, key = { it.id }) { l -> HomeCard(l, { openListing(l.id) }, { toggle(l) }, Modifier.width(264.dp)) }
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                item { Box(Modifier.statusBarsPadding()) { header() } }
+                item { GlassEnvSwitch(env, onEnv, Modifier.fillMaxWidth()) }
+                item { GlassSearchBar("Search properties, places or agents", { openSearch("", "", "") }, Modifier.fillMaxWidth()) }
+                item { tiles(4) }
+                item { walletCard() }
+                item { errorBox() }
+                item { GlassSectionHead("Featured", "See all", { openSearch("", "", "") }) }
+                item {
+                    if (loading && featured.isEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { repeat(2) { Box(Modifier.width(250.dp).height(240.dp).glass(RoundedCornerShape(16.dp))) } }
+                    else LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(featured, key = { it.id }) { l -> HomeCard(l, { openListing(l.id) }, { toggle(l) }, Modifier.width(250.dp)) } }
                 }
+                item { GlassSectionHead(nearTitle, "Map", openMap) }
+                items(near, key = { "n" + it.id }) { l -> row(l) }
             }
-            item { SectionHead(nearTitle, "See on map", openMap) }
-            items(near, key = { "n" + it.id }) { l -> HomeCard(l, { openListing(l.id) }, { toggle(l) }, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
         } else {
-            item(span = { GridItemSpan(maxLineSpan) }) { SectionHead(nearTitle, "Map view", openMap) }
-            items(near, key = { "n" + it.id }) { l -> HomeCard(l, { openListing(l.id) }, { toggle(l) }) }
-            if (featured.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { SectionHead("Featured", "See all") { openSearch("", "", "") } }
-            items(featured, key = { "f" + it.id }) { l -> HomeCard(l, { openListing(l.id) }, { toggle(l) }) }
+            TwoPane(hinge, 0.5f, Modifier.statusBarsPadding().navigationBarsPadding().padding(top = 12.dp, end = 14.dp, bottom = 12.dp, start = 14.dp),
+                start = {
+                    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        item { header() }
+                        item { GlassSearchBar("Search properties, places or agents", { openSearch("", "", "") }, Modifier.fillMaxWidth()) }
+                        item {
+                            Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, Glass.Edge, RoundedCornerShape(20.dp))) {
+                                AsyncImage(model = featured.firstOrNull()?.cover, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().background(Glass.E2))
+                                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xE0041F1C), Color(0x59041F1C), Color.Transparent))))
+                                Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Find, buy, rent, invest & manage property", fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, color = Color.White, lineHeight = 25.sp, modifier = Modifier.width(230.dp))
+                                    Row(Modifier.clip(RoundedCornerShape(17.dp)).background(Brand.Primary).clickable { openSearch("", "", "") }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Explore properties", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.5.sp); Icon(Icons.Outlined.ChevronRight, null, Modifier.size(16.dp), tint = Color.White)
+                                    }
+                                }
+                            }
+                        }
+                        item { tiles(4) }
+                        item { errorBox() }
+                        item { GlassSectionHead(nearTitle, "Map", openMap) }
+                        items(near, key = { "n" + it.id }) { l -> row(l) }
+                    }
+                },
+                end = {
+                    LazyVerticalGrid(GridCells.Adaptive(200.dp), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        item(span = { GridItemSpan(maxLineSpan) }) { walletCard() }
+                        item(span = { GridItemSpan(maxLineSpan) }) { GlassSectionHead("Featured", "See all", { openSearch("", "", "") }) }
+                        if (loading && featured.isEmpty()) items(4) { Box(Modifier.height(230.dp).glass(RoundedCornerShape(16.dp))) }
+                        items(featured, key = { "f" + it.id }) { l -> HomeCard(l, { openListing(l.id) }, { toggle(l) }) }
+                    }
+                },
+            )
         }
     }
 }

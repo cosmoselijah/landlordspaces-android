@@ -168,6 +168,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     val repo = remember { Repo(session) }
     val context = LocalContext.current
     val size = widthClass()
+    val hinge = rememberHinge()
     var env by rememberSaveable { mutableStateOf(Env.get(context)) }
     var dest by rememberSaveable { mutableStateOf(Env.lastDest(context, Env.get(context)) ?: homeOf(Env.get(context))) }
     if (destsOf(env).none { it.key == dest }) dest = homeOf(env)
@@ -251,12 +252,13 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     val badges = mapOf("messages" to unreadMsgs)
     val content: @Composable () -> Unit = {
         Column(Modifier.fillMaxSize()) {
-            if (size == WidthClass.Compact && dest == homeOf(env)) EnvBand(env) { switchEnv(it) }
+            val band = size == WidthClass.Compact && dest == homeOf(env) && dest != "home"
+            if (band) EnvBand(env) { switchEnv(it) }
             if (repo.offline) OfflineBanner(waiting = session.pending() + Drafts.waiting(context))
-            val inner = if (size == WidthClass.Compact && dest == homeOf(env)) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
+            val inner = if (band) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
             Box(Modifier.weight(1f).fillMaxWidth().then(inner)) {
                 when (dest) {
-                    "home" -> MarketHome(repo, size != WidthClass.Compact, openListing, openBrowse, openWeb, { push(NotificationsRoute) }, openMessages, { pick("map") })
+                    "home" -> MarketHome(repo, size != WidthClass.Compact, hinge, env, { switchEnv(it) }, openListing, openBrowse, openWeb, { push(NotificationsRoute) }, openMessages, { pick("map") }, { go(Env.WORK, "money") })
                     "search" -> BrowseScreen(repo, bMarket, bCat, bQuery, openListing, openWeb, { push(ChatRoute(it)) }, { push(NotificationsRoute) })
                     "map" -> ExploreMapScreen(repo, size != WidthClass.Compact, openListing)
                     "saved" -> SavedScreen(repo, { pick("home") }, openListing)
@@ -272,15 +274,16 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     }
 
     if (size == WidthClass.Compact) {
-        Scaffold(
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            containerColor = Brand.Bg,
-            bottomBar = { LsNavBar(destsOf(env), dest, badges) { pick(it) } },
-        ) { pad -> Box(Modifier.fillMaxSize().padding(pad)) { content() } }
+        Box(Modifier.fillMaxSize().glassBackground()) {
+            Scaffold(
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                containerColor = Color.Transparent,
+                bottomBar = { GlassNavBar(destsOf(env), dest, badges) { pick(it) } },
+            ) { pad -> Box(Modifier.fillMaxSize().padding(pad)) { content() } }
+        }
     } else {
-        Row(Modifier.fillMaxSize().background(Brand.Bg)) {
-            LsSideNav(env, dest, badges, size == WidthClass.Expanded, { pick(it) }, { switchEnv(it) })
-            Box(Modifier.width(1.dp).fillMaxHeight().background(Brand.Line))
+        Row(Modifier.fillMaxSize().glassBackground()) {
+            GlassSideNav(env, dest, badges, size == WidthClass.Expanded && hinge == null, { pick(it) }, { switchEnv(it) })
             Box(Modifier.weight(1f).fillMaxHeight()) { content() }
         }
     }
