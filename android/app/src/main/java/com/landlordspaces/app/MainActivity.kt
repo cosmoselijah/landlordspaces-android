@@ -252,7 +252,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     val badges = mapOf("messages" to unreadMsgs)
     val content: @Composable () -> Unit = {
         Column(Modifier.fillMaxSize()) {
-            val band = size == WidthClass.Compact && dest == homeOf(env) && dest != "home"
+            val band = false // both environment home screens carry their own switch now
             if (band) EnvBand(env) { switchEnv(it) }
             if (repo.offline) OfflineBanner(waiting = session.pending() + Drafts.waiting(context))
             val inner = if (band) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
@@ -262,7 +262,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                     "search" -> BrowseScreen(repo, bMarket, bCat, bQuery, openListing, openWeb, { push(ChatRoute(it)) }, { push(NotificationsRoute) })
                     "map" -> ExploreMapScreen(repo, size != WidthClass.Compact, openListing)
                     "saved" -> SavedScreen(repo, { pick("home") }, openListing)
-                    "overview" -> WorkspaceScreen(repo, { switchEnv(Env.MARKET) }, openListing, openWeb)
+                    "overview" -> WorkHome(repo, size != WidthClass.Compact, hinge, env, { switchEnv(it) }, openListing, { pick("properties") }, { pick("money") }, { pick("messages") }, { push(NotificationsRoute) }, openWeb)
                     "properties" -> ListScreen(session, repo, openWeb, { pick("overview") }, { push(NotificationsRoute) }, { push(AiRoute) }, openAccount, { pick("overview") })
                     "money" -> WalletScreen(repo, size == WidthClass.Expanded, openWeb)
                     "messages" -> MessagesScreen(repo, { push(ChatRoute(it)) }, openListing, { go(Env.MARKET, "search") }, { pick("overview") }, { push(AiRoute) }, { push(NotificationsRoute) }, openAccount)

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -156,16 +157,14 @@ private fun ExploreWebMap(modifier: Modifier, onWeb: (WebView) -> Unit, onReady:
 
 @Composable
 private fun MapChip(text: String, on: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(18.dp), color = if (on) Brand.Deep else Color.White, shadowElevation = 2.dp) {
-        Text(text, color = if (on) Color.White else Brand.Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+    Surface(onClick = onClick, shape = RoundedCornerShape(18.dp), color = if (on) Color.White else Glass.Night, border = BorderStroke(1.dp, Glass.Edge)) {
+        Text(text, color = if (on) Brand.PrimaryDark else Glass.Text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
     }
 }
 
 @Composable
 private fun MapButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(10.dp), color = Color.White, shadowElevation = 3.dp, modifier = Modifier.size(44.dp)) {
-        Box(contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(20.dp), tint = Brand.Ink) }
-    }
+    GlassIconButton(icon, label, onClick, size = 44.dp, night = true)
 }
 
 /** A compact property row used beside the map and in the bottom strip. */
@@ -188,7 +187,7 @@ fun MapPropertyRow(l: Listing, selected: Boolean, onClick: () -> Unit, modifier:
 /** Native map of properties: price pins, "Search this area", street or satellite view. No website page inside the app. */
 @Composable
 fun ExploreMapScreen(repo: Repo, wide: Boolean, openListing: (Int) -> Unit) {
-    StatusBar(darkBackground = false)
+    StatusBar(darkBackground = wide)
     val scope = rememberCoroutineScope()
     var web by remember { mutableStateOf<WebView?>(null) }
     var ready by remember { mutableStateOf(false) }
@@ -229,22 +228,11 @@ fun ExploreMapScreen(repo: Repo, wide: Boolean, openListing: (Int) -> Unit) {
     }
     LaunchedEffect(ready, market) { if (ready) load(area, area == null) }
 
-    Box(Modifier.fillMaxSize().background(Color.White)) {
-        Row(Modifier.fillMaxSize()) {
-            if (wide) {
-                Column(Modifier.width(380.dp).fillMaxHeight().background(Color.White).statusBarsPadding()) {
-                    Text("Map", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, modifier = Modifier.padding(start = 16.dp, top = 14.dp))
-                    Text(if (loading) "Loading properties…" else "$total properties" + (if (area != null) " in this area" else ""), fontSize = 13.sp, color = Brand.Muted, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
-                    LazyColumn(Modifier.weight(1f), state = strip, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (!loading && rows.isEmpty()) item { EmptyState("No properties here", "Move the map or zoom out, then search this area.") }
-                        items(rows, key = { it.id }) { l -> MapPropertyRow(l, l.id == selected, { if (l.id == selected) openListing(l.id) else pick(l.id, true) }) }
-                    }
-                }
-                Box(Modifier.width(1.dp).fillMaxHeight().background(Brand.Line))
-            }
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+    val hinge = rememberHinge()
+    val mapUi: @Composable () -> Unit = {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(if (wide) 22.dp else 0.dp))) {
                 ExploreWebMap(Modifier.fillMaxSize(), { web = it }, { ready = true }, { id -> pick(id, false) }, { b -> moved = b }, { failed = true })
-                Column(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.fillMaxWidth().then(if (wide) Modifier else Modifier.statusBarsPadding()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MapChip("All", market == "") { market = "" }
                         MapChip("To rent", market == "rent") { market = "rent" }
@@ -259,16 +247,16 @@ fun ExploreMapScreen(repo: Repo, wide: Boolean, openListing: (Int) -> Unit) {
                         }
                     }
                     if (loading) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Surface(shape = RoundedCornerShape(18.dp), color = Color.White, shadowElevation = 3.dp) {
+                        Surface(shape = RoundedCornerShape(18.dp), color = Glass.Night, border = BorderStroke(1.dp, Glass.Edge)) {
                             Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                CircularProgressIndicator(Modifier.size(16.dp), color = Brand.Primary, strokeWidth = 2.dp); Text("Loading properties…", fontSize = 13.sp)
+                                CircularProgressIndicator(Modifier.size(16.dp), color = Glass.Mint, strokeWidth = 2.dp); Text("Loading properties…", fontSize = 13.sp, color = Glass.Text)
                             }
                         }
                     }
-                    if (error.isNotEmpty()) Surface(shape = RoundedCornerShape(10.dp), color = Color.White, shadowElevation = 3.dp) {
-                        Text(error, color = Brand.Danger, fontSize = 13.sp, modifier = Modifier.clickable { load(area, area == null) }.padding(12.dp))
+                    if (error.isNotEmpty()) Surface(shape = RoundedCornerShape(10.dp), color = Color.White) {
+                        Text(error + " Tap to try again.", color = Brand.Danger, fontSize = 13.sp, modifier = Modifier.clickable { load(area, area == null) }.padding(12.dp))
                     }
-                    if (failed) Surface(shape = RoundedCornerShape(10.dp), color = Color.White, shadowElevation = 3.dp) {
+                    if (failed) Surface(shape = RoundedCornerShape(10.dp), color = Color.White) {
                         Text("The map could not start on this phone.", color = Brand.Danger, fontSize = 13.sp, modifier = Modifier.padding(12.dp))
                     }
                 }
@@ -283,6 +271,22 @@ fun ExploreMapScreen(repo: Repo, wide: Boolean, openListing: (Int) -> Unit) {
                     }
                 }
             }
-        }
+    }
+    if (wide) {
+        TwoPane(hinge, 0.58f, Modifier.fillMaxSize().glassBackground().statusBarsPadding().navigationBarsPadding().padding(14.dp),
+            start = { mapUi() },
+            end = {
+            Column(Modifier.fillMaxSize()) {
+                Text("Map Centre", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = Glass.Text)
+                Text(if (loading) "Loading properties…" else "$total properties" + (if (area != null) " in this area" else ""), fontSize = 13.sp, color = Glass.Text2, modifier = Modifier.padding(bottom = 10.dp))
+                LazyColumn(Modifier.weight(1f), state = strip, contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!loading && rows.isEmpty()) item { GlassPanel(Modifier.fillMaxWidth()) { Text("No properties here", color = Glass.Text, fontWeight = FontWeight.Bold); Text("Move the map or zoom out, then search this area.", color = Glass.Text2, fontSize = 13.sp) } }
+                    items(rows, key = { it.id }) { l -> MapPropertyRow(l, l.id == selected, { if (l.id == selected) openListing(l.id) else pick(l.id, true) }) }
+                }
+            }
+            },
+        )
+    } else {
+        Box(Modifier.fillMaxSize()) { mapUi() }
     }
 }
