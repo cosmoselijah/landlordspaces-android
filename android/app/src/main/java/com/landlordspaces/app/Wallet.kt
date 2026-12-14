@@ -62,6 +62,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.text.NumberFormat
@@ -143,6 +144,16 @@ fun WalletScreen(repo: Repo, wide: Boolean, openWeb: (String, String) -> Unit, h
     val frozen = data?.optBoolean("frozen") == true
     val banks = data?.optJSONArray("banks").objects()
     val open = data?.optJSONArray("open_withdrawals").objects()
+    // A withdrawal on its way: look again every 5 seconds (for up to 5 minutes) so "Paid" shows as soon as the bank confirms.
+    val moving = open.any { it.str("status") in listOf("queued", "approved", "sending") }
+    LaunchedEffect(moving) {
+        if (!moving) return@LaunchedEffect
+        repeat(60) {
+            delay(5000)
+            online { repo.wallet() }.onSuccess { w -> data = w }
+            if (data?.optJSONArray("open_withdrawals").objects().none { it.str("status") in listOf("queued", "approved", "sending") }) { loadTx(); return@LaunchedEffect }
+        }
+    }
 
     val card: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Glass.E2, Glass.E1)))
@@ -190,7 +201,7 @@ fun WalletScreen(repo: Repo, wide: Boolean, openWeb: (String, String) -> Unit, h
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(money2(p.optDouble("amount", 0.0), p.str("currency")), fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = Brand.Ink)
-                        StatusChip(if (p.str("status") == "review") "Being checked" else "Processing", "processing")
+                        StatusChip(p.str("status_text").ifEmpty { if (p.str("status") == "review") "Being checked" else "Processing" }, "processing")
                     }
                 }
             }
