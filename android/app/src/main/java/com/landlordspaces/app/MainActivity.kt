@@ -157,6 +157,8 @@ data object ProfileRoute : Screen
 data object SecurityRoute : Screen
 data object HelpRoute : Screen
 data object AiRoute : Screen
+data object DealsRoute : Screen
+data class DealRoute(val id: Int, val deposit: Boolean) : Screen
 data class MapRoute(val target: MapTarget, val auto: Boolean) : Screen
 
 /** v2.0 shell: two environments (Marketplace and My Workspace) with five destinations each.
@@ -217,6 +219,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             p == "/account/listings" -> go(Env.WORK, "properties")
             p == "/account/wallet" -> go(Env.WORK, "money")
             p == "/search?view=map" -> go(Env.MARKET, "map")
+            p == "/account/deals" || p == "/account/deposits" -> push(DealsRoute)
             p == "/tenant-management" && t == "Tenant Management" -> push(TenantsRoute)
             p == "/account/profile" && t == "My Profile" -> push(ProfileRoute)
             p == "/account/security" -> push(SecurityRoute)
@@ -313,6 +316,8 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 HelpRoute -> HelpScreen(repo, { pop() }, { t, p -> push(WebRoute(t, p)) }, { push(AiRoute) })
                 AiRoute -> AiScreen(repo, { pop() }, openWeb, openListing)
                 is MapRoute -> MapScreen(s.target, s.auto, { pop() })
+                DealsRoute -> DealsGlass(repo, { pop() }, { push(DealRoute(it, false)) }, { push(DealRoute(it, true)) })
+                is DealRoute -> DealDetailGlass(repo, s.id, s.deposit, { pop() })
             }
         }
     }
