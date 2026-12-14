@@ -1,0 +1,288 @@
+package com.landlordspaces.app
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Short price for a map pin: ₦4.5m, ₦850k. */
+fun pinPrice(price: Double, currency: String): String {
+    val sym = when (currency) { "NGN" -> "₦"; "USD" -> "$"; "GBP" -> "£"; "EUR" -> "€"; "GHS" -> "GH₵"; else -> "" }
+    fun one(v: Double): String { val r = Math.round(v * 10) / 10.0; return if (r % 1.0 == 0.0) r.toLong().toString() else r.toString() }
+    return sym + when {
+        price >= 1_000_000_000 -> one(price / 1_000_000_000) + "bn"
+        price >= 1_000_000 -> one(price / 1_000_000) + "m"
+        price >= 1_000 -> one(price / 1_000) + "k"
+        else -> price.toLong().toString()
+    }
+}
+
+private fun exploreHtml(js: String, css: String): String = """
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>__CSS__</style>
+<style>
+html,body,#m{height:100%;margin:0;background:#e8efe9;font-family:sans-serif}
+.pp{display:inline-block;transform:translate(-50%,-100%);white-space:nowrap;background:#0f766e;color:#fff;font-weight:700;font-size:12px;padding:4px 9px;border-radius:14px;border:2px solid #fff;box-shadow:0 2px 6px rgba(15,23,42,.3)}
+.pp.on{background:#f59e0b;color:#1f1300;font-size:13px;padding:5px 11px}
+.leaflet-control-attribution{font-size:9px}
+</style></head><body><div id="m"></div>
+<script>__JS__</script>
+<script>
+var map=null,street=null,sat=null,isSat=false,layer=null,pins={},sel=null,quiet=0;
+function icon(t,on){return L.divIcon({className:'',html:'<div class="pp'+(on?' on':'')+'">'+t+'</div>',iconSize:null,iconAnchor:[0,0]});}
+function init(){
+  map=L.map('m',{zoomControl:false,tap:false}).setView([9.08,8.68],6);
+  street=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'});
+  sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18,attribution:'Imagery &copy; Esri'});
+  street.addTo(map);
+  layer=L.layerGroup().addTo(map);
+  map.on('moveend',function(){
+    if(quiet>0){quiet--;return;}
+    var b=map.getBounds();
+    if(window.LS){LS.onMove(b.getSouth().toFixed(5)+','+b.getWest().toFixed(5)+','+b.getNorth().toFixed(5)+','+b.getEast().toFixed(5));}
+  });
+  if(window.LS){LS.onReady();}
+}
+function setPins(a,fit){
+  layer.clearLayers();pins={};var b=[];
+  a.forEach(function(p){
+    var m=L.marker([p.lat,p.lng],{icon:icon(p.t,p.id===sel)}).addTo(layer);
+    m.on('click',function(){if(window.LS){LS.onPin(String(p.id));}});
+    pins[p.id]={m:m,t:p.t};b.push([p.lat,p.lng]);
+  });
+  if(fit&&b.length){quiet++;map.fitBounds(b,{padding:[60,60],maxZoom:15});}
+}
+function select(id,pan){
+  if(sel!==null&&pins[sel]){pins[sel].m.setIcon(icon(pins[sel].t,false));pins[sel].m.setZIndexOffset(0);}
+  sel=id;
+  if(pins[id]){pins[id].m.setIcon(icon(pins[id].t,true));pins[id].m.setZIndexOffset(1000);if(pan){quiet++;map.panTo(pins[id].m.getLatLng());}}
+}
+function setSat(on){if(!map||on===isSat){return;}isSat=on;if(on){map.removeLayer(street);sat.addTo(map);}else{map.removeLayer(sat);street.addTo(map);}}
+function zoom(d){map.setZoom(map.getZoom()+d);}
+if(typeof L==='undefined'){if(window.LS){LS.onFail();}}else{init();}
+</script></body></html>
+""".replace("__CSS__", css).replace("__JS__", js)
+
+private class ExploreBridge(private val view: WebView, val ready: () -> Unit, val pin: (Int) -> Unit, val moved: (String) -> Unit, val failed: () -> Unit) {
+    @JavascriptInterface fun onReady() { view.post { ready() } }
+    @JavascriptInterface fun onPin(id: String) { view.post { id.toIntOrNull()?.let(pin) } }
+    @JavascriptInterface fun onMove(b: String) { view.post { moved(b) } }
+    @JavascriptInterface fun onFail() { view.post { failed() } }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun ExploreWebMap(modifier: Modifier, onWeb: (WebView) -> Unit, onReady: () -> Unit, onPin: (Int) -> Unit, onMove: (String) -> Unit, onFailed: () -> Unit) {
+    AndroidView(modifier = modifier, factory = { ctx: Context ->
+        val appCtx = ctx.applicationContext
+        WebView(ctx).apply {
+            settings.javaScriptEnabled = true
+            setBackgroundColor(0xFFE8EFE9.toInt())
+            setOnTouchListener { v, _ -> v.parent?.requestDisallowInterceptTouchEvent(true); false }
+            addJavascriptInterface(ExploreBridge(this, onReady, onPin, onMove, onFailed), "LS")
+            webViewClient = object : WebViewClient() {
+                // Map pictures are kept on the phone (shared with the property map), so places seen before open without internet.
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                    val u = request.url.toString()
+                    if (!MapTiles.isTile(u)) return null
+                    val bytes = MapTiles.load(appCtx, u) ?: return null
+                    val type = if (u.contains("arcgisonline")) "image/jpeg" else "image/png"
+                    return WebResourceResponse(type, null, 200, "OK", mapOf("Access-Control-Allow-Origin" to "*"), java.io.ByteArrayInputStream(bytes))
+                }
+            }
+            onWeb(this)
+            loadDataWithBaseURL("https://landlordspaces.com/", exploreHtml(MapAssets.js(appCtx), MapAssets.css(appCtx)), "text/html", "utf-8", null)
+        }
+    })
+}
+
+@Composable
+private fun MapChip(text: String, on: Boolean, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(18.dp), color = if (on) Brand.Deep else Color.White, shadowElevation = 2.dp) {
+        Text(text, color = if (on) Color.White else Brand.Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+    }
+}
+
+@Composable
+private fun MapButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(10.dp), color = Color.White, shadowElevation = 3.dp, modifier = Modifier.size(44.dp)) {
+        Box(contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(20.dp), tint = Brand.Ink) }
+    }
+}
+
+/** A compact property row used beside the map and in the bottom strip. */
+@Composable
+fun MapPropertyRow(l: Listing, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(12.dp), color = if (selected) Brand.MintSoft else Color.White,
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) Brand.Primary else Brand.Line)) {
+        Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AsyncImage(model = l.cover, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(104.dp, 84.dp).clip(RoundedCornerShape(8.dp)).background(Brand.Bg))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(buildString { append(l.priceText); append(l.periodText) }, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Brand.Ink, maxLines = 1)
+                Text(l.title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(l.area, fontSize = 12.sp, color = Brand.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(l.bedrooms?.let { "$it bed" + (if (it == 1) "" else "s") }, l.bathrooms?.let { "$it bath" + (if (it == 1) "" else "s") }).joinToString(" · "), fontSize = 12.sp, color = Brand.Muted)
+            }
+        }
+    }
+}
+
+/** Native map of properties: price pins, "Search this area", street or satellite view. No website page inside the app. */
+@Composable
+fun ExploreMapScreen(repo: Repo, wide: Boolean, openListing: (Int) -> Unit) {
+    StatusBar(darkBackground = false)
+    val scope = rememberCoroutineScope()
+    var web by remember { mutableStateOf<WebView?>(null) }
+    var ready by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    var market by rememberSaveable { mutableStateOf("") }
+    var rows by remember { mutableStateOf<List<Listing>>(emptyList()) }
+    var total by remember { mutableStateOf(0) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf<Int?>(null) }
+    var moved by remember { mutableStateOf<String?>(null) }
+    var area by rememberSaveable { mutableStateOf<String?>(null) }
+    var sat by rememberSaveable { mutableStateOf(false) }
+    val strip = rememberLazyListState()
+
+    fun pushPins(fit: Boolean) {
+        val a = JSONArray()
+        rows.forEach { l -> if (l.lat != null && l.lng != null) a.put(JSONObject().put("id", l.id).put("lat", l.lat).put("lng", l.lng).put("t", pinPrice(l.price, l.currency))) }
+        web?.evaluateJavascript("setPins(" + a.toString() + "," + (if (fit) "true" else "false") + ");", null)
+    }
+    fun load(bbox: String?, fit: Boolean) {
+        scope.launch {
+            loading = true; error = ""
+            val p = StringBuilder("/listings?per=30&page=1&sort=newest")
+            if (market.isNotEmpty()) p.append("&market=").append(market)
+            if (bbox != null) p.append("&bbox=").append(bbox)
+            online { repo.session.open("GET", p.toString()) }
+                .onSuccess { j -> rows = j.optJSONArray("listings").objects().map { Listing.from(it) }; total = j.optInt("total", rows.size); selected = null; moved = null; pushPins(fit) }
+                .onFailure { error = friendly(it) }
+            loading = false
+        }
+    }
+    fun pick(id: Int, pan: Boolean) {
+        selected = id
+        web?.evaluateJavascript("select($id," + (if (pan) "true" else "false") + ");", null)
+        val i = rows.indexOfFirst { it.id == id }
+        if (i >= 0) scope.launch { strip.animateScrollToItem(i) }
+    }
+    LaunchedEffect(ready, market) { if (ready) load(area, area == null) }
+
+    Box(Modifier.fillMaxSize().background(Color.White)) {
+        Row(Modifier.fillMaxSize()) {
+            if (wide) {
+                Column(Modifier.width(380.dp).fillMaxHeight().background(Color.White).statusBarsPadding()) {
+                    Text("Map", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, modifier = Modifier.padding(start = 16.dp, top = 14.dp))
+                    Text(if (loading) "Loading properties…" else "$total properties" + (if (area != null) " in this area" else ""), fontSize = 13.sp, color = Brand.Muted, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
+                    LazyColumn(Modifier.weight(1f), state = strip, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (!loading && rows.isEmpty()) item { EmptyState("No properties here", "Move the map or zoom out, then search this area.") }
+                        items(rows, key = { it.id }) { l -> MapPropertyRow(l, l.id == selected, { if (l.id == selected) openListing(l.id) else pick(l.id, true) }) }
+                    }
+                }
+                Box(Modifier.width(1.dp).fillMaxHeight().background(Brand.Line))
+            }
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                ExploreWebMap(Modifier.fillMaxSize(), { web = it }, { ready = true }, { id -> pick(id, false) }, { b -> moved = b }, { failed = true })
+                Column(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MapChip("All", market == "") { market = "" }
+                        MapChip("To rent", market == "rent") { market = "rent" }
+                        MapChip("For sale", market == "sell") { market = "sell" }
+                    }
+                    if (moved != null && !loading) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Surface(onClick = { area = moved; load(moved, false) }, shape = RoundedCornerShape(22.dp), color = Brand.Primary, shadowElevation = 4.dp) {
+                            Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Outlined.Search, null, Modifier.size(18.dp), tint = Color.White)
+                                Text("Search this area", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            }
+                        }
+                    }
+                    if (loading) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Surface(shape = RoundedCornerShape(18.dp), color = Color.White, shadowElevation = 3.dp) {
+                            Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(Modifier.size(16.dp), color = Brand.Primary, strokeWidth = 2.dp); Text("Loading properties…", fontSize = 13.sp)
+                            }
+                        }
+                    }
+                    if (error.isNotEmpty()) Surface(shape = RoundedCornerShape(10.dp), color = Color.White, shadowElevation = 3.dp) {
+                        Text(error, color = Brand.Danger, fontSize = 13.sp, modifier = Modifier.clickable { load(area, area == null) }.padding(12.dp))
+                    }
+                    if (failed) Surface(shape = RoundedCornerShape(10.dp), color = Color.White, shadowElevation = 3.dp) {
+                        Text("The map could not start on this phone.", color = Brand.Danger, fontSize = 13.sp, modifier = Modifier.padding(12.dp))
+                    }
+                }
+                Column(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MapButton(Icons.Outlined.Layers, if (sat) "Street map" else "Satellite view") { sat = !sat; web?.evaluateJavascript("setSat(" + (if (sat) "true" else "false") + ");", null) }
+                    MapButton(Icons.Outlined.Add, "Zoom in") { web?.evaluateJavascript("zoom(1);", null) }
+                    MapButton(Icons.Outlined.Remove, "Zoom out") { web?.evaluateJavascript("zoom(-1);", null) }
+                }
+                if (!wide && rows.isNotEmpty()) {
+                    LazyRow(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 12.dp), state = strip, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(rows, key = { it.id }) { l -> MapPropertyRow(l, l.id == selected, { if (l.id == selected) openListing(l.id) else pick(l.id, true) }, Modifier.width(300.dp)) }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -108,7 +108,7 @@ private class RouteInfo(val meters: Double, val seconds: Double, val via: String
 private class Fix(val point: Pair<Double, Double>?, val error: String)
 
 // ---------- map page (Leaflet bundled inside the app, drawn in a WebView; tiles are cached on the phone) ----------
-private object MapAssets {
+internal object MapAssets {
     private var js: String? = null
     private var css: String? = null
     fun js(ctx: Context): String = js ?: ctx.assets.open("leaflet/leaflet.js").bufferedReader().use { it.readText() }.also { js = it }

@@ -105,7 +105,8 @@ fun App(session: Session, link: MutableState<String?>) {
     var phase by remember {
         mutableStateOf(if (session.signedIn()) (if (session.bio && !Launch.signedIn && Bio.available(context)) "bio" else "main") else "intro")
     }
-    var film by remember { mutableStateOf(!Launch.played && !reducedMotion(context)) }
+    // The opening film plays once, on the first start after installing. Every later start opens straight away.
+    var film by remember { mutableStateOf(!Launch.played && !reducedMotion(context) && !context.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).getBoolean("film_seen", false)) }
     // If the server ends this session for good (password changed, signed out elsewhere), return to the sign-in screen.
     LaunchedEffect(phase) {
         while (phase == "main") {
@@ -122,7 +123,7 @@ fun App(session: Session, link: MutableState<String?>) {
             "auth" -> AuthScreen(session, startRegister = false, onDone = { Launch.signedIn = true; Launch.notice = ""; phase = "main" }, onBack = { phase = "intro" }, notice = Launch.notice)
             else -> MainShell(session, link) { Drafts.clearAll(context); Launch.signedIn = false; Launch.notice = ""; phase = "auth" }
         }
-        if (film) IntroFilm { film = false; Launch.played = true }
+        if (film) IntroFilm { film = false; Launch.played = true; context.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).edit().putBoolean("film_seen", true).apply() }
     }
     if (!film) Launch.played = true
 }
@@ -255,13 +256,9 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             val inner = if (size == WidthClass.Compact && dest == homeOf(env)) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
             Box(Modifier.weight(1f).fillMaxWidth().then(inner)) {
                 when (dest) {
-                    "home" -> HomeScreen(repo, openListing, openBrowse, openWeb, { push(NotificationsRoute) }, { switchEnv(Env.WORK) }, { pick("saved") }, { push(AiRoute) }, openAccount)
+                    "home" -> MarketHome(repo, size != WidthClass.Compact, openListing, openBrowse, openWeb, { push(NotificationsRoute) }, openMessages, { pick("map") })
                     "search" -> BrowseScreen(repo, bMarket, bCat, bQuery, openListing, openWeb, { push(ChatRoute(it)) }, { push(NotificationsRoute) })
-                    "map" -> Column(Modifier.fillMaxSize().background(Color.White)) {
-                        StatusBar(darkBackground = false)
-                        Text("Map", fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, fontSize = 20.sp, color = Brand.Ink, modifier = Modifier.statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp))
-                        WebPage(session, "/search?view=map", Modifier.weight(1f))
-                    }
+                    "map" -> ExploreMapScreen(repo, size != WidthClass.Compact, openListing)
                     "saved" -> SavedScreen(repo, { pick("home") }, openListing)
                     "overview" -> WorkspaceScreen(repo, { switchEnv(Env.MARKET) }, openListing, openWeb)
                     "properties" -> ListScreen(session, repo, openWeb, { pick("overview") }, { push(NotificationsRoute) }, { push(AiRoute) }, openAccount, { pick("overview") })
