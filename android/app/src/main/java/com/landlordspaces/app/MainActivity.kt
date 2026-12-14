@@ -259,14 +259,16 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             Box(Modifier.weight(1f).fillMaxWidth().then(inner)) {
                 when (dest) {
                     "home" -> MarketHome(repo, size != WidthClass.Compact, hinge, env, { switchEnv(it) }, openListing, openBrowse, openWeb, { push(NotificationsRoute) }, openMessages, { pick("map") }, { go(Env.WORK, "money") })
-                    "search" -> BrowseScreen(repo, bMarket, bCat, bQuery, openListing, openWeb, { push(ChatRoute(it)) }, { push(NotificationsRoute) })
+                    "search" -> SearchGlass(repo, size != WidthClass.Compact, hinge, bMarket, bCat, bQuery, openListing)
                     "map" -> ExploreMapScreen(repo, size != WidthClass.Compact, openListing)
-                    "saved" -> SavedScreen(repo, { pick("home") }, openListing)
+                    "saved" -> SavedGlass(repo, size != WidthClass.Compact, openListing, { pick("search") })
                     "overview" -> WorkHome(repo, size != WidthClass.Compact, hinge, env, { switchEnv(it) }, openListing, { pick("properties") }, { pick("money") }, { pick("messages") }, { push(NotificationsRoute) }, openWeb)
                     "properties" -> ListScreen(session, repo, openWeb, { pick("overview") }, { push(NotificationsRoute) }, { push(AiRoute) }, openAccount, { pick("overview") })
                     "money" -> WalletScreen(repo, size != WidthClass.Compact, openWeb, hinge)
-                    "messages" -> MessagesScreen(repo, { push(ChatRoute(it)) }, openListing, { go(Env.MARKET, "search") }, { pick("overview") }, { push(AiRoute) }, { push(NotificationsRoute) }, openAccount)
-                    else -> AccountScreen(repo, openWeb, { go(Env.MARKET, "saved") }, { push(NotificationsRoute) }, { switchEnv(Env.WORK) }, { push(AiRoute) }, { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() })
+                    "messages" -> MessagesGlass(repo, size != WidthClass.Compact) { push(ChatRoute(it)) }
+                    else -> ProfileGlass(repo, size != WidthClass.Compact, hinge, openWeb, { push(ProfileRoute) }, { push(SecurityRoute) }, { push(HelpRoute) }, { push(AiRoute) },
+                        { go(Env.MARKET, "saved") }, { push(NotificationsRoute) }, { go(Env.WORK, "money") },
+                        { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() }, { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() })
                 }
                 if (compare.size >= 2 && stack.isEmpty()) CompareBar(compare.size, { push(CompareRoute) }, { compare.clear() }, Modifier.align(Alignment.BottomCenter))
             }
