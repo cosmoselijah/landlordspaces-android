@@ -140,6 +140,8 @@ fun TurnByTurn(dest: Pair<Double, Double>, title: String, mode: String, onClose:
         val r = withContext(Dispatchers.IO) { runCatching { loadNavRoute(mode, from, dest) } }.getOrNull()
         if (r == null) { status = "No route could be loaded. Check your connection; trying again as you move."; return@LaunchedEffect }
         route = r; next = if (r.steps.size > 1) 1 else 0; said.clear(); offCount = 0; status = ""
+        // show the distance and time at once (not only after the phone moves)
+        r.steps.getOrNull(next)?.let { s0 -> toNext = meters(from.first, from.second, s0.lat, s0.lng); left = toNext + r.steps.drop(next).sumOf { it.after } }
         web?.evaluateJavascript("setRouteQuiet(" + r.coords + ")", null)
         if (rerouteAsk == 0) say("start", "Starting navigation to " + title.ifBlank { "the property" } + ". " + spoken(r.meters) + ".") else say("re$rerouteAsk", "New route found.")
     }

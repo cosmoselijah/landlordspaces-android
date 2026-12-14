@@ -21,6 +21,7 @@ class GoogleNavActivity : FragmentActivity() {
     private var arrived = false
     private var started = false
     private var statusView: android.widget.TextView? = null
+    private var skipView: android.widget.TextView? = null
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     companion object {
@@ -40,6 +41,12 @@ class GoogleNavActivity : FragmentActivity() {
             background = android.graphics.drawable.GradientDrawable().apply { setColor(0xE60B3B37.toInt()); cornerRadius = 36f }
         }
         box.addView(statusView, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER))
+        skipView = android.widget.TextView(this).apply {
+            text = "Use Landlordspaces navigation now"; setTextColor(0xFF0F766E.toInt()); textSize = 15f; setPadding(48, 28, 48, 28)
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = 36f; setStroke(3, 0xFF0F766E.toInt()) }
+            setOnClickListener { quit("You chose Landlordspaces navigation.") }
+        }
+        box.addView(skipView, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER_HORIZONTAL or android.view.Gravity.BOTTOM).apply { bottomMargin = 160 })
         setContentView(box)
         if (savedInstanceState == null) supportFragmentManager.beginTransaction().replace(navBox.id, SupportNavigationFragment.newInstance()).commitNow()
         if (!BuildConfig.GOOGLE_NAV) { quit("Google navigation is not set up in this build."); return }
@@ -51,7 +58,7 @@ class GoogleNavActivity : FragmentActivity() {
     private fun at(s: String) { stage = s; statusView?.text = "$s…" }
     private fun watchdog() {
         handler.removeCallbacksAndMessages(null)
-        handler.postDelayed({ if (!started && !isFinishing) quit("Google navigation stopped at: $stage.") }, 25_000)
+        handler.postDelayed({ if (!started && !isFinishing) quit("Google navigation stopped at: $stage.") }, 15_000)
     }
 
     private fun begin() {
@@ -96,7 +103,7 @@ class GoogleNavActivity : FragmentActivity() {
         nav.addArrivalListener { arrived = true; nav.stopGuidance() }
         nav.setDestination(wp, RoutingOptions().travelMode(mode)).setOnResultListener { status ->
             when (status) {
-                Navigator.RouteStatus.OK -> { started = true; statusView?.visibility = android.view.View.GONE; nav.setAudioGuidance(Navigator.AudioGuidance.VOICE_ALERTS_AND_GUIDANCE); nav.startGuidance() }
+                Navigator.RouteStatus.OK -> { started = true; statusView?.visibility = android.view.View.GONE; skipView?.visibility = android.view.View.GONE; nav.setAudioGuidance(Navigator.AudioGuidance.VOICE_ALERTS_AND_GUIDANCE); nav.startGuidance() }
                 Navigator.RouteStatus.NO_ROUTE_FOUND -> quit("Google found no route to this property.")
                 Navigator.RouteStatus.NETWORK_ERROR -> quit("No connection to Google.")
                 Navigator.RouteStatus.LOCATION_UNKNOWN -> quit("Your location is not known yet.")

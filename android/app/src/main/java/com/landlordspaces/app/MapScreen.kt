@@ -512,7 +512,7 @@ fun MapScreen(target: MapTarget, autoRoute: Boolean, onBack: () -> Unit) {
     // Google navigation first; if it cannot start, the app's own voice navigation takes over at once.
     val googleNav = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
         val why = r.data?.getStringExtra(GoogleNavActivity.REASON)
-        if (r.resultCode != android.app.Activity.RESULT_OK && why != null) { notice = why + " Using Landlordspaces navigation instead."; navigating = true }
+        if (r.resultCode != android.app.Activity.RESULT_OK && why != null) { notice = if (why.startsWith("You chose")) "" else why + " Using Landlordspaces navigation instead."; navigating = true }
     }
     val d = dest
 

@@ -43,7 +43,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.11.1'
+          gradle-version: '8.13'
 
       # Signed with your own upload key when these repository secrets exist; otherwise signed with the debug key so you can still install and test it.
       - name: Prepare signing key
