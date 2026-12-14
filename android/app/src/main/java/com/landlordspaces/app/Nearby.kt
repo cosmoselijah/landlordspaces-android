@@ -23,8 +23,8 @@ import org.json.JSONObject
 
 private fun kindIcon(k: String): ImageVector = when (k) {
     "school" -> Icons.Outlined.School; "health" -> Icons.Outlined.LocalHospital; "shop" -> Icons.Outlined.ShoppingCart; "bank" -> Icons.Outlined.AccountBalance
-    "transport" -> Icons.Outlined.DirectionsBus; "food" -> Icons.Outlined.Restaurant; "worship" -> Icons.Outlined.Church; "fuel" -> Icons.Outlined.LocalGasStation
-    "safety" -> Icons.Outlined.LocalPolice; "park" -> Icons.Outlined.Park; else -> Icons.Outlined.Place
+    "transit", "transport" -> Icons.Outlined.DirectionsBus; "food" -> Icons.Outlined.Restaurant; "worship" -> Icons.Outlined.Church; "fuel" -> Icons.Outlined.LocalGasStation
+    "safety" -> Icons.Outlined.LocalPolice; "leisure", "park" -> Icons.Outlined.Park; else -> Icons.Outlined.Place
 }
 private fun col(hex: String): Color = try { Color(android.graphics.Color.parseColor(hex)) } catch (e: Exception) { Brand.Primary }
 private fun km(v: Double): String = if (v < 1) (Math.round(v * 1000)).toString() + " m" else String.format(java.util.Locale.US, "%.1f km", v).replace(".0 km", " km")
