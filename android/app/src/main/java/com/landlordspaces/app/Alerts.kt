@@ -33,6 +33,7 @@ class AlertWorker(private val ctx: Context, params: WorkerParameters) : Worker(c
             val prefs = ctx.getSharedPreferences("ls_alerts", Context.MODE_PRIVATE)
             val seenMsgs = prefs.getInt("msgs", 0)
             val seenNotes = prefs.getInt("notes", 0)
+            if (Push.live(ctx)) { prefs.edit().putInt("msgs", msgs).putInt("notes", notes).apply(); return Result.success() } // the server pushes these now
             if (msgs > seenMsgs) show(1, "New message", if (msgs == 1) "You have 1 unread message." else "You have $msgs unread messages.")
             else if (notes > seenNotes) show(2, "LandlordSpaces", if (notes == 1) "You have 1 new alert." else "You have $notes new alerts.")
             prefs.edit().putInt("msgs", msgs).putInt("notes", notes).apply()

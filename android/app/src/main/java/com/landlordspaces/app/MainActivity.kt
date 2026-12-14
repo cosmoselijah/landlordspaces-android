@@ -85,6 +85,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun linkPath(i: Intent?): String? {
+        // A tapped push notification carries the website page it is about.
+        val pushed = i?.getStringExtra("url")
+        if (pushed != null && pushed.startsWith("/")) { i?.removeExtra("url"); return pushed }
         val u = i?.data ?: return null
         val p = u.path ?: return null
         return if (p.startsWith("/property/")) p else null
@@ -225,11 +228,17 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     val pending = link.value
     LaunchedEffect(pending) {
         if (pending != null) {
-            val slug = pending.removePrefix("/property/").substringBefore("/").substringBefore("?")
-            if (slug.isNotEmpty()) { stack.clear(); push(ListingScreen(slug)) }
+            if (pending.startsWith("/property/")) {
+                val slug = pending.removePrefix("/property/").substringBefore("/").substringBefore("?")
+                if (slug.isNotEmpty()) { stack.clear(); push(ListingScreen(slug)) }
+            } else {
+                stack.clear(); openWeb("Landlordspaces", pending)
+            }
             link.value = null
         }
     }
+    // Push notifications: this phone's token goes to the server after every sign-in and start.
+    LaunchedEffect(Unit) { Push.channels(context); Push.register(context, session) }
 
     val openBrowse: (String, String, String) -> Unit = { m, c, q -> bMarket = m; bCat = c; bQuery = q; go(Env.MARKET, "search") }
     val openAccount: () -> Unit = { pick("profile") }
@@ -258,7 +267,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                     "properties" -> ListScreen(session, repo, openWeb, { pick("overview") }, { push(NotificationsRoute) }, { push(AiRoute) }, openAccount, { pick("overview") })
                     "money" -> WalletScreen(repo, size == WidthClass.Expanded, openWeb)
                     "messages" -> MessagesScreen(repo, { push(ChatRoute(it)) }, openListing, { go(Env.MARKET, "search") }, { pick("overview") }, { push(AiRoute) }, { push(NotificationsRoute) }, openAccount)
-                    else -> AccountScreen(repo, openWeb, { go(Env.MARKET, "saved") }, { push(NotificationsRoute) }, { switchEnv(Env.WORK) }, { push(AiRoute) }, { session.signOut(); Alerts.stop(context); onSignedOut() })
+                    else -> AccountScreen(repo, openWeb, { go(Env.MARKET, "saved") }, { push(NotificationsRoute) }, { switchEnv(Env.WORK) }, { push(AiRoute) }, { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() })
                 }
                 if (compare.size >= 2 && stack.isEmpty()) CompareBar(compare.size, { push(CompareRoute) }, { compare.clear() }, Modifier.align(Alignment.BottomCenter))
             }

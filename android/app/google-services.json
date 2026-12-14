@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "888292590384",
+    "project_id": "landlordspaces-d53f5",
+    "storage_bucket": "landlordspaces-d53f5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:888292590384:android:0cfcaedbf4405c208dbef5",
+        "android_client_info": {
+          "package_name": "com.landlordspaces.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBao7nL8SUzFi1Q3IAxT6fylEUDYsY-ylw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
