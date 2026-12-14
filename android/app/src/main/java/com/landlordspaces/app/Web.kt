@@ -48,7 +48,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import java.io.File
 
-/** Shows a LandlordSpaces web page, already signed in as the same member. Photo pickers (camera + gallery), location and downloads work inside it. */
+/** Shows a Landlordspaces web page, already signed in as the same member. Photo pickers (camera + gallery), location and downloads work inside it. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun WebPage(session: Session, path: String, modifier: Modifier, onTitle: (String) -> Unit = {}) {
@@ -107,7 +107,7 @@ fun WebPage(session: Session, path: String, modifier: Modifier, onTitle: (String
                 settings.domStorageEnabled = true
                 settings.setGeolocationEnabled(true)
                 // The website recognises this tag and hides its own menus, so only the app's top bar and bottom menu show.
-                settings.userAgentString = settings.userAgentString + " LandlordSpacesApp/" + BuildConfig.VERSION_NAME
+                settings.userAgentString = settings.userAgentString + " LandlordspacesApp/" + BuildConfig.VERSION_NAME
                 setDownloadListener { url, _, _, _, _ -> openInBrowser(ctx, url) }
                 webChromeClient = object : WebChromeClient() {
                     override fun onReceivedTitle(view: WebView, title: String?) {

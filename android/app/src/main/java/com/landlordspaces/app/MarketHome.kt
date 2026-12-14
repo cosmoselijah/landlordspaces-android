@@ -232,11 +232,7 @@ fun MarketHome(
 
     val header: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LsLogo(38.dp)
-            Column(Modifier.padding(start = 10.dp).weight(1f)) {
-                Text("Landlordspaces", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = Glass.Text)
-                Text("Real estate marketplace", fontSize = 11.5.sp, color = Glass.Text2, maxLines = 1)
-            }
+            LsBrand(38.dp, 21.sp, Glass.Text, tagline = true, taglineColor = Glass.Text2, modifier = Modifier.weight(1f))
             GlassIconButton(Icons.Outlined.ChatBubbleOutline, "Messages", openMessages, msgs)
             Spacer(Modifier.width(8.dp))
             GlassIconButton(Icons.Outlined.Notifications, "Notifications", openNotifications, unread)

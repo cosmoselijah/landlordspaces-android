@@ -262,7 +262,7 @@ fun ListScreen(
                         Icon(Icons.Filled.Menu, "Menu", Modifier.clickable { openMenu() }.padding(6.dp).size(24.dp), tint = Color.White)
                         LsLogo(40.dp)
                         Column(Modifier.padding(start = 8.dp).weight(1f)) {
-                            Text("Landlordspaces", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
+                            LsWordmark(17.sp, Color.White)
                             Text("My Workspace · Properties", color = Color.White.copy(alpha = 0.9f), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Surface(onClick = openAi, shape = RoundedCornerShape(20.dp), color = Color.Transparent, border = BorderStroke(1.5.dp, Brand.Gold), modifier = Modifier.height(40.dp)) {

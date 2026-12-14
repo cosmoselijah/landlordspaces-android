@@ -239,7 +239,7 @@ fun BrowseScreen(
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         LsLogo(30.dp)
                         Column(Modifier.padding(start = 8.dp).weight(1f)) {
-                            Text("LandlordSpaces", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, maxLines = 1)
+                            LsWordmark(15.sp, Color.White)
                             Text("World Smartest Real Estate Marketplace", color = Color.White.copy(alpha = 0.75f), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Surface(shape = RoundedCornerShape(16.dp), color = Color.Transparent, border = BorderStroke(1.dp, Brand.Gold), onClick = { openWeb("AI Assistant", "/ai") }) {

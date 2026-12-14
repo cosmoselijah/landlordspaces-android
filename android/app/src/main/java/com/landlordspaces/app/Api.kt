@@ -17,7 +17,7 @@ private const val BASE = "$SITE/api/mobile/v1"
 private val RENEW_LOCK = Any()
 private val OUTBOX_LOCK = Any()
 
-/** An error answer from the LandlordSpaces server (message is safe to show to the person). */
+/** An error answer from the Landlordspaces server (message is safe to show to the person). */
 class ApiError(val code: String, message: String, val status: Int) : Exception(message)
 
 object Api {
@@ -39,7 +39,7 @@ object Api {
             c.doOutput = true
             c.setChunkedStreamingMode(0)
             c.setRequestProperty("Accept", "application/json")
-            c.setRequestProperty("User-Agent", "LandlordSpacesApp/" + BuildConfig.VERSION_NAME)
+            c.setRequestProperty("User-Agent", "LandlordspacesApp/" + BuildConfig.VERSION_NAME)
             if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
             c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
             c.outputStream.use { o ->
@@ -70,7 +70,7 @@ object Api {
             c.doOutput = true
             c.setChunkedStreamingMode(0)
             c.setRequestProperty("Accept", "application/json")
-            c.setRequestProperty("User-Agent", "LandlordSpacesApp/" + BuildConfig.VERSION_NAME)
+            c.setRequestProperty("User-Agent", "LandlordspacesApp/" + BuildConfig.VERSION_NAME)
             if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
             c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
             c.outputStream.use { o ->
@@ -98,7 +98,7 @@ object Api {
             c.connectTimeout = 15000
             c.readTimeout = 20000
             c.setRequestProperty("Accept", "application/json")
-            c.setRequestProperty("User-Agent", "LandlordSpacesApp/" + BuildConfig.VERSION_NAME)
+            c.setRequestProperty("User-Agent", "LandlordspacesApp/" + BuildConfig.VERSION_NAME)
             if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
             if (body != null) {
                 c.doOutput = true

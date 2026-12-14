@@ -174,7 +174,7 @@ fun LsSideNav(env: String, current: String, badges: Map<String, Int>, expanded: 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LsLogo(34.dp)
                 Column {
-                    Text("Landlordspaces", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Brand.Ink)
+                    LsWordmark(17.sp, Brand.Ink)
                     Text(if (env == Env.WORK) "My Workspace" else "Real estate marketplace", fontSize = 11.sp, color = Brand.Muted)
                 }
             }

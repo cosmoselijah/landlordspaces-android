@@ -75,7 +75,7 @@ fun LsTopBar(avatar: String, name: String, unread: Int, onMenu: () -> Unit, onAi
         Icon(Icons.Filled.Menu, "Menu", Modifier.clickable { onMenu() }.padding(6.dp).size(24.dp), tint = Color.White)
         LsLogo(40.dp)
         Column(Modifier.padding(start = 8.dp).weight(1f)) {
-            Text("LandlordSpaces", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
+            LsWordmark(17.sp, Color.White)
             Text("World Smartest Real Estate Marketplace", color = Color.White.copy(alpha = 0.9f), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Surface(onClick = onAi, shape = RoundedCornerShape(20.dp), color = Color.Transparent, border = BorderStroke(1.5.dp, Brand.Gold), modifier = Modifier.height(40.dp)) {

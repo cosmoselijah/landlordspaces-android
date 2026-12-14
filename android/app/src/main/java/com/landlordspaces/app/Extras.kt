@@ -280,7 +280,7 @@ fun HelpScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit
                 }
             }
             PrimaryButton("Email support", {
-                try { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email")).putExtra(Intent.EXTRA_SUBJECT, "LandlordSpaces app support")) } catch (e: Exception) { }
+                try { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email")).putExtra(Intent.EXTRA_SUBJECT, "Landlordspaces app support")) } catch (e: Exception) { }
             }, Modifier.fillMaxWidth())
             Text(email, color = Brand.Muted, fontSize = 13.sp)
             OutlineButton("Help centre", { openWeb("Help centre", "/help") }, Modifier.fillMaxWidth())

@@ -78,7 +78,7 @@ fun Splash(onDone: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Brand.Hero), contentAlignment = Alignment.Center) {
         Column(Modifier.alpha(a.value), horizontalAlignment = Alignment.CenterHorizontally) {
             LogoMark(92)
-            Text("LandlordSpaces", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 18.dp))
+            LsWordmark(32.sp, Color.White, Modifier.padding(top = 18.dp))
             Text("Buy  •  Rent  •  Invest  •  Manage", color = Brand.Mint, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             Text("Africa's Smart Real Estate Marketplace", color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp, modifier = Modifier.padding(top = 28.dp))
         }
@@ -99,7 +99,7 @@ fun Onboarding(onFinish: () -> Unit) {
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().background(Brand.Hero).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(verticalAlignment = Alignment.CenterVertically) { LogoMark(34); Text("LandlordSpaces", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp)) }
+            Row(verticalAlignment = Alignment.CenterVertically) { LogoMark(34); LsWordmark(17.sp, Color.White, Modifier.padding(start = 10.dp)) }
             Text("Skip", color = Color.White.copy(alpha = 0.8f), modifier = Modifier.clickable { onFinish() }.padding(8.dp))
         }
         HorizontalPager(pager, Modifier.weight(1f)) { i ->

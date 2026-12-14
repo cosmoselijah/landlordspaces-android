@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Official Landlordspaces logo (owner-approved, website phase 543): reversed: white tile, teal house, roof and walls only. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="96dp" android:height="96dp" android:viewportWidth="512" android:viewportHeight="512">
+    <path android:fillColor="#FFFFFF" android:pathData="M120,0 H392 A120,120 0 0 1 512,120 V392 A120,120 0 0 1 392,512 H120 A120,120 0 0 1 0,392 V120 A120,120 0 0 1 120,0 Z" />
+    <path android:pathData="M104,262 L256,128 L408,262" android:strokeColor="#0F766E" android:strokeWidth="32" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M144,238 V390 H368 V238" android:strokeColor="#0F766E" android:strokeWidth="32" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

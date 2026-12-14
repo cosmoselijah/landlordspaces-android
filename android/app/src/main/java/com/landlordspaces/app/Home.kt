@@ -131,7 +131,7 @@ private val TOOLS = listOf(
 
 @Composable
 fun LsLogo(size: Dp) {
-    Image(painterResource(R.drawable.ic_logo), "LandlordSpaces", Modifier.size(size))
+    Image(painterResource(R.drawable.ic_logo), BrandId.NAME, Modifier.size(size))
 }
 
 @Composable
@@ -307,7 +307,7 @@ fun HomeScreen(
                 Icon(Icons.Filled.Menu, "Menu", Modifier.clickable { openWorkspace() }.padding(6.dp).size(24.dp), tint = Color.White)
                 LsLogo(38.dp)
                 Column(Modifier.padding(start = 8.dp).weight(1f)) {
-                    Text("LandlordSpaces", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
+                    LsWordmark(17.sp, Color.White)
                     Text("WORLD SMARTEST REAL ESTATE MARKETPLACE", color = Color.White.copy(alpha = 0.85f), fontSize = 7.sp, lineHeight = 9.sp, maxLines = 2, letterSpacing = 0.2.sp)
                 }
                 Surface(onClick = openAi, shape = RoundedCornerShape(18.dp), color = Color.Transparent, border = BorderStroke(1.5.dp, Brand.Gold)) {
@@ -482,7 +482,7 @@ fun HomeScreen(
     }
     if (update && !dismissed) {
         AlertDialog(
-            onDismissRequest = { dismissed = true }, title = { Text("Update available") }, text = { Text("A newer version of the LandlordSpaces app is ready to download.") },
+            onDismissRequest = { dismissed = true }, title = { Text("Update available") }, text = { Text("A newer version of the Landlordspaces app is ready to download.") },
             confirmButton = { TextButton({ dismissed = true; openInBrowser(context, "$SITE/android") }) { Text("Get it") } },
             dismissButton = { TextButton({ dismissed = true }) { Text("Later") } },
         )

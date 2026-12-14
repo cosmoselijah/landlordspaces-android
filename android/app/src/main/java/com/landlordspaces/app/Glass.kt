@@ -192,7 +192,7 @@ fun GlassSideNav(env: String, current: String, badges: Map<String, Int>, expande
             .glass(RoundedCornerShape(22.dp)).padding(horizontal = 12.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LsLogo(32.dp)
-                Text("Landlordspaces", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Glass.Text)
+                LsWordmark(17.sp, Glass.Text)
             }
             GlassEnvSwitch(env, onEnv, Modifier.fillMaxWidth(), short = true)
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {

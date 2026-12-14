@@ -129,7 +129,7 @@ object MapTiles {
             try {
                 c.connectTimeout = 12000
                 c.readTimeout = 20000
-                c.setRequestProperty("User-Agent", "LandlordSpacesApp/" + BuildConfig.VERSION_NAME + " (support@landlordspaces.com)")
+                c.setRequestProperty("User-Agent", "LandlordspacesApp/" + BuildConfig.VERSION_NAME + " (support@landlordspaces.com)")
                 c.setRequestProperty("Referer", "https://landlordspaces.com/")
                 if (c.responseCode !in 200..299) null
                 else {
@@ -292,7 +292,7 @@ internal fun httpGet(url: String): String {
     try {
         c.connectTimeout = 15000
         c.readTimeout = 25000
-        c.setRequestProperty("User-Agent", "LandlordSpacesApp/" + BuildConfig.VERSION_NAME + " (support@landlordspaces.com)")
+        c.setRequestProperty("User-Agent", "LandlordspacesApp/" + BuildConfig.VERSION_NAME + " (support@landlordspaces.com)")
         c.setRequestProperty("Accept", "application/json")
         val status = c.responseCode
         if (status !in 200..299) throw Exception("HTTP $status")
@@ -745,7 +745,7 @@ fun MapScreen(target: MapTarget, autoRoute: Boolean, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { rationale = false },
             title = { Text("Use your location?") },
-            text = { Text("LandlordSpaces uses your location only to draw the route from where you are to this property. It is not saved or shared.") },
+            text = { Text("Landlordspaces uses your location only to draw the route from where you are to this property. It is not saved or shared.") },
             confirmButton = { TextButton({ rationale = false; permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }) { Text("Allow", color = Brand.Primary) } },
             dismissButton = { TextButton({ rationale = false; notice = "No problem. You can type a starting address below instead." }) { Text("Not now") } },
         )

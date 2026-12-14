@@ -104,7 +104,7 @@ private fun AuthHeader(onBack: () -> Unit) {
             Row(Modifier.padding(start = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 LsLogo(46.dp)
                 Column(Modifier.padding(start = 10.dp)) {
-                    Text("LandlordSpaces", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    LsWordmark(20.sp, Color.White)
                     Text("List • Rent • Buy • Invest • Manage", color = Brand.Gold, fontSize = 10.sp)
                 }
             }
@@ -215,7 +215,7 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
     fun fingerprint() {
         error = ""
         Bio.prompt(
-            context, "Sign in to LandlordSpaces", "Use your fingerprint", "Use password",
+            context, "Sign in to Landlordspaces", "Use your fingerprint", "Use password",
             { Launch.signedIn = true; onDone() },
             { kind, msg -> if (kind == 0 && msg.isNotEmpty()) error = msg },
         )
@@ -306,7 +306,7 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
         AlertDialog(
             onDismissRequest = { offerBio = false; Launch.signedIn = true; onDone() },
             title = { Text("Sign in with your fingerprint?") },
-            text = { Text("Next time you open LandlordSpaces you can unlock your account with your fingerprint instead of typing your password. Your fingerprint never leaves your phone.") },
+            text = { Text("Next time you open Landlordspaces you can unlock your account with your fingerprint instead of typing your password. Your fingerprint never leaves your phone.") },
             confirmButton = {
                 TextButton({
                     offerBio = false
@@ -337,7 +337,7 @@ fun BiometricGate(onUnlocked: () -> Unit, onPassword: () -> Unit) {
         running = true
         message = ""
         Bio.prompt(
-            context, "Verify your identity", "Use your fingerprint to sign in securely to LandlordSpaces.", "Use password instead",
+            context, "Verify your identity", "Use your fingerprint to sign in securely to Landlordspaces.", "Use password instead",
             { running = false; onUnlocked() },
             { kind, msg -> running = false; if (kind == 2) onPassword() else if (kind == 0 && msg.isNotEmpty()) message = msg },
         )
@@ -347,7 +347,7 @@ fun BiometricGate(onUnlocked: () -> Unit, onPassword: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Brand.Hero)) {
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             LsLogo(64.dp)
-            Text("LandlordSpaces", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            LsWordmark(22.sp, Color.White, Modifier.padding(top = 8.dp))
             Text("List • Rent • Buy • Invest • Manage", color = Brand.Gold, fontSize = 11.sp)
         }
         Surface(
@@ -359,7 +359,7 @@ fun BiometricGate(onUnlocked: () -> Unit, onPassword: () -> Unit) {
                 }
                 Icon(Icons.Filled.Fingerprint, null, tint = Brand.Primary, modifier = Modifier.size(44.dp))
                 Text("Verify your identity", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Brand.Ink, modifier = Modifier.padding(top = 8.dp))
-                Text("Use your fingerprint to sign in securely to LandlordSpaces.", fontSize = 14.sp, color = Brand.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                Text("Use your fingerprint to sign in securely to Landlordspaces.", fontSize = 14.sp, color = Brand.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
                 Box(
                     Modifier.padding(top = 22.dp).size(104.dp).clip(CircleShape).background(Brand.MintSoft).clickable { ask() },
                     contentAlignment = Alignment.Center,
