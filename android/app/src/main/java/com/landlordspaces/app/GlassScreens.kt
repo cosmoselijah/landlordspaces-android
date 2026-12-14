@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.PersonSearch
+import androidx.compose.material.icons.outlined.PinDrop
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Close
@@ -358,6 +359,7 @@ fun ProfileGlass(
             ProfileRow(Icons.Outlined.PersonSearch, "Wanted ads", { openWeb("Wanted ads", "/buy") })
             ProfileRow(Icons.Outlined.Calculate, "Mortgage calculator", { openWeb("Mortgage calculator", "/tools/mortgage-calculator") })
             ProfileRow(Icons.Outlined.Translate, "Country, language & currency", { openWeb("Language & currency", "app:prefs") })
+            ProfileRow(Icons.Outlined.PinDrop, "Map pins & location checks", { openWeb("Map pins", "app:locations") })
             ProfileRow(Icons.Outlined.FavoriteBorder, "Saved properties", openSaved)
         }
     }

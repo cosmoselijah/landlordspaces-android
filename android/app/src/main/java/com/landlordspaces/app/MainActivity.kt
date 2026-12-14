@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.PersonSearch
+import androidx.compose.material.icons.outlined.PinDrop
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Notifications
@@ -252,6 +253,9 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         when {
             p.startsWith("app:mortgage") -> { val a = p.substringAfter("?", "").split("&"); push(MortgageRoute(a.getOrNull(0)?.toDoubleOrNull() ?: 0.0, a.getOrNull(1) ?: "")) }
             p == "app:prefs" -> push(PrefsRoute)
+            p == "app:locations" -> push(MyLocationsRoute)
+            p.startsWith("app:loc:") -> p.removePrefix("app:loc:").toIntOrNull()?.let { push(LocationRoute(it)) }
+            Regex("^/account/listings/(\\d+)/location$").matches(p) -> push(LocationRoute(p.split("/")[3].toInt()))
             p == "/buy" || p == "/wanted" -> push(WantedRoute)
             p == "/account/rent-savings" && t != "Rent Savings" -> push(RentSavingsRoute)
             p == "/tools/mortgage-calculator" -> push(MortgageRoute(0.0, ""))
@@ -306,6 +310,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         SideLink(Icons.Outlined.Savings, "Rent Savings & loans") { push(RentSavingsRoute) },
         SideLink(Icons.Outlined.Calculate, "Mortgage calculator") { push(MortgageRoute(0.0, "")) },
         SideLink(Icons.Outlined.Translate, "Language & currency") { push(PrefsRoute) },
+        SideLink(Icons.Outlined.PinDrop, "Map pins & location") { push(MyLocationsRoute) },
         SideLink(Icons.Outlined.Architecture, "Studio (Floor Plan)") { openWeb("Floor Plan Studio", "/account/studio") },
         SideLink(Icons.Outlined.Notifications, "Notifications", unreadNotes) { push(NotificationsRoute) },
         SideLink(Icons.Outlined.Insights, "Reports & Analytics") { openWeb("Property Analytics", "/account/analytics") },
@@ -383,6 +388,8 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 is MortgageRoute -> MortgageCalc(s.price, s.currency, { pop() }, openWeb)
                 PrefsRoute -> PrefsScreen(repo, { pop() })
                 RentSavingsRoute -> RentSavingsGlass(repo, { pop() }, openWeb)
+                MyLocationsRoute -> MyLocationsGlass(repo, { pop() }) { push(LocationRoute(it)) }
+                is LocationRoute -> LocationGlass(repo, s.id, { pop() })
             }
         }
     }

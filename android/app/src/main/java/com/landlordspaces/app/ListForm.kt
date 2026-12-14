@@ -100,6 +100,10 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
     var city by remember { mutableStateOf(f.optString("city").ifEmpty { defaults.optString("city") }) }
     var state by remember { mutableStateOf(f.optString("state").ifEmpty { defaults.optString("state") }) }
     var address by remember { mutableStateOf(f.optString("address")) }
+    var pinLat by remember { mutableStateOf(if (f.has("lat") && !f.isNull("lat")) f.optDouble("lat") else null) }
+    var pinLng by remember { mutableStateOf(if (f.has("lng") && !f.isNull("lng")) f.optDouble("lng") else null) }
+    var privacy by remember { mutableStateOf(f.optString("location_privacy").ifEmpty { "area" }) }
+    var pinConfirmed by remember { mutableStateOf(f.optBoolean("loc_consent")) }
     val amenities = remember { mutableStateListOf<String>().also { l -> f.optJSONArray("amenities").texts().forEach { l.add(it) } } }
     val photos = remember { mutableStateListOf<String>().also { l -> existing?.photos?.forEach { l.add(it) } } }
     val addedNow = remember { mutableListOf<String>() }
@@ -161,6 +165,8 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
             .put("furnishing", furnishing).put("country", defaults.optString("country")).put("state", state.trim()).put("city", city.trim()).put("address", address.trim())
             .put("amenities", JSONArray(amenities.toList()))
         if (market == "rent") j.put("price_period", period)
+        j.put("location_privacy", privacy)
+        if (pinLat != null && pinLng != null) { j.put("lat", pinLat).put("lng", pinLng); if (pinConfirmed) j.put("loc_consent", true) }
         removedOld.forEach { try { File(it).delete() } catch (e: Exception) { } }
         val d = existing ?: Draft(java.util.UUID.randomUUID().toString(), j, mutableListOf(), "draft", 0, 0, "", 0L)
         d.fields = j
@@ -213,6 +219,8 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
             LsField(city, { city = it }, "City")
             LsField(state, { state = it }, "State or region")
             LsField(address, { address = it }, "Street or area (optional)")
+            if (market != "buy") PinSection(session, pinLat, pinLng, listOf(address, city).filter { it.isNotBlank() }.joinToString(", "), privacy, pinConfirmed,
+                { p -> pinLat = p.lat; pinLng = p.lng; pinConfirmed = false }, { privacy = it }, { pinConfirmed = it })
             if (amenityList.isNotEmpty()) {
                 Text("Features", fontWeight = FontWeight.SemiBold, color = Brand.Ink)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -197,6 +197,7 @@ fun DetailGlass(
                         Text(x.ownerType.replaceFirstChar { it.uppercase() }.ifEmpty { "Lister" } + " · ref " + x.ref, fontSize = 12.sp, color = Glass.Text2)
                     }
                 }
+                if (l.market != "buy") LocationStatusRow(repo, l.id, x.own) { openWeb("Property location", "app:loc:" + l.id) }
                 if (l.market == "sell" && l.price > 0) Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(14.dp)).clickable { openWeb("Mortgage calculator", "app:mortgage?" + l.price + "&" + l.currency) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Outlined.Calculate, null, tint = Glass.Mint)
                     Column(Modifier.weight(1f)) { Text("Mortgage calculator", fontWeight = FontWeight.Bold, color = Glass.Text); Text("Monthly payments for this price", fontSize = 12.5.sp, color = Glass.Text2) }
