@@ -358,6 +358,8 @@ private fun AddMoneyFlow(repo: Repo, currency: String, onClose: (String) -> Unit
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(color = Brand.Primary); Text("Confirming the payment…", color = Brand.Muted) }
                 } else androidx.compose.ui.viewinterop.AndroidView(modifier = Modifier.fillMaxSize(), factory = { ctx ->
                     android.webkit.WebView(ctx).apply {
+                        // Fill the space Compose gives it: without this the page's own height is 0 and maps draw nothing.
+                        layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         webViewClient = object : android.webkit.WebViewClient() {

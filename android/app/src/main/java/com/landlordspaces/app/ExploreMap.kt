@@ -122,7 +122,7 @@ var __errs=0,__tok=0;
 function __show(t){var d=document.getElementById('lserr');if(!d){d=document.createElement('div');d.id='lserr';d.style.cssText='position:absolute;left:8px;right:8px;bottom:8px;z-index:9999;background:rgba(15,23,42,.88);color:#fff;font:12px sans-serif;padding:8px 10px;border-radius:10px';document.body.appendChild(d);}d.textContent=t;}
 window.onerror=function(m,s,l,c){__show('Map problem: '+m+' (line '+l+')');if(window.LS&&LS.onError){try{LS.onError(String(m));}catch(e){}}return false;};
 function __watch(t){t.on('tileerror',function(){__errs++;if(__errs>=6&&__tok===0){__show('Map pictures could not be downloaded. Check the internet connection; the map fills in when it returns.');}});t.on('tileload',function(){__tok++;var d=document.getElementById('lserr');if(d&&__tok>2){d.remove();}});}
-function __sized(f,n){var el=document.getElementById('m');if((el.clientWidth>0&&el.clientHeight>0)||n>100){f();setTimeout(function(){if(map){map.invalidateSize();}},250);setTimeout(function(){if(map){map.invalidateSize();}},1200);}else{setTimeout(function(){__sized(f,(n||0)+1);},100);}}
+function __sized(f,n){var el=document.getElementById('m');if((el.clientWidth>0&&el.clientHeight>0)||n>25){f();setTimeout(function(){if(map){map.invalidateSize();}},250);setTimeout(function(){if(map){map.invalidateSize();}},1200);}else{setTimeout(function(){__sized(f,(n||0)+1);},100);}}
 window.addEventListener('resize',function(){if(map){map.invalidateSize();}});
 if(typeof L==='undefined'){__show('Map could not start (map library missing).');if(window.LS){LS.onFail();}}else{__sized(init,0);}
 </script></body></html>
@@ -141,6 +141,8 @@ private fun ExploreWebMap(modifier: Modifier, onWeb: (WebView) -> Unit, onReady:
     AndroidView(modifier = modifier, factory = { ctx: Context ->
         val appCtx = ctx.applicationContext
         WebView(ctx).apply {
+            // Fill the space Compose gives it: without this the page's own height is 0 and maps draw nothing.
+            layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
             settings.javaScriptEnabled = true
             setBackgroundColor(0xFFE8EFE9.toInt())
             setOnTouchListener { v, _ -> v.parent?.requestDisallowInterceptTouchEvent(true); false }

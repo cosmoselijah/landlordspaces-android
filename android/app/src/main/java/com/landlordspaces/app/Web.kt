@@ -103,6 +103,8 @@ fun WebPage(session: Session, path: String, modifier: Modifier, onTitle: (String
         modifier = Modifier.fillMaxSize(),
         factory = { ctx ->
             WebView(ctx).apply {
+                // Fill the space Compose gives it: without this the page's own height is 0 and maps draw nothing.
+                layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.setGeolocationEnabled(true)
