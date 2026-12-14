@@ -74,7 +74,7 @@ internal fun statusText(d: Draft): String = when (d.state) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?, ctx: android.content.Context, onClose: () -> Unit) {
+internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?, ctx: android.content.Context, onClose: () -> Unit, startMarket: String = "") {
     val scope = rememberCoroutineScope()
     val markets = form.optJSONArray("markets").texts().ifEmpty { listOf("sell", "rent", "buy") }
     val types = form.optJSONArray("types").texts()
@@ -86,7 +86,7 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
 
     var title by remember { mutableStateOf(f.optString("title")) }
     var description by remember { mutableStateOf(f.optString("description")) }
-    var market by remember { mutableStateOf(f.optString("market").ifEmpty { markets.first() }) }
+    var market by remember { mutableStateOf(f.optString("market").ifEmpty { startMarket.takeIf { it in markets } ?: markets.first() }) }
     var type by remember { mutableStateOf(f.optString("type")) }
     var price by remember { mutableStateOf(f.optString("price")) }
     var currency by remember { mutableStateOf(f.optString("currency").ifEmpty { defaults.optString("currency", currencies.first()) }) }

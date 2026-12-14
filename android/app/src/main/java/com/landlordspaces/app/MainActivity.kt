@@ -29,6 +29,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Notifications
@@ -239,10 +243,18 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     fun switchEnv(e: String) { go(e, Env.lastDest(context, e) ?: homeOf(e)) }
     val openListing: (Int) -> Unit = { push(ListingScreen(it.toString())) }
     // Pages that have a native screen open natively; every other website page opens inside the signed-in web view.
+    var creatingHub by remember { mutableStateOf(false) }
+    // Display currency and exchange rates for "≈" prices, from the account and the website.
+    LaunchedEffect(Unit) { online { Money.refresh(context, session) } }
     val openWeb: (String, String) -> Unit = { t, p0 ->
         // Old app links that do not exist on the website go to the right page (they used to open "Page not found").
         val p = when (p0) { "/wanted" -> "/buy"; "/account/verify" -> "/account/verification"; "/ai" -> "/ask"; "/account/security" -> "/account/profile"; else -> p0 }
         when {
+            p.startsWith("app:mortgage") -> { val a = p.substringAfter("?", "").split("&"); push(MortgageRoute(a.getOrNull(0)?.toDoubleOrNull() ?: 0.0, a.getOrNull(1) ?: "")) }
+            p == "app:prefs" -> push(PrefsRoute)
+            p == "/buy" || p == "/wanted" -> push(WantedRoute)
+            p == "/account/rent-savings" && t != "Rent Savings" -> push(RentSavingsRoute)
+            p == "/tools/mortgage-calculator" -> push(MortgageRoute(0.0, ""))
             p == "/connect" || p == "/account/connect/mine" -> push(ConnectRoute)
             p == "/account/listings" -> go(Env.WORK, "properties")
             p == "/account/wallet" -> go(Env.WORK, "money")
@@ -289,7 +301,11 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         SideLink(Icons.Outlined.Groups, "Tenants") { push(TenantsRoute) },
         SideLink(Icons.Outlined.Handshake, "Connect (Services)") { openWeb("Landlordspaces Connect", "/connect") },
         SideLink(Icons.Outlined.Shield, "Deals & Deposits") { push(DealsRoute) },
-        SideLink(Icons.Outlined.Savings, "Rent Finance") { openWeb("Rent Finance", "/account/rent-savings") },
+        SideLink(Icons.Outlined.AddCircleOutline, "Create") { creatingHub = true },
+        SideLink(Icons.Outlined.PersonSearch, "Wanted ads") { push(WantedRoute) },
+        SideLink(Icons.Outlined.Savings, "Rent Savings & loans") { push(RentSavingsRoute) },
+        SideLink(Icons.Outlined.Calculate, "Mortgage calculator") { push(MortgageRoute(0.0, "")) },
+        SideLink(Icons.Outlined.Translate, "Language & currency") { push(PrefsRoute) },
         SideLink(Icons.Outlined.Architecture, "Studio (Floor Plan)") { openWeb("Floor Plan Studio", "/account/studio") },
         SideLink(Icons.Outlined.Notifications, "Notifications", unreadNotes) { push(NotificationsRoute) },
         SideLink(Icons.Outlined.Insights, "Reports & Analytics") { openWeb("Property Analytics", "/account/analytics") },
@@ -317,6 +333,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                         { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() }, { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() })
                 }
                 if (compare.size >= 2 && stack.isEmpty()) CompareBar(compare.size, { push(CompareRoute) }, { compare.clear() }, Modifier.align(Alignment.BottomCenter))
+                if (stack.isEmpty() && dest != "messages" && dest != "properties") CreateFabs(dest == "home" || dest == "search" || dest == "map", compare.size >= 2, { creatingHub = true }, { push(AiRoute) }, Modifier.align(Alignment.BottomEnd))
             }
         }
     }
@@ -361,9 +378,23 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 DealsRoute -> DealsGlass(repo, { pop() }, { push(DealRoute(it, false)) }, { push(DealRoute(it, true)) })
                 is DealRoute -> DealDetailGlass(repo, s.id, s.deposit, { pop() })
                 ConnectRoute -> ConnectGlass(repo, { pop() }, openWeb, { tg -> push(MapRoute(tg, true)) })
+                is NewListingRoute -> NewListingScreen(session, repo, s.market, { pop() })
+                WantedRoute -> WantedGlass(repo, { pop() }, openListing, { push(NewListingRoute("buy")) })
+                is MortgageRoute -> MortgageCalc(s.price, s.currency, { pop() }, openWeb)
+                PrefsRoute -> PrefsScreen(repo, { pop() })
+                RentSavingsRoute -> RentSavingsGlass(repo, { pop() }, openWeb)
             }
         }
     }
+    if (creatingHub) CreateSheet(
+        onDismiss = { creatingHub = false },
+        listProperty = { push(NewListingRoute("sell")) },
+        postWanted = { push(NewListingRoute("buy")) },
+        requestService = { push(WebRoute("Request a service", "/connect")) },
+        mortgage = { push(MortgageRoute(0.0, "")) },
+        savings = { push(RentSavingsRoute) },
+        wanted = { push(WantedRoute) },
+    )
     LocationGuard(session) { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() }
 }
 

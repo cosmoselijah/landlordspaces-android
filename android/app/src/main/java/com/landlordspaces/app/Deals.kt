@@ -56,13 +56,13 @@ private fun tone(status: String): Pair<Color, Color> = when (status) {
 }
 
 @Composable
-private fun StatusTag(text: String, status: String) {
+internal fun StatusTag(text: String, status: String) {
     val (bg, fg) = tone(status)
     Box(Modifier.clip(RoundedCornerShape(6.dp)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp)) { Text(text, color = fg, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 
 @Composable
-private fun BackTitle(title: String, sub: String, onBack: () -> Unit) {
+internal fun BackTitle(title: String, sub: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         GlassIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back", onBack)
         Column(Modifier.weight(1f)) {

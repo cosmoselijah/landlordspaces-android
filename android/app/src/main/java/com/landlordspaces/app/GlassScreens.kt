@@ -33,6 +33,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Close
@@ -350,7 +354,10 @@ fun ProfileGlass(
         SolidPanel(Modifier.fillMaxWidth(), 10.dp) {
             ProfileRow(Icons.Outlined.AccountBalanceWallet, "Wallet", openWallet)
             ProfileRow(Icons.Outlined.Shield, "Deals and protected deposits", { openWeb("Deals & deposits", "/account/deals") })
-            ProfileRow(Icons.Outlined.Savings, "Rent Finance", { openWeb("Rent Finance", "/account/rent-savings") })
+            ProfileRow(Icons.Outlined.Savings, "Rent Savings & loans", { openWeb("Rent Finance", "/account/rent-savings") })
+            ProfileRow(Icons.Outlined.PersonSearch, "Wanted ads", { openWeb("Wanted ads", "/buy") })
+            ProfileRow(Icons.Outlined.Calculate, "Mortgage calculator", { openWeb("Mortgage calculator", "/tools/mortgage-calculator") })
+            ProfileRow(Icons.Outlined.Translate, "Country, language & currency", { openWeb("Language & currency", "app:prefs") })
             ProfileRow(Icons.Outlined.FavoriteBorder, "Saved properties", openSaved)
         }
     }

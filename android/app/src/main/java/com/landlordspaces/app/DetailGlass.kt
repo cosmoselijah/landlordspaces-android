@@ -34,9 +34,11 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Bathtub
 import androidx.compose.material.icons.outlined.Bed
+import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Directions
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.LocationOn
@@ -146,13 +148,15 @@ fun DetailGlass(
             SolidPanel(Modifier.fillMaxWidth()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (l.verified) Tag("Verified", Brand.SuccessSoft, Brand.Success)
-                    Tag(if (l.market == "rent") "To rent" else "For sale", Brand.MintSoft, Brand.PrimaryDark)
+                    Tag(when (l.market) { "rent" -> "To rent"; "buy" -> "Wanted"; else -> "For sale" }, if (l.market == "buy") Brand.WarnSoft else Brand.MintSoft, if (l.market == "buy") Brand.Warn else Brand.PrimaryDark)
                     if (l.featured) Tag("Featured", Brand.WarnSoft, Brand.Warn)
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(l.priceText, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
                     if (l.periodText.isNotEmpty()) Text(" / " + l.periodText.removePrefix("/"), fontSize = 13.sp, color = Brand.Muted)
                 }
+                val approx = Money.approx(LocalContext.current, l.price, l.currency)
+                if (approx.isNotEmpty()) Text(approx + " (at the stored exchange rate)", fontSize = 12.5.sp, color = Brand.Muted)
                 Text(l.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Brand.Ink)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Outlined.LocationOn, null, Modifier.size(15.dp), tint = Brand.Muted); Text(place, fontSize = 13.sp, color = Brand.Muted)
@@ -192,6 +196,11 @@ fun DetailGlass(
                         }
                         Text(x.ownerType.replaceFirstChar { it.uppercase() }.ifEmpty { "Lister" } + " · ref " + x.ref, fontSize = 12.sp, color = Glass.Text2)
                     }
+                }
+                if (l.market == "sell" && l.price > 0) Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(14.dp)).clickable { openWeb("Mortgage calculator", "app:mortgage?" + l.price + "&" + l.currency) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Outlined.Calculate, null, tint = Glass.Mint)
+                    Column(Modifier.weight(1f)) { Text("Mortgage calculator", fontWeight = FontWeight.Bold, color = Glass.Text); Text("Monthly payments for this price", fontSize = 12.5.sp, color = Glass.Text2) }
+                    Icon(Icons.Outlined.ChevronRight, null, tint = Glass.Text2)
                 }
                 if (x.hasFloorPlan && x.floorPlanUrl.isNotEmpty()) Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(14.dp)).clickable { openWeb("Floor plan", x.floorPlanUrl) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Outlined.GridView, null, tint = Glass.Mint); Text("Floor plan and 3D walkthrough", color = Glass.Text, fontWeight = FontWeight.SemiBold)

@@ -41,7 +41,7 @@ class Listing(
 ) {
     val priceText: String get() = money(price, currency)
     val periodText: String get() = if (period.isNotEmpty() && market == "rent") "/" + period else ""
-    val badge: String get() = if (market == "rent") "For Rent" else "For Sale"
+    val badge: String get() = when (market) { "rent" -> "For Rent"; "buy" -> "Wanted"; else -> "For Sale" }
 
     companion object {
         fun from(o: JSONObject): Listing {
