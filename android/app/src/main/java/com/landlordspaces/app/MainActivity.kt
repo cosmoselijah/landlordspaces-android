@@ -179,6 +179,7 @@ data object SecurityRoute : Screen
 data object HelpRoute : Screen
 data object AiRoute : Screen
 data object DealsRoute : Screen
+data object ConnectRoute : Screen
 data class DealRoute(val id: Int, val deposit: Boolean) : Screen
 data class MapRoute(val target: MapTarget, val auto: Boolean) : Screen
 
@@ -238,8 +239,11 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     fun switchEnv(e: String) { go(e, Env.lastDest(context, e) ?: homeOf(e)) }
     val openListing: (Int) -> Unit = { push(ListingScreen(it.toString())) }
     // Pages that have a native screen open natively; every other website page opens inside the signed-in web view.
-    val openWeb: (String, String) -> Unit = { t, p ->
+    val openWeb: (String, String) -> Unit = { t, p0 ->
+        // Old app links that do not exist on the website go to the right page (they used to open "Page not found").
+        val p = when (p0) { "/wanted" -> "/buy"; "/account/verify" -> "/account/verification"; "/ai" -> "/ask"; "/account/security" -> "/account/profile"; else -> p0 }
         when {
+            p == "/connect" || p == "/account/connect/mine" -> push(ConnectRoute)
             p == "/account/listings" -> go(Env.WORK, "properties")
             p == "/account/wallet" -> go(Env.WORK, "money")
             p == "/search?view=map" -> go(Env.MARKET, "map")
@@ -356,6 +360,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 is MapRoute -> MapScreen(s.target, s.auto, { pop() })
                 DealsRoute -> DealsGlass(repo, { pop() }, { push(DealRoute(it, false)) }, { push(DealRoute(it, true)) })
                 is DealRoute -> DealDetailGlass(repo, s.id, s.deposit, { pop() })
+                ConnectRoute -> ConnectGlass(repo, { pop() }, openWeb, { tg -> push(MapRoute(tg, true)) })
             }
         }
     }

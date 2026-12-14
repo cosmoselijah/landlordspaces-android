@@ -42,18 +42,43 @@ class GoogleNavActivity : FragmentActivity() {
         box.addView(statusView, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER))
         setContentView(box)
         if (savedInstanceState == null) supportFragmentManager.beginTransaction().replace(navBox.id, SupportNavigationFragment.newInstance()).commitNow()
-        // If Google has not started guiding within 25 seconds, hand over to the app's own navigation.
-        handler.postDelayed({ if (!started && !isFinishing) quit("Google navigation did not start in time (the key may not be approved for Navigation SDK yet).") }, 25_000)
         if (!BuildConfig.GOOGLE_NAV) { quit("Google navigation is not set up in this build."); return }
+        begin()
+    }
+
+    /** Where Google got to: shown on screen and in the message if it stops, so the cause is known. */
+    private var stage = "Starting"
+    private fun at(s: String) { stage = s; statusView?.text = "$s…" }
+    private fun watchdog() {
+        handler.removeCallbacksAndMessages(null)
+        handler.postDelayed({ if (!started && !isFinishing) quit("Google navigation stopped at: $stage.") }, 25_000)
+    }
+
+    private fun begin() {
+        at("Checking Google's navigation terms")
+        val accepted = try { NavigationApi.areTermsAccepted(application) } catch (e: Throwable) { true }
+        if (accepted) { connect(); return }
+        handler.removeCallbacksAndMessages(null) // no time limit while the person reads the terms
+        at("Waiting for you to accept Google's navigation terms")
+        try {
+            NavigationApi.showTermsAndConditionsDialog(this, "Landlordspaces", "Google navigation", object : NavigationApi.OnTermsResponseListener {
+                override fun onTermsResponse(ok: Boolean) { if (ok) connect() else quit("Google's navigation terms were not accepted.") }
+            })
+        } catch (e: Throwable) { connect() }
+    }
+
+    private fun connect() {
+        at("Google is checking the Landlordspaces navigation key")
+        watchdog()
         NavigationApi.getNavigator(this, object : NavigationApi.NavigatorListener {
-            override fun onNavigatorReady(nav: Navigator) { navigator = nav; statusView?.text = "Planning the route…"; route(nav) }
+            override fun onNavigatorReady(nav: Navigator) { navigator = nav; at("Planning the route"); watchdog(); route(nav) }
             override fun onError(code: Int) {
                 quit(when (code) {
-                    NavigationApi.ErrorCode.NOT_AUTHORIZED -> "Google did not accept the navigation key."
+                    NavigationApi.ErrorCode.NOT_AUTHORIZED -> "Google did not accept the navigation key (check that Navigation SDK is enabled and the key's Android app and SHA-1 match)."
                     NavigationApi.ErrorCode.TERMS_NOT_ACCEPTED -> "Google's navigation terms were not accepted."
                     NavigationApi.ErrorCode.NETWORK_ERROR -> "No connection to Google."
                     NavigationApi.ErrorCode.LOCATION_PERMISSION_MISSING -> "Location permission is needed."
-                    else -> "Google navigation could not start ($code)."
+                    else -> "Google navigation could not start (code $code)."
                 })
             }
         })
