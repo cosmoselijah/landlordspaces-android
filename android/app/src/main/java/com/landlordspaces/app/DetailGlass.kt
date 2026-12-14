@@ -220,7 +220,7 @@ fun DetailGlass(
                         LeafletMap(pin.first, pin.second, false, Modifier.fillMaxSize())
                         Box(Modifier.fillMaxSize().clickable { openMap(target, false) })
                     }
-                    Text("The pin shows the area. The exact address is shared when a viewing is confirmed.", color = Glass.Text2, fontSize = 12.sp)
+                    Text("The pin may show the general area rather than the exact spot, as the lister chose.", color = Glass.Text2, fontSize = 12.sp)
                 }
                 if (x.similar.isNotEmpty()) {
                     GlassSectionHead("Similar properties")
