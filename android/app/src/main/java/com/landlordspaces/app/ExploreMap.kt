@@ -93,7 +93,7 @@ function init(){
   map=L.map('m',{zoomControl:false,tap:false}).setView([9.08,8.68],6);
   street=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'});
   sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18,attribution:'Imagery &copy; Esri'});
-  street.addTo(map);
+  __watch(street);__watch(sat);street.addTo(map);
   layer=L.layerGroup().addTo(map);
   map.on('moveend',function(){
     if(quiet>0){quiet--;return;}
@@ -118,7 +118,13 @@ function select(id,pan){
 }
 function setSat(on){if(!map||on===isSat){return;}isSat=on;if(on){map.removeLayer(street);sat.addTo(map);}else{map.removeLayer(sat);street.addTo(map);}}
 function zoom(d){map.setZoom(map.getZoom()+d);}
-if(typeof L==='undefined'){if(window.LS){LS.onFail();}}else{init();}
+var __errs=0,__tok=0;
+function __show(t){var d=document.getElementById('lserr');if(!d){d=document.createElement('div');d.id='lserr';d.style.cssText='position:absolute;left:8px;right:8px;bottom:8px;z-index:9999;background:rgba(15,23,42,.88);color:#fff;font:12px sans-serif;padding:8px 10px;border-radius:10px';document.body.appendChild(d);}d.textContent=t;}
+window.onerror=function(m,s,l,c){__show('Map problem: '+m+' (line '+l+')');if(window.LS&&LS.onError){try{LS.onError(String(m));}catch(e){}}return false;};
+function __watch(t){t.on('tileerror',function(){__errs++;if(__errs>=6&&__tok===0){__show('Map pictures could not be downloaded. Check the internet connection; the map fills in when it returns.');}});t.on('tileload',function(){__tok++;var d=document.getElementById('lserr');if(d&&__tok>2){d.remove();}});}
+function __sized(f,n){var el=document.getElementById('m');if((el.clientWidth>0&&el.clientHeight>0)||n>100){f();setTimeout(function(){if(map){map.invalidateSize();}},250);setTimeout(function(){if(map){map.invalidateSize();}},1200);}else{setTimeout(function(){__sized(f,(n||0)+1);},100);}}
+window.addEventListener('resize',function(){if(map){map.invalidateSize();}});
+if(typeof L==='undefined'){__show('Map could not start (map library missing).');if(window.LS){LS.onFail();}}else{__sized(init,0);}
 </script></body></html>
 """.replace("__CSS__", css).replace("__JS__", js)
 
