@@ -181,7 +181,6 @@ private fun NavItem(d: NavDest, on: Boolean, badge: Int, modifier: Modifier, onC
 }
 
 /** Tablets and unfolded foldables: a floating glass rail (Medium) or a glass sidebar with labels (Expanded). */
-@Composable
 /** A shortcut in the sidebar under the main destinations: opens a screen without changing the tab. */
 class SideLink(val icon: ImageVector, val label: String, val badge: Int = 0, val go: () -> Unit)
 
