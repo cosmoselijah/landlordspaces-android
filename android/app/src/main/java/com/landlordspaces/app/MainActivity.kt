@@ -18,6 +18,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -147,17 +155,23 @@ data object HelpRoute : Screen
 data object AiRoute : Screen
 data class MapRoute(val target: MapTarget, val auto: Boolean) : Screen
 
-/** One bottom bar (Home, Browse, List, Messages, Account) over the tab screens; details open on top of it. */
+/** v2.0 shell: two environments (Marketplace and My Workspace) with five destinations each.
+ *  Phones get a bottom bar; tablets and unfolded foldables get a navigation rail (Medium) or a permanent sidebar (Expanded).
+ *  Details open on top of the destination and keep it as it was underneath. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> Unit) {
     val repo = remember { Repo(session) }
-    var tab by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    val size = widthClass()
+    var env by rememberSaveable { mutableStateOf(Env.get(context)) }
+    var dest by rememberSaveable { mutableStateOf(Env.lastDest(context, Env.get(context)) ?: homeOf(Env.get(context))) }
+    if (destsOf(env).none { it.key == dest }) dest = homeOf(env)
     val stack = remember { mutableStateListOf<Screen>() }
     var bMarket by remember { mutableStateOf("") }
     var bCat by remember { mutableStateOf("") }
     var bQuery by remember { mutableStateOf("") }
     val compare = remember { mutableStateListOf<Listing>() }
-    val context = LocalContext.current
     var unreadMsgs by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -184,11 +198,19 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
 
     fun push(s: Screen) { stack.add(s) }
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+    fun go(e: String, d: String) {
+        stack.clear(); env = e; dest = d
+        Env.set(context, e); Env.setLastDest(context, e, d)
+    }
+    fun pick(d: String) { go(env, d) }
+    fun switchEnv(e: String) { go(e, Env.lastDest(context, e) ?: homeOf(e)) }
     val openListing: (Int) -> Unit = { push(ListingScreen(it.toString())) }
     // Pages that have a native screen open natively; every other website page opens inside the signed-in web view.
     val openWeb: (String, String) -> Unit = { t, p ->
         when {
-            p == "/account/listings" -> { stack.clear(); tab = 2 }
+            p == "/account/listings" -> go(Env.WORK, "properties")
+            p == "/account/wallet" -> go(Env.WORK, "money")
+            p == "/search?view=map" -> go(Env.MARKET, "map")
             p == "/tenant-management" && t == "Tenant Management" -> push(TenantsRoute)
             p == "/account/profile" && t == "My Profile" -> push(ProfileRoute)
             p == "/account/security" -> push(SecurityRoute)
@@ -209,30 +231,51 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         }
     }
 
-    val openBrowse: (String, String, String) -> Unit = { m, c, q -> bMarket = m; bCat = c; bQuery = q; tab = 1 }
+    val openBrowse: (String, String, String) -> Unit = { m, c, q -> bMarket = m; bCat = c; bQuery = q; go(Env.MARKET, "search") }
+    val openAccount: () -> Unit = { pick("profile") }
+    val openMessages: () -> Unit = { go(Env.WORK, "messages") }
 
     BackHandler(enabled = stack.isNotEmpty()) { pop() }
-    BackHandler(enabled = stack.isEmpty() && tab != 0) { tab = 0 }
+    BackHandler(enabled = stack.isEmpty() && dest != homeOf(env)) { pick(homeOf(env)) }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        containerColor = Brand.Bg,
-        bottomBar = { LsBottomBar(tab, unreadMsgs) { stack.clear(); tab = it } },
-    ) { pad ->
-        Box(Modifier.fillMaxSize().padding(pad)) {
-            Column(Modifier.fillMaxSize()) {
+    val badges = mapOf("messages" to unreadMsgs)
+    val content: @Composable () -> Unit = {
+        Column(Modifier.fillMaxSize()) {
+            if (size == WidthClass.Compact && dest == homeOf(env)) EnvBand(env) { switchEnv(it) }
             if (repo.offline) OfflineBanner(waiting = session.pending() + Drafts.waiting(context))
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-            when (tab) {
-                0 -> HomeScreen(repo, openListing, openBrowse, openWeb, { push(NotificationsRoute) }, { push(WorkspaceRoute) }, { push(SavedRoute) }, { push(AiRoute) }, { stack.clear(); tab = 4 })
-                1 -> BrowseScreen(repo, bMarket, bCat, bQuery, openListing, openWeb, { push(ChatRoute(it)) }, { push(NotificationsRoute) })
-                2 -> ListScreen(session, repo, openWeb, { tab = 0 }, { push(NotificationsRoute) }, { push(AiRoute) }, { stack.clear(); tab = 4 }, { push(WorkspaceRoute) })
-                3 -> MessagesScreen(repo, { push(ChatRoute(it)) }, openListing, { stack.clear(); tab = 1 }, { push(WorkspaceRoute) }, { push(AiRoute) }, { push(NotificationsRoute) }, { stack.clear(); tab = 4 })
-                else -> AccountScreen(repo, openWeb, { push(SavedRoute) }, { push(NotificationsRoute) }, { push(WorkspaceRoute) }, { push(AiRoute) }, { session.signOut(); Alerts.stop(context); onSignedOut() })
+            val inner = if (size == WidthClass.Compact && dest == homeOf(env)) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
+            Box(Modifier.weight(1f).fillMaxWidth().then(inner)) {
+                when (dest) {
+                    "home" -> HomeScreen(repo, openListing, openBrowse, openWeb, { push(NotificationsRoute) }, { switchEnv(Env.WORK) }, { pick("saved") }, { push(AiRoute) }, openAccount)
+                    "search" -> BrowseScreen(repo, bMarket, bCat, bQuery, openListing, openWeb, { push(ChatRoute(it)) }, { push(NotificationsRoute) })
+                    "map" -> Column(Modifier.fillMaxSize().background(Color.White)) {
+                        StatusBar(darkBackground = false)
+                        Text("Map", fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, fontSize = 20.sp, color = Brand.Ink, modifier = Modifier.statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp))
+                        WebPage(session, "/search?view=map", Modifier.weight(1f))
+                    }
+                    "saved" -> SavedScreen(repo, { pick("home") }, openListing)
+                    "overview" -> WorkspaceScreen(repo, { switchEnv(Env.MARKET) }, openListing, openWeb)
+                    "properties" -> ListScreen(session, repo, openWeb, { pick("overview") }, { push(NotificationsRoute) }, { push(AiRoute) }, openAccount, { pick("overview") })
+                    "money" -> WalletScreen(repo, size == WidthClass.Expanded, openWeb)
+                    "messages" -> MessagesScreen(repo, { push(ChatRoute(it)) }, openListing, { go(Env.MARKET, "search") }, { pick("overview") }, { push(AiRoute) }, { push(NotificationsRoute) }, openAccount)
+                    else -> AccountScreen(repo, openWeb, { go(Env.MARKET, "saved") }, { push(NotificationsRoute) }, { switchEnv(Env.WORK) }, { push(AiRoute) }, { session.signOut(); Alerts.stop(context); onSignedOut() })
+                }
+                if (compare.size >= 2 && stack.isEmpty()) CompareBar(compare.size, { push(CompareRoute) }, { compare.clear() }, Modifier.align(Alignment.BottomCenter))
             }
-            }
-            }
-            if (compare.size >= 2 && stack.isEmpty()) CompareBar(compare.size, { push(CompareRoute) }, { compare.clear() }, Modifier.align(Alignment.BottomCenter))
+        }
+    }
+
+    if (size == WidthClass.Compact) {
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            containerColor = Brand.Bg,
+            bottomBar = { LsNavBar(destsOf(env), dest, badges) { pick(it) } },
+        ) { pad -> Box(Modifier.fillMaxSize().padding(pad)) { content() } }
+    } else {
+        Row(Modifier.fillMaxSize().background(Brand.Bg)) {
+            LsSideNav(env, dest, badges, size == WidthClass.Expanded, { pick(it) }, { switchEnv(it) })
+            Box(Modifier.width(1.dp).fillMaxHeight().background(Brand.Line))
+            Box(Modifier.weight(1f).fillMaxHeight()) { content() }
         }
     }
 

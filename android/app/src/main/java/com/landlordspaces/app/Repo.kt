@@ -131,4 +131,13 @@ class Repo(val session: Session) {
     fun blockUser(userId: Int) { session.callSite("POST", "/api/block/$userId", JSONObject()) }
     fun reportUser(userId: Int, reason: String): String =
         session.callSite("POST", "/api/report", JSONObject().put("target_type", "user").put("target_id", userId).put("reason", reason)).optString("message", "Thank you. We will review it.")
+
+    // ---- v2.0: wallet, read from the website's ledger (phase 583). Never cached: money must always be live.
+    fun wallet(): JSONObject = session.fresh("GET", "/wallet")
+    fun walletTxns(page: Int, category: String = ""): JSONObject =
+        session.fresh("GET", "/wallet/transactions?per=25&page=$page" + (if (category.isNotEmpty()) "&category=" + enc(category) else ""))
+    fun walletTx(ref: String): JSONObject = session.fresh("GET", "/wallet/transactions/" + enc(ref)).getJSONObject("tx")
+    /** One withdrawal. The key is made once per attempt, so a retry after a dropped connection can never send it twice. */
+    fun withdraw(amount: Double, currency: String, bankId: Int, key: String): JSONObject =
+        session.fresh("POST", "/wallet/withdraw", JSONObject().put("amount", amount).put("currency", currency).put("bank_id", bankId).put("idempotency_key", key))
 }

@@ -18,26 +18,30 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.core.view.WindowCompat
 
-/** LandlordSpaces brand: deep forest green with a mint accent and a warm gold highlight. */
+/** Landlordspaces brand: the website's design tokens (public/css/tokens.css) are the source of truth. Teal from the logo, golden accent used sparingly. */
 object Brand {
-    val Deep = Color(0xFF05342B)
-    val Forest = Color(0xFF0A4D3C)
-    val Primary = Color(0xFF0E7C56)
-    val PrimaryDark = Color(0xFF0A5E42)
-    val Mint = Color(0xFF22D3A0)
-    val MintSoft = Color(0xFFE3F6EE)
-    val Gold = Color(0xFFF5B82E)
-    val Bg = Color(0xFFF4F7F6)
+    val Deep = Color(0xFF08403C)        // --ls-brand-deep
+    val Forest = Color(0xFF0B5953)      // --ls-brand-hover
+    val Primary = Color(0xFF0F766E)     // --ls-brand (official teal)
+    val PrimaryDark = Color(0xFF0B5953) // --ls-brand-hover
+    val Mint = Color(0xFF5EEAD4)        // light teal for text and icons on deep green
+    val MintSoft = Color(0xFFE6F4F2)    // --ls-brand-tint
+    val Gold = Color(0xFFF59E0B)        // --ls-accent
+    val Bg = Color(0xFFF6F8F8)          // --ls-surface-alt
     val Card = Color.White
-    val Ink = Color(0xFF10231D)
-    val Muted = Color(0xFF6B7C75)
-    val Line = Color(0xFFE3EAE7)
-    val Danger = Color(0xFFD64545)
+    val Ink = Color(0xFF0F172A)         // --ls-text
+    val Muted = Color(0xFF5A6A80)       // --ls-text-muted
+    val Line = Color(0xFFE2E8EE)        // --ls-border
+    val Danger = Color(0xFFB91C1C)      // --ls-danger
     val Violet = Color(0xFF7C5CE0)
+    val Success = Color(0xFF15803D)     // --ls-success
+    val SuccessSoft = Color(0xFFDCFCE7)
+    val Warn = Color(0xFFB45309)        // --ls-warning
+    val WarnSoft = Color(0xFFFEF3C7)
 
-    val Hero = Brush.verticalGradient(listOf(Color(0xFF063B30), Color(0xFF0A5B45), Color(0xFF05342B)))
-    val Header = Brush.horizontalGradient(listOf(Color(0xFF05342B), Color(0xFF0A4D3C)))
-    val Cta = Brush.horizontalGradient(listOf(Color(0xFF0E7C56), Color(0xFF16A06E)))
+    val Hero = Brush.verticalGradient(listOf(Color(0xFF08403C), Color(0xFF0B5953), Color(0xFF08403C)))
+    val Header = Brush.horizontalGradient(listOf(Color(0xFF08403C), Color(0xFF0B5953)))
+    val Cta = Brush.horizontalGradient(listOf(Color(0xFF0F766E), Color(0xFF0D9488)))
     val Scrim = Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000)))
 }
 

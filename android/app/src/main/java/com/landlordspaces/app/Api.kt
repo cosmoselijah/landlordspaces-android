@@ -276,6 +276,9 @@ class Session(context: Context) {
     fun call(method: String, path: String, body: JSONObject? = null): JSONObject =
         withCopy(method == "GET", "g:$path") { live(false, method, path, body) }
 
+    /** A signed-in call that is never answered from the phone's saved copy (money screens must show the live ledger). */
+    fun fresh(method: String, path: String, body: JSONObject? = null): JSONObject = live(false, method, path, body)
+
     /** Uploads one photo; an expired access token is renewed once and the upload retried. */
     fun upload(path: String, file: java.io.File): JSONObject {
         val used = access

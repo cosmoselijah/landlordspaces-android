@@ -16,8 +16,8 @@ android {
         applicationId = "com.landlordspaces.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = "1.8.3"
+        versionCode = 20
+        versionName = "2.0.0"
     }
 
     signingConfigs {
