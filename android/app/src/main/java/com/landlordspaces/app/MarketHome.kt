@@ -641,7 +641,7 @@ private fun RailHead(title: String, action: String, onAction: () -> Unit) = Sect
 @Composable
 private fun ListingRail(repo: Repo, title: String, path: String, action: String, onAction: () -> Unit, openListing: (Int) -> Unit) {
     val scope = rememberCoroutineScope()
-    var rows by remember(path) { mutableStateOf(try { repo.session.cacheGet("hm:$path")?.let { JSONObject(it).optJSONArray("listings").objects().map { o -> Listing.from(o) } } ?: emptyList() } catch (e: Exception) { emptyList() }) }
+    var rows by remember(path) { mutableStateOf<List<Listing>>(try { repo.session.cacheGet("hm:$path")?.let { JSONObject(it).optJSONArray("listings").objects().map { o -> Listing.from(o) } } ?: emptyList() } catch (e: Exception) { emptyList() }) }
     LaunchedEffect(path) { online { repo.session.open("GET", path) }.onSuccess { j -> repo.session.cachePut("hm:$path", j.toString()); rows = j.optJSONArray("listings").objects().map { Listing.from(it) } } }
     if (rows.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
