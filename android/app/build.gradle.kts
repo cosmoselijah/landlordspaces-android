@@ -55,6 +55,8 @@ android {
     }
     // Release lint is a separate quality report; it must never stop the APK from being built.
     lint { checkReleaseBuilds = false; abortOnError = false }
+    // Design check pictures (test only, never in the app): Robolectric renders the screens on the build machine.
+    testOptions { unitTests { isIncludeAndroidResources = true; all { it.systemProperty("roborazzi.test.record", "true"); it.maxHeapSize = "3g" } } }
     packaging { resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES") }
 }
 
@@ -83,5 +85,12 @@ dependencies {
     // Push notifications (Firebase Cloud Messaging). Only messaging: no analytics or ads SDKs.
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.15.1")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.43.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.43.0")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0") // Wallet Scan: Google's camera QR scanner (asks for the camera itself)
 }

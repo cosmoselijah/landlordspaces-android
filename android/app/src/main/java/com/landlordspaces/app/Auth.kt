@@ -33,6 +33,9 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -89,38 +92,72 @@ private class Slide(val title: String, val text: String)
 
 @Composable
 fun Onboarding(onFinish: () -> Unit) {
+    // v3.8.0: dark emerald welcome slides, official logo, drawn street of homes (no stock photos).
     StatusBar(darkBackground = true)
     val slides = listOf(
-        Slide("Find homes you can trust", "Search verified apartments, houses, land and commercial space across Nigeria and beyond, with real photos and clear prices."),
-        Slide("Search, list and manage", "Message owners and agents, save favourites, list your own property and manage tenants, all in one place."),
-        Slide("Built for how you live", "Track rent, plan your savings, tour floor plans in 3D and get alerts the moment something changes."),
+        Slide("Find verified properties you can trust", "Search, rent or buy with confidence, wherever you are."),
+        Slide("List, manage and get paid", "List properties, answer messages and viewings, manage tenants and keep deposits safe with Deal Guard."),
+        Slide("Your wallet and services together", "Pay, save towards rent and book inspectors, agents and professionals in one app."),
     )
     val pager = rememberPagerState(pageCount = { slides.size })
     val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().background(Brand.Hero).statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(verticalAlignment = Alignment.CenterVertically) { LogoMark(34); LsWordmark(17.sp, Color.White, Modifier.padding(start = 10.dp)) }
-            Text("Skip", color = Color.White.copy(alpha = 0.8f), modifier = Modifier.clickable { onFinish() }.padding(8.dp))
-        }
-        HorizontalPager(pager, Modifier.weight(1f)) { i ->
-            Column(Modifier.fillMaxSize().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Box(Modifier.size(180.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(120.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) { LogoMark(72) }
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF0B3D2E), Color(0xFF07261D), Color(0xFF041510))))) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
+                Text("Skip", color = Color.White.copy(alpha = 0.75f), modifier = Modifier.clickable { onFinish() }.padding(8.dp))
+            }
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(verticalAlignment = Alignment.CenterVertically) { LogoMark(52); LsWordmark(30.sp, Color.White, Modifier.padding(start = 12.dp)) }
+            }
+            HorizontalPager(pager, Modifier.weight(1f)) { i ->
+                Column(Modifier.fillMaxSize().padding(horizontal = 26.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                    Street(i, Modifier.fillMaxWidth().weight(1f).padding(vertical = 18.dp))
+                    Text(slides[i].title, color = Color.White, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                    Text(slides[i].text, color = Color.White.copy(alpha = 0.78f), fontSize = 16.sp, textAlign = TextAlign.Center, lineHeight = 23.sp, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
                 }
-                Text(slides[i].title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 36.dp))
-                Text(slides[i].text, color = Color.White.copy(alpha = 0.8f), fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 22.sp, modifier = Modifier.padding(top = 12.dp))
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.Center) {
+                repeat(slides.size) { i ->
+                    Box(Modifier.padding(5.dp).size(11.dp).clip(CircleShape).background(if (pager.currentPage == i) Color(0xFF4ADE80) else Color.White.copy(alpha = 0.28f))
+                        .clickable(onClickLabel = "Slide ${i + 1}") { scope.launch { pager.animateScrollToPage(i) } })
+                }
+            }
+            Button({ if (pager.currentPage == slides.size - 1) onFinish() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(58.dp), shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34A853), contentColor = Color.White)) {
+                Text(if (pager.currentPage == slides.size - 1) "Get started" else "Next", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.padding(start = 10.dp))
+            }
+            Spacer(Modifier.height(22.dp))
+        }
+    }
+}
+
+/** A row of modern homes with lit windows, drawn in code. */
+@Composable
+private fun Street(variant: Int, modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val ground = h * 0.92f
+        drawRect(Color(0x1A4ADE80), androidx.compose.ui.geometry.Offset(0f, ground), androidx.compose.ui.geometry.Size(w, h - ground))
+        val blocks = listOf(Triple(0.02f, 0.30f, 0.55f), Triple(0.34f, 0.32f, 0.72f), Triple(0.68f, 0.30f, 0.60f))
+        blocks.forEachIndexed { k, (x0, bw, bh) ->
+            val left = w * x0; val width = w * bw; val top = ground - h * bh
+            drawRect(Color(if (k == 1) 0xFF2B3A36 else 0xFF1F2B28), androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Size(width, ground - top))
+            drawRect(Color(0xFF3B4D48), androidx.compose.ui.geometry.Offset(left - width * 0.04f, top - h * 0.025f), androidx.compose.ui.geometry.Size(width * 1.08f, h * 0.03f))
+            val rows = 3; val cols = 2
+            for (r in 0 until rows) for (c in 0 until cols) {
+                val lit = (r + c + k + variant) % 3 != 0
+                val ww = width * 0.3f; val wh = (ground - top) * 0.18f
+                val wx = left + width * (0.13f + c * 0.44f); val wy = top + (ground - top) * (0.1f + r * 0.29f)
+                drawRect(if (lit) Color(0xFFF6C46A) else Color(0xFF34443F), androidx.compose.ui.geometry.Offset(wx, wy), androidx.compose.ui.geometry.Size(ww, wh))
+                if (lit) drawRect(Color(0x33F6C46A), androidx.compose.ui.geometry.Offset(wx - ww * 0.15f, wy - wh * 0.15f), androidx.compose.ui.geometry.Size(ww * 1.3f, wh * 1.3f))
             }
         }
-        Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), horizontalArrangement = Arrangement.Center) {
-            repeat(slides.size) { i ->
-                Box(Modifier.padding(4.dp).size(if (pager.currentPage == i) 22.dp else 8.dp, 8.dp).clip(CircleShape).background(if (pager.currentPage == i) Brand.Mint else Color.White.copy(alpha = 0.3f)))
-            }
+        for (t in listOf(0.31f, 0.66f, 0.97f)) {
+            drawCircle(Color(0xFF14532D), radius = h * 0.07f, center = androidx.compose.ui.geometry.Offset(w * t, ground - h * 0.07f))
         }
-        PrimaryButton(
-            if (pager.currentPage == slides.size - 1) "Get started" else "Next",
-            { if (pager.currentPage == slides.size - 1) onFinish() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-        )
-        Spacer(Modifier.height(16.dp))
+        drawCircle(Color(0xFF4ADE80), radius = h * 0.055f, center = androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.12f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = h * 0.012f))
+        drawLine(Color(0xFF4ADE80), androidx.compose.ui.geometry.Offset(w * 0.5f + h * 0.04f, h * 0.16f), androidx.compose.ui.geometry.Offset(w * 0.5f + h * 0.085f, h * 0.205f), strokeWidth = h * 0.014f)
     }
 }
