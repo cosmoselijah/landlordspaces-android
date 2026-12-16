@@ -33,12 +33,21 @@ object Social {
     @Volatile var needsDetails = false
     private fun prefs(c: Context) = c.getSharedPreferences("ls_social", Context.MODE_PRIVATE)
     private fun sha256(s: String) = java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
-    fun start(c: Context, provider: String) {
+    /** Opens the provider sign-in. False when the phone has no browser that can open it. */
+    fun start(c: Context, provider: String): Boolean {
         val bytes = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
         val verifier = android.util.Base64.encodeToString(bytes, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)
         prefs(c).edit().putString("verifier", verifier).putLong("at", System.currentTimeMillis()).apply()
-        val url = "$SITE/auth/$provider?app=android&ch=" + sha256(verifier)
-        try { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
+        val url = Uri.parse("$SITE/auth/$provider?app=android&ch=" + sha256(verifier))
+        // v3.17.1: a Chrome Custom Tab (Google and Facebook accept it, unlike a web view); the phone's browser as a fallback
+        val tab = runCatching {
+            androidx.browser.customtabs.CustomTabsIntent.Builder()
+                .setShowTitle(true)
+                .setDefaultColorSchemeParams(androidx.browser.customtabs.CustomTabColorSchemeParams.Builder().setToolbarColor(0xFFFFFFFF.toInt()).build())
+                .build().launchUrl(c, url)
+        }.isSuccess
+        if (tab) return true
+        return runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     }
     /** Swaps the code from the browser for this app's session. */
     suspend fun exchange(c: Context, session: Session, code: String): Result<JSONObject> {
@@ -54,6 +63,8 @@ object Social {
 fun SocialButtons(busy: Boolean) {
     val ctx = LocalContext.current
     var on by remember { mutableStateOf<Pair<Boolean, Boolean>?>(null) }
+    var err by remember { mutableStateOf("") }
+    val go: (String) -> Unit = { pr -> err = if (Social.start(ctx, pr)) "" else "No web browser was found on this phone to open the sign-in. Install or enable Chrome and try again." }
     LaunchedEffect(Unit) { online { Api.request("GET", "/auth/providers") }.onSuccess { on = Pair(it.optBoolean("google"), it.optBoolean("facebook")) } }
     val p = on ?: return
     if (!p.first && !p.second) return
@@ -61,11 +72,12 @@ fun SocialButtons(busy: Boolean) {
         Box(Modifier.weight(1f).height(1.dp).background(Brand.Line)); Text("  or continue with  ", color = Brand.Muted, fontSize = 13.sp); Box(Modifier.weight(1f).height(1.dp).background(Brand.Line))
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (p.first) SocialButton("Google", Modifier.weight(1f), busy, { Text("G", fontWeight = FontWeight.Black, fontSize = 18.sp, color = Color(0xFF4285F4)) }) { Social.start(ctx, "google") }
+        if (p.first) SocialButton("Google", Modifier.weight(1f), busy, { Text("G", fontWeight = FontWeight.Black, fontSize = 18.sp, color = Color(0xFF4285F4)) }) { go("google") }
         if (p.second) SocialButton("Facebook", Modifier.weight(1f), busy, {
             Box(Modifier.size(22.dp).clip(CircleShape).background(Color(0xFF1877F2)), contentAlignment = Alignment.Center) { Text("f", fontWeight = FontWeight.Black, fontSize = 15.sp, color = Color.White) }
-        }) { Social.start(ctx, "facebook") }
+        }) { go("facebook") }
     }
+    if (err.isNotEmpty()) Text(err, color = Color(0xFFB3261E), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
 }
 
 @Composable

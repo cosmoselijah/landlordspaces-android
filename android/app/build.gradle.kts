@@ -17,8 +17,8 @@ android {
         applicationId = "com.landlordspaces.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 53
-        versionName = "3.17.0"
+        versionCode = 54
+        versionName = "3.17.1"
         // Google Navigation SDK key: from the MAPS_API_KEY repository secret at build time, never stored in the code.
         val mapsKey = System.getenv("MAPS_API_KEY") ?: ""
         manifestPlaceholders["MAPS_API_KEY"] = mapsKey
@@ -77,6 +77,7 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.browser:browser:1.8.0") // v3.17.1: Google / Facebook sign-in in a Chrome Custom Tab
     // Foldables: hinge position and posture (Galaxy Z Fold and others)
     implementation("androidx.window:window:1.3.0")
     implementation("androidx.work:work-runtime:2.9.1")
