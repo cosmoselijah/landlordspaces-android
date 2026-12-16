@@ -95,7 +95,7 @@ import org.json.JSONObject
 import java.net.URLEncoder
 
 @Composable
-private fun GChip(text: String, on: Boolean, onClick: () -> Unit) {
+internal fun GChip(text: String, on: Boolean, onClick: () -> Unit) {
     Box(Modifier.clip(RoundedCornerShape(18.dp)).background(if (on) Brand.Primary else Glass.Fill).border(1.dp, if (on) Brand.Primary else Glass.Edge, RoundedCornerShape(18.dp)).clickable { onClick() }.padding(horizontal = 14.dp, vertical = 8.dp)) {
         Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color.White else Glass.Text, maxLines = 1)
     }
