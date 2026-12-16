@@ -33,6 +33,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.delay
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Calculate
@@ -89,8 +95,8 @@ import java.net.URLEncoder
 
 @Composable
 private fun GChip(text: String, on: Boolean, onClick: () -> Unit) {
-    Box(Modifier.clip(RoundedCornerShape(18.dp)).background(if (on) Color.White else Glass.Fill).border(1.dp, Glass.Edge, RoundedCornerShape(18.dp)).clickable { onClick() }.padding(horizontal = 14.dp, vertical = 8.dp)) {
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) Brand.PrimaryDark else Glass.Text, maxLines = 1)
+    Box(Modifier.clip(RoundedCornerShape(18.dp)).background(if (on) Brand.Primary else Glass.Fill).border(1.dp, if (on) Brand.Primary else Glass.Edge, RoundedCornerShape(18.dp)).clickable { onClick() }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+        Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color.White else Glass.Text, maxLines = 1)
     }
 }
 
@@ -116,14 +122,33 @@ private fun GlassMessage(title: String, text: String, button: String = "", onBut
 
 // ================================================================ Search
 /** Native search: words, market, property type and order, with results as the approved cards. Filters stay when the device folds or rotates. */
+/** Recent searches, kept on this phone only. */
+object RecentSearches {
+    private const val P = "ls_recent_search"
+    fun all(c: android.content.Context): List<String> = (c.getSharedPreferences(P, 0).getString("q", "") ?: "").split("\n").filter { it.isNotBlank() }
+    fun add(c: android.content.Context, q: String) { val t = q.trim(); if (t.length < 2) return; val l = (listOf(t) + all(c).filter { !it.equals(t, true) }).take(8); c.getSharedPreferences(P, 0).edit().putString("q", l.joinToString("\n")).apply() }
+    fun clear(c: android.content.Context) { c.getSharedPreferences(P, 0).edit().remove("q").apply() }
+}
+
+/** Search (v3.8.0): suggestions as you type (properties, places, agents and landlords, services), voice, recent searches,
+ *  a full filter sheet, and results from the website's own search. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, startCat: String, startQuery: String, openListing: (Int) -> Unit) {
-    StatusBar(darkBackground = true)
+fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, startCat: String, startQuery: String, openListing: (Int) -> Unit,
+                startFilters: Boolean = false, filtersShown: () -> Unit = {}, openWeb: (String, String) -> Unit = { _, _ -> }, openPerson: (Int) -> Unit = {}, openMap: () -> Unit = {}) {
+    StatusBar(darkBackground = false)
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf(startQuery) }
-    var market by rememberSaveable { mutableStateOf(startMarket) }
+    var market by rememberSaveable { mutableStateOf(if (startMarket == "verified") "" else startMarket) }
+    var verifiedOnly by rememberSaveable { mutableStateOf(startMarket == "verified") }
     var type by rememberSaveable { mutableStateOf(when (startCat.lowercase()) { "land" -> "Plot"; "commercial" -> "Commercial"; else -> startCat }) }
     var sort by rememberSaveable { mutableStateOf("relevance") }
+    var beds by rememberSaveable { mutableIntStateOf(0) }
+    var baths by rememberSaveable { mutableIntStateOf(0) }
+    var minPrice by rememberSaveable { mutableStateOf("") }
+    var maxPrice by rememberSaveable { mutableStateOf("") }
+    var city by rememberSaveable { mutableStateOf("") }
     var types by remember { mutableStateOf<List<String>>(emptyList()) }
     var rows by remember { mutableStateOf<List<Listing>>(emptyList()) }
     var total by remember { mutableIntStateOf(0) }
@@ -131,45 +156,108 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
     var pages by remember { mutableIntStateOf(1) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var focused by remember { mutableStateOf(false) }
+    var suggest by remember { mutableStateOf<JSONObject?>(null) }
+    var recent by remember { mutableStateOf(RecentSearches.all(ctx)) }
+    var sheet by remember { mutableStateOf(startFilters) }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(startFilters) { if (startFilters) { sheet = true; filtersShown() } }
+    LaunchedEffect(startMarket, startCat, startQuery) { if (startMarket == "verified") { verifiedOnly = true; market = "" } else if (startMarket.isNotEmpty()) market = startMarket; if (startQuery.isNotEmpty()) query = startQuery }
 
+    fun extra(): String {
+        val b = StringBuilder()
+        if (type.isNotEmpty()) b.append("&type=").append(URLEncoder.encode(type, "UTF-8"))
+        if (verifiedOnly) b.append("&verified=1")
+        if (beds > 0) b.append("&bedrooms=").append(beds)
+        if (baths > 0) b.append("&bathrooms=").append(baths)
+        minPrice.toLongOrNull()?.let { b.append("&min_price=").append(it) }
+        maxPrice.toLongOrNull()?.let { b.append("&max_price=").append(it) }
+        return b.toString()
+    }
+    val activeFilters = listOf(type.isNotEmpty(), verifiedOnly, beds > 0, baths > 0, minPrice.isNotEmpty(), maxPrice.isNotEmpty(), city.isNotEmpty()).count { it }
     fun search(p: Int) {
         scope.launch {
             loading = true; error = ""
-            val extra = if (type.isNotEmpty()) "&type=" + URLEncoder.encode(type, "UTF-8") else ""
-            online { repo.listings(query, market, "", sort, "", p, extra) }
+            online { repo.listings(query, market, "", sort, city, p, extra()) }
                 .onSuccess { (list, j) -> rows = if (p == 1) list else rows + list; total = j.optInt("total", list.size); page = p; pages = j.optInt("pages", 1) }
                 .onFailure { error = friendly(it) }
             loading = false
         }
     }
+    fun submit() { RecentSearches.add(ctx, query); recent = RecentSearches.all(ctx); focus.clearFocus(); focused = false; search(1) }
     LaunchedEffect(Unit) { online { repo.meta() }.onSuccess { types = it.second } }
-    LaunchedEffect(market, type, sort) { search(1) }
+    LaunchedEffect(market, type, sort, verifiedOnly, city) { search(1) }
+    LaunchedEffect(query) {
+        if (query.trim().length < 2) { suggest = null; return@LaunchedEffect }
+        delay(280)
+        online { repo.session.open("GET", "/search/suggest?q=" + URLEncoder.encode(query.trim(), "UTF-8")) }.onSuccess { suggest = it }
+    }
     fun toggle(l: Listing) { l.saved = !l.saved; rows = rows.toList(); scope.launch { online { repo.toggleSave(l.id) }.onSuccess { l.saved = it; rows = rows.toList() } } }
+    val voice = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        val said = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
+        if (said.isNotEmpty()) { query = said; submit() }
+    }
+    val speak: () -> Unit = {
+        try { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Say a place, property or agent")) }
+        catch (e: android.content.ActivityNotFoundException) { android.widget.Toast.makeText(ctx, "Voice search is not available on this phone.", android.widget.Toast.LENGTH_SHORT).show() }
+    }
+    fun service(screen: String) = when (screen) {
+        "connect" -> openWeb("Landlordspaces Connect", "/connect")
+        "mortgage" -> openWeb("Mortgage calculator", "/tools/mortgage-calculator")
+        "rent_finance" -> openWeb("Rent Finance", "/account/rent-savings")
+        "wanted" -> openWeb("Wanted", "/wanted")
+        "deals" -> openWeb("Deals & deposits", "/account/deals")
+        else -> openWeb("Property valuation", "/tools/valuation")
+    }
 
     val field: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth().height(48.dp).glass(RoundedCornerShape(14.dp)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Outlined.Search, null, Modifier.size(19.dp), tint = Glass.Text2)
-            Box(Modifier.weight(1f)) {
-                if (query.isEmpty()) Text("Search properties, places or agents", color = Glass.Text2, fontSize = 14.sp)
-                BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = Glass.Text, fontSize = 14.sp), cursorBrush = SolidColor(Glass.Mint),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search(1) }), modifier = Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth().height(54.dp).glass(RoundedCornerShape(18.dp)), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Outlined.Search, null, Modifier.size(21.dp), tint = Brand.Primary)
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) Text("Search properties, locations, agents...", color = Glass.Text2, fontSize = 14.sp, maxLines = 1)
+                    BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = Glass.Text, fontSize = 14.5.sp), cursorBrush = SolidColor(Glass.Mint),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { submit() }),
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused })
+                }
+                if (query.isNotEmpty()) Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClickLabel = "Clear search") { query = ""; suggest = null; search(1) }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Close, "Clear search", Modifier.size(18.dp), tint = Glass.Text2) }
+                Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Search by voice") { speak() }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Mic, "Search by voice", Modifier.size(21.dp), tint = Glass.Text) }
             }
-            if (query.isNotEmpty()) Icon(Icons.Outlined.Close, "Clear", Modifier.size(18.dp).clickable { query = ""; search(1) }, tint = Glass.Text2)
+            Box(Modifier.fillMaxHeight().width(54.dp).clip(RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp)).background(Brand.MintSoft).clickable(onClickLabel = "Filters") { sheet = true }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Tune, "Filters", Modifier.size(22.dp), tint = Brand.Primary)
+                if (activeFilters > 0) Box(Modifier.align(Alignment.TopEnd).padding(7.dp).size(16.dp).clip(CircleShape).background(Brand.Primary), contentAlignment = Alignment.Center) { Text("$activeFilters", fontSize = 9.5.sp, color = Color.White, fontWeight = FontWeight.Bold) }
+            }
         }
     }
-    val filters: @Composable (Boolean) -> Unit = { stacked ->
-        val markets = listOf("" to "All", "rent" to "To rent", "sell" to "For sale")
-        val sorts = listOf("relevance" to "Best match", "newest" to "Newest", "price_asc" to "Price: low to high", "price_desc" to "Price: high to low")
-        if (stacked) Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Market", color = Glass.Text2, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { markets.forEach { (k, t) -> GChip(t, market == k) { market = k } } }
-            Text("Property type", color = Glass.Text2, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { (listOf("") + types).chunked(3).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { r.forEach { k -> GChip(if (k.isEmpty()) "Any" else k, type == k) { type = k } } } } }
-            Text("Order", color = Glass.Text2, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { sorts.forEach { (k, t) -> GChip(t, sort == k) { sort = k } } }
-        } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { markets.forEach { (k, t) -> GChip(t, market == k) { market = k } }; sorts.forEach { (k, t) -> GChip(t, sort == k) { sort = k } } }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { (listOf("") + types).forEach { k -> GChip(if (k.isEmpty()) "Any type" else k, type == k) { type = k } } }
+    val quick: @Composable () -> Unit = {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("" to "All", "sell" to "For sale", "rent" to "To rent").forEach { (k, t) -> GChip(t, market == k) { market = k } }
+            GChip("Verified", verifiedOnly) { verifiedOnly = !verifiedOnly }
+            GChip("Map", false) { openMap() }
+            if (city.isNotEmpty()) GChip("$city  ✕", true) { city = "" }
+        }
+    }
+    val suggestions: @Composable () -> Unit = {
+        val sg = suggest
+        Column(Modifier.fillMaxWidth().solid(RoundedCornerShape(16.dp)).padding(vertical = 6.dp)) {
+            if (query.trim().length < 2) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Recent searches", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Brand.Ink, modifier = Modifier.weight(1f))
+                    if (recent.isNotEmpty()) Text("Clear", color = Brand.Primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { RecentSearches.clear(ctx); recent = emptyList() })
+                }
+                if (recent.isEmpty()) Text("Your searches will show here.", color = Glass.Text2, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+                recent.forEach { r -> SuggestRow(Icons.Outlined.History, r, "") { query = r; submit() } }
+            } else if (sg == null) {
+                Text("Searching…", color = Glass.Text2, fontSize = 13.sp, modifier = Modifier.padding(14.dp))
+            } else {
+                val props = sg.optJSONArray("properties").objects(); val places = sg.optJSONArray("places").objects()
+                val people = sg.optJSONArray("people").objects(); val svc = sg.optJSONArray("services").objects()
+                if (props.isEmpty() && places.isEmpty() && people.isEmpty() && svc.isEmpty()) Text("No suggestions. Press search to look through every listing.", color = Glass.Text2, fontSize = 13.sp, modifier = Modifier.padding(14.dp))
+                if (places.isNotEmpty()) { SuggestHead("Locations"); places.forEach { x -> SuggestRow(Icons.Outlined.LocationOn, x.str("label"), "${x.optInt("listings")} listings") { query = ""; city = x.str("city"); RecentSearches.add(ctx, x.str("label")); focus.clearFocus(); focused = false } } }
+                if (props.isNotEmpty()) { SuggestHead("Properties"); props.forEach { x -> SuggestRow(Icons.Outlined.HomeWork, x.str("title"), listOf(if (x.str("market") == "rent") "To rent" else if (x.str("market") == "buy") "Wanted" else "For sale", x.str("area")).filter { it.isNotEmpty() }.joinToString(" · ")) { RecentSearches.add(ctx, query); openListing(x.optInt("id")) } } }
+                if (people.isNotEmpty()) { SuggestHead("Agents and landlords"); people.forEach { x -> SuggestRow(if (x.optBoolean("verified")) Icons.Outlined.Verified else Icons.Outlined.Person, x.str("name"), listOf(x.str("type_label"), x.str("area"), "${x.optInt("listings")} listings").filter { it.isNotEmpty() }.joinToString(" · ")) { openPerson(x.optInt("id")) } } }
+                if (svc.isNotEmpty()) { SuggestHead("Services"); svc.forEach { x -> SuggestRow(Icons.Outlined.HomeRepairService, x.str("title"), "") { service(x.str("screen")) } } }
+            }
         }
     }
     val results: @Composable (Modifier, Int) -> Unit = { m, minCell ->
@@ -177,16 +265,61 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
             item(span = { GridItemSpan(maxLineSpan) }) { Text(if (loading && rows.isEmpty()) "Searching…" else "$total properties", color = Glass.Text2, fontSize = 13.sp) }
             if (error.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { GlassMessage("Search did not load", error, "Try again") { search(1) } }
             if (!loading && error.isEmpty() && rows.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { GlassMessage("No properties match", "Try another place, fewer filters or a different property type.") }
-            items(rows, key = { it.id }) { l -> HomeCard(l, { openListing(l.id) }, { toggle(l) }) }
+            items(rows, key = { it.id }) { l -> if (wide) HomeCard(l, { openListing(l.id) }, { toggle(l) }) else RowCard(l, { openListing(l.id) }, { toggle(l) }) }
             if (page < pages) item(span = { GridItemSpan(maxLineSpan) }) { TextButton({ search(page + 1) }, Modifier.fillMaxWidth(), enabled = !loading) { Text(if (loading) "Loading…" else "Show more", color = Glass.Mint, fontWeight = FontWeight.Bold) } }
         }
     }
     Box(Modifier.fillMaxSize().glassBackground()) {
         if (!wide) Column(Modifier.fillMaxSize().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlassTitle("Search"); field(); filters(false); results(Modifier.weight(1f), 300)
+            GlassTitle("Search"); field()
+            if (focused) Box(Modifier.weight(1f).verticalScroll2()) { suggestions() }
+            else { quick(); results(Modifier.weight(1f), 300) }
         } else TwoPane(hinge, 0.36f, Modifier.statusBarsPadding().navigationBarsPadding().padding(14.dp),
-            start = { Column(Modifier.fillMaxSize().verticalScroll2(), verticalArrangement = Arrangement.spacedBy(14.dp)) { GlassTitle("Search"); field(); filters(true) } },
+            start = { Column(Modifier.fillMaxSize().verticalScroll2(), verticalArrangement = Arrangement.spacedBy(14.dp)) { GlassTitle("Search"); field(); if (focused) suggestions() else quick() } },
             end = { results(Modifier.fillMaxSize(), 220) })
+    }
+    if (sheet) ModalBottomSheet(onDismissRequest = { sheet = false }, containerColor = Color.White) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Filters", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = Brand.Ink, modifier = Modifier.weight(1f))
+                Text("Reset", color = Brand.Primary, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { market = ""; type = ""; verifiedOnly = false; beds = 0; baths = 0; minPrice = ""; maxPrice = ""; city = ""; sort = "relevance" }.padding(6.dp))
+            }
+            FilterHead("Looking to")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("" to "Any", "sell" to "Buy", "rent" to "Rent").forEach { (k, t) -> GChip(t, market == k) { market = k } } }
+            FilterHead("Property type")
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { (listOf("") + types).forEach { k -> GChip(if (k.isEmpty()) "Any" else k, type == k) { type = k } } }
+            FilterHead("Bedrooms (at least)")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { (0..5).forEach { n -> GChip(if (n == 0) "Any" else "$n+", beds == n) { beds = n } } }
+            FilterHead("Bathrooms (at least)")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { (0..4).forEach { n -> GChip(if (n == 0) "Any" else "$n+", baths == n) { baths = n } } }
+            FilterHead("Price")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LsField(minPrice, { v -> minPrice = v.filter { it.isDigit() } }, "Minimum", Modifier.weight(1f), keyboard = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                LsField(maxPrice, { v -> maxPrice = v.filter { it.isDigit() } }, "Maximum", Modifier.weight(1f), keyboard = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+            }
+            Row(Modifier.fillMaxWidth().clickable { verifiedOnly = !verifiedOnly }, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text("Verified properties only", fontWeight = FontWeight.SemiBold, color = Brand.Ink); Text("Checked by Landlordspaces", fontSize = 12.sp, color = Glass.Text2) }
+                Switch(verifiedOnly, { verifiedOnly = it }, colors = SwitchDefaults.colors(checkedTrackColor = Brand.Primary))
+            }
+            FilterHead("Order")
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("relevance" to "Best match", "newest" to "Newest", "price_asc" to "Lowest price", "price_desc" to "Highest price").forEach { (k, t) -> GChip(t, sort == k) { sort = k } }
+            }
+            PrimaryButton("Show results", { sheet = false; search(1) }, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable private fun FilterHead(t: String) = Text(t, color = Glass.Text2, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+@Composable private fun SuggestHead(t: String) = Text(t.uppercase(), color = Glass.Text2, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 2.dp))
+@Composable
+private fun SuggestRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(icon, null, Modifier.size(20.dp), tint = Brand.Primary)
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 14.sp, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotEmpty()) Text(sub, fontSize = 12.sp, color = Glass.Text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -196,7 +329,7 @@ private fun Modifier.verticalScroll2(): Modifier = this.then(Modifier.verticalSc
 // ================================================================ Saved
 @Composable
 fun SavedGlass(repo: Repo, wide: Boolean, openListing: (Int) -> Unit, openSearch: () -> Unit) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     var rows by remember { mutableStateOf<List<Listing>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -227,7 +360,7 @@ fun SavedGlass(repo: Repo, wide: Boolean, openListing: (Int) -> Unit, openSearch
 // ================================================================ Messages
 @Composable
 fun MessagesGlass(repo: Repo, wide: Boolean, openChat: (Int) -> Unit) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     var rows by remember { mutableStateOf<List<Convo>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -305,7 +438,7 @@ fun ProfileGlass(
     repo: Repo, wide: Boolean, hinge: Hinge?, openWeb: (String, String) -> Unit, openProfile: () -> Unit, openSecurity: () -> Unit, openHelp: () -> Unit, openAi: () -> Unit,
     openSaved: () -> Unit, openNotifications: () -> Unit, openWallet: () -> Unit, onSignOut: () -> Unit, onDeleted: () -> Unit,
 ) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     var acc by remember { mutableStateOf<JSONObject?>(null) }
     var error by remember { mutableStateOf("") }

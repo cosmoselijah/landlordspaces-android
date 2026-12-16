@@ -75,7 +75,7 @@ internal fun BackTitle(title: String, sub: String, onBack: () -> Unit) {
 /** Deals and protected deposits: every status comes from the records; nothing is shown as held, paid or released unless the server says so. */
 @Composable
 fun DealsGlass(repo: Repo, onBack: () -> Unit, openDeal: (Int) -> Unit, openDeposit: (Int) -> Unit) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<JSONObject?>(null) }
     var error by remember { mutableStateOf("") }
@@ -128,7 +128,7 @@ private fun Step(label: String, sub: String, state: Int) { // 2 done, 1 now, 0 l
 /** One deal (Deal Guard) or one protected deposit. The actions offered are the ones the server allows for this person now. */
 @Composable
 fun DealDetailGlass(repo: Repo, id: Int, deposit: Boolean, onBack: () -> Unit) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     var data by remember(id) { mutableStateOf<JSONObject?>(null) }
     var error by remember(id) { mutableStateOf("") }

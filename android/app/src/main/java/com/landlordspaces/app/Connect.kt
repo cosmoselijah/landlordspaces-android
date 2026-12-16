@@ -28,7 +28,7 @@ import org.json.JSONObject
  *  Directions open only for confirmed bookings, as on the website; the address of an unconfirmed job is never shown. */
 @Composable
 fun ConnectGlass(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit, navigate: (MapTarget) -> Unit) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf("mine") }
     var mine by remember { mutableStateOf<List<JSONObject>?>(null) }
@@ -84,7 +84,7 @@ fun ConnectGlass(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Un
                 Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(14.dp)).padding(4.dp)) {
                     listOf("mine" to "My requests", "jobs" to "My jobs").forEach { (k, l) ->
                         Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(11.dp)).background(if (tab == k) Brand.Primary else Color.Transparent).clickable { tab = k }, contentAlignment = Alignment.Center) {
-                            Text(l, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                            Text(l, color = if (tab == k) Color.White else Glass.Text, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
                         }
                     }
                 }

@@ -98,7 +98,7 @@ fun MessagesScreen(
     repo: Repo, openChat: (Int) -> Unit, openListing: (Int) -> Unit = {}, onNewMessage: () -> Unit = {},
     openMenu: () -> Unit = {}, openAi: () -> Unit = {}, openNotifications: () -> Unit = {}, openAccount: () -> Unit = {},
 ) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     var convos by remember { mutableStateOf<List<Convo>>(emptyList()) }

@@ -96,7 +96,7 @@ fun DetailGlass(
     repo: Repo, key: String, wide: Boolean, hinge: Hinge?, onBack: () -> Unit, openListing: (Int) -> Unit, openChat: (Int) -> Unit, openWeb: (String, String) -> Unit,
     inCompare: Boolean, onCompare: (Listing) -> Unit, openMap: (MapTarget, Boolean) -> Unit,
 ) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var d by remember(key) { mutableStateOf<Detail?>(null) }
@@ -139,7 +139,7 @@ fun DetailGlass(
                         saved = !saved; scope.launch { online { repo.toggleSave(l.id) }.onSuccess { saved = it } }
                     }, night = true)
                 }
-                Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).clip(RoundedCornerShape(10.dp)).background(Glass.Night).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x99000000)).padding(horizontal = 10.dp, vertical = 4.dp)) {
                     Text("${pager.currentPage + 1} / ${photos.size}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }

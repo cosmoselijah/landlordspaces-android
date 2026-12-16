@@ -265,7 +265,7 @@ fun PinSection(session: Session, lat: Double?, lng: Double?, address: String, pr
 /** Every listing of mine and whether its map position is placed and checked. */
 @Composable
 fun MyLocationsGlass(repo: Repo, onBack: () -> Unit, open: (Int) -> Unit) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<JSONObject?>(null) }
     var error by remember { mutableStateOf("") }
@@ -297,7 +297,7 @@ fun MyLocationsGlass(repo: Repo, onBack: () -> Unit, open: (Int) -> Unit) {
 /** One listing's position: the pin, its level, why, and every way to prove it. */
 @Composable
 fun LocationGlass(repo: Repo, id: Int, onBack: () -> Unit) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var d by remember { mutableStateOf<JSONObject?>(null) }

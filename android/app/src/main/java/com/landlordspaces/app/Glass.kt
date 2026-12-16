@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -63,39 +64,39 @@ import androidx.compose.ui.unit.sp
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 
-/** Glass UI design tokens. Every glass screen reads its colours from here, never its own values. */
+/** Design tokens for every marketplace and workspace screen (v3.8.0: the light Landlordspaces design).
+ *  The names stay from the earlier glass design so every screen changes with these values. */
 object Glass {
-    val E0 = Color(0xFF041F1C)          // deepest emerald (background base)
-    val E1 = Brand.Deep                 // #08403C
-    val E2 = Brand.Forest               // #0B5953
-    val Mint = Color(0xFF5EEAD4)
-    val Text = Color(0xFFECFDF8)
-    val Text2 = Color(0xB8ECFDF8)       // 72%
-    val Fill = Color(0x1AFFFFFF)        // 10% frosted white
-    val Fill2 = Color(0x29FFFFFF)       // 16%
-    val Edge = Color(0x33FFFFFF)        // 20% border
-    val Night = Color(0xD1041F1C)       // dark glass for controls over maps and photos
-    val Solid = Color(0xF5FFFFFF)       // opaque surface: prices, money, legal and verification text
-    val Glow1 = Color(0x472DD4BF)
-    val Glow2 = Color(0x3310B981)
-    val Glow3 = Color(0x730F766E)
+    val E0 = Color(0xFFF3F7F6)          // page background, lower
+    val E1 = Color(0xFFFFFFFF)          // page background, upper
+    val E2 = Color(0xFFEAF4F2)
+    val Mint = Brand.Primary            // accent: icons, links, progress
+    val Text = Brand.Ink
+    val Text2 = Color(0xFF5E6E6B)
+    val Fill = Color(0xFFFFFFFF)        // card surface
+    val Fill2 = Color(0xFFF1F6F5)       // quiet surface
+    val Edge = Color(0xFFE2EBE9)        // hairline border
+    val Night = Color(0xF7FFFFFF)       // controls over maps and photos
+    val Solid = Color(0xFFFFFFFF)       // prices, money, legal and verification text
+    val Glow1 = Color(0x1A2DD4BF)
+    val Glow2 = Color(0x1410B981)
+    val Glow3 = Color(0x0F0F766E)
 }
 
-/** The emerald background with three soft glows. Drawn once behind every glass screen. */
+/** The page background: near-white with two faint brand glows. */
 fun Modifier.glassBackground(): Modifier = this.drawBehind {
-    drawRect(Brush.linearGradient(listOf(Glass.E1, Glass.E0), start = Offset(0f, 0f), end = Offset(size.width * 0.6f, size.height)))
-    drawRect(Brush.radialGradient(listOf(Glass.Glow1, Color.Transparent), center = Offset(size.width * 0.12f, -size.height * 0.05f), radius = size.maxDimension * 0.55f))
-    drawRect(Brush.radialGradient(listOf(Glass.Glow2, Color.Transparent), center = Offset(size.width * 1.05f, size.height * 0.3f), radius = size.maxDimension * 0.45f))
-    drawRect(Brush.radialGradient(listOf(Glass.Glow3, Color.Transparent), center = Offset(size.width * 0.4f, size.height * 1.15f), radius = size.maxDimension * 0.55f))
+    drawRect(Brush.verticalGradient(listOf(Glass.E1, Glass.E0)))
+    drawRect(Brush.radialGradient(listOf(Glass.Glow1, Color.Transparent), center = Offset(size.width * 0.1f, -size.height * 0.05f), radius = size.maxDimension * 0.5f))
+    drawRect(Brush.radialGradient(listOf(Glass.Glow2, Color.Transparent), center = Offset(size.width * 1.05f, size.height * 0.35f), radius = size.maxDimension * 0.4f))
 }
 
 /** Frosted panel. Translucent over the emerald background, with a thin light edge. */
 fun Modifier.glass(shape: Shape = RoundedCornerShape(18.dp), strong: Boolean = false): Modifier =
-    this.clip(shape).background(if (strong) Glass.Fill2 else Glass.Fill).border(1.dp, Glass.Edge, shape)
+    this.shadow(if (strong) 0.dp else 1.5.dp, shape, ambientColor = Color(0x22000000), spotColor = Color(0x22000000)).clip(shape).background(if (strong) Glass.Fill2 else Glass.Fill).border(1.dp, Glass.Edge, shape)
 
 /** Opaque panel for anything that must always be easy to read: prices, balances, statuses, legal and verification text. */
 fun Modifier.solid(shape: Shape = RoundedCornerShape(16.dp)): Modifier =
-    this.clip(shape).background(Glass.Solid).border(1.dp, Color(0x99FFFFFF), shape)
+    this.shadow(1.5.dp, shape, ambientColor = Color(0x22000000), spotColor = Color(0x22000000)).clip(shape).background(Glass.Solid).border(1.dp, Glass.Edge, shape)
 
 @Composable
 fun GlassPanel(modifier: Modifier = Modifier, padding: Dp = 14.dp, content: @Composable ColumnScope.() -> Unit) {
@@ -157,11 +158,13 @@ fun GlassEnvSwitch(env: String, onEnv: (String) -> Unit, modifier: Modifier = Mo
     }
 }
 
-/** Phone: floating glass bottom bar. */
+/** Phone: the floating white capsule (v3.8.0). Navy icons with labels; the active tab is emerald. */
+val NavNavy = Color(0xFF1E2A4A)
 @Composable
 fun GlassNavBar(dests: List<NavDest>, current: String, badges: Map<String, Int>, onPick: (String) -> Unit) {
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
-        Row(Modifier.fillMaxWidth().height(68.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xE6062E2A)).border(1.dp, Glass.Edge, RoundedCornerShape(24.dp)), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 10.dp, top = 6.dp)) {
+        Row(Modifier.fillMaxWidth().height(70.dp).shadow(14.dp, RoundedCornerShape(35.dp), ambientColor = Color(0x33000000), spotColor = Color(0x40000000))
+            .clip(RoundedCornerShape(35.dp)).background(Color.White).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             dests.forEach { d -> NavItem(d, d.key == current, badges[d.key] ?: 0, Modifier.weight(1f)) { onPick(d.key) } }
         }
     }
@@ -169,14 +172,16 @@ fun GlassNavBar(dests: List<NavDest>, current: String, badges: Map<String, Int>,
 
 @Composable
 private fun NavItem(d: NavDest, on: Boolean, badge: Int, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.semantics { selected = on; role = Role.Tab }.clickable(onClickLabel = d.label) { onClick() }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Box(Modifier.width(52.dp).height(30.dp).clip(RoundedCornerShape(15.dp)).background(if (on) Color(0x335EEAD4) else Color.Transparent), contentAlignment = Alignment.Center) {
-            Icon(if (on) d.on else d.off, null, Modifier.size(21.dp), tint = if (on) Glass.Mint else Glass.Text2)
-            if (badge > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = (-6).dp).defaultMinSize(15.dp, 15.dp).clip(CircleShape).background(Brand.Gold), contentAlignment = Alignment.Center) {
-                Text(if (badge > 99) "99+" else "$badge", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1F1300), modifier = Modifier.padding(horizontal = 3.dp))
+    Column(modifier.defaultMinSize(minHeight = 56.dp).clip(RoundedCornerShape(24.dp)).background(if (on) Brand.MintSoft else Color.Transparent)
+        .semantics { selected = on; role = Role.Tab }.clickable(onClickLabel = d.label) { onClick() }.padding(vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(if (on) d.on else d.off, null, Modifier.size(24.dp), tint = if (on) Brand.Primary else NavNavy)
+            if (badge > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 9.dp, y = (-5).dp).defaultMinSize(16.dp, 16.dp).clip(CircleShape).background(Color(0xFFDC2626)), contentAlignment = Alignment.Center) {
+                Text(if (badge > 99) "99+" else "$badge", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 3.dp))
             }
         }
-        Text(d.label, fontSize = 11.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) Glass.Mint else Glass.Text2, maxLines = 1)
+        Text(d.label, fontSize = 11.5.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) Brand.Primary else Color(0xFF59647A), maxLines = 1)
     }
 }
 
@@ -198,8 +203,8 @@ fun GlassSideNav(env: String, current: String, badges: Map<String, Int>, expande
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 dests.forEach { d ->
                     val on = d.key == current
-                    Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(if (on) Color(0x295EEAD4) else Color.Transparent)
-                        .border(1.dp, if (on) Color(0x525EEAD4) else Color.Transparent, RoundedCornerShape(12.dp))
+                    Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(if (on) Brand.MintSoft else Color.Transparent)
+                        .border(1.dp, Color.Transparent, RoundedCornerShape(12.dp))
                         .semantics { selected = on; role = Role.Tab }.clickable { onPick(d.key) }.padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(if (on) d.on else d.off, null, Modifier.size(19.dp), tint = if (on) Glass.Mint else Glass.Text2)

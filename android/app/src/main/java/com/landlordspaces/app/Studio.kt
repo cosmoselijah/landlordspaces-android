@@ -133,7 +133,7 @@ fun ListScreen(
     session: Session, repo: Repo, openWeb: (String, String) -> Unit, onBack: () -> Unit,
     openNotifications: () -> Unit = {}, openAi: () -> Unit = {}, openAccount: () -> Unit = {}, openMenu: () -> Unit = {},
 ) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var drafts by remember { mutableStateOf(Drafts.all(ctx)) }

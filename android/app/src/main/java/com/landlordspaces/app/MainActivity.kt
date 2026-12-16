@@ -290,6 +290,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     // Push notifications: this phone's token goes to the server after every sign-in and start.
     LaunchedEffect(Unit) { Push.channels(context); Push.register(context, session) }
 
+    var bFilters by remember { mutableStateOf(false) }
     val openBrowse: (String, String, String) -> Unit = { m, c, q -> bMarket = m; bCat = c; bQuery = q; go(Env.MARKET, "search") }
     val openAccount: () -> Unit = { pick("profile") }
     val openMessages: () -> Unit = { go(Env.WORK, "messages") }
@@ -325,8 +326,10 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             Box(Modifier.weight(1f).fillMaxWidth().then(inner)) {
                 when (dest) {
                     "home" -> MarketHome(repo, size != WidthClass.Compact, paneHinge, env, { switchEnv(it) }, openListing, openBrowse, openWeb, { push(NotificationsRoute) }, openMessages, { pick("map") }, { go(Env.WORK, "money") },
-                        { push(DealsRoute) }, { go(Env.WORK, "properties") }, { go(Env.MARKET, "profile") })
-                    "search" -> SearchGlass(repo, size != WidthClass.Compact, paneHinge, bMarket, bCat, bQuery, openListing)
+                        { push(DealsRoute) }, { push(NewListingRoute("sell")) }, { go(Env.MARKET, "profile") },
+                        openFilters = { bFilters = true; openBrowse("", "", "") }, openSavings = { push(RentSavingsRoute) }, openConnect = { push(ConnectRoute) },
+                        openWanted = { push(WantedRoute) }, openMortgage = { push(MortgageRoute(0.0, "")) }, openPrefs = { push(PrefsRoute) })
+                    "search" -> SearchGlass(repo, size != WidthClass.Compact, paneHinge, bMarket, bCat, bQuery, openListing, bFilters, { bFilters = false }, openWeb, { push(PersonRoute(it)) }, { pick("map") })
                     "map" -> ExploreMapScreen(repo, size != WidthClass.Compact, openListing)
                     "saved" -> SavedGlass(repo, size != WidthClass.Compact, openListing, { pick("search") })
                     "overview" -> WorkHome(repo, size != WidthClass.Compact, paneHinge, env, { switchEnv(it) }, openListing, { pick("properties") }, { pick("money") }, { pick("messages") }, { push(NotificationsRoute) }, openWeb)
@@ -390,6 +393,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 RentSavingsRoute -> RentSavingsGlass(repo, { pop() }, openWeb)
                 MyLocationsRoute -> MyLocationsGlass(repo, { pop() }) { push(LocationRoute(it)) }
                 is LocationRoute -> LocationGlass(repo, s.id, { pop() })
+                is PersonRoute -> PersonScreen(repo, s.id, { pop() }, openListing)
             }
         }
     }

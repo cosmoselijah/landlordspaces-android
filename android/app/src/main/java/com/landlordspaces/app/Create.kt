@@ -101,7 +101,7 @@ fun NewListingScreen(session: Session, repo: Repo, market: String, onClose: () -
 /** Wanted ads: people looking for a property (published listings with market "buy" on the website, shown at /buy). */
 @Composable
 fun WantedGlass(repo: Repo, onBack: () -> Unit, openListing: (Int) -> Unit, postWanted: () -> Unit) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var rows by remember { mutableStateOf<List<Listing>?>(null) }
@@ -142,7 +142,7 @@ fun WantedGlass(repo: Repo, onBack: () -> Unit, openListing: (Int) -> Unit, post
 /** Mortgage calculator: plain arithmetic on what you enter. The interest rate is yours to enter (from your lender); nothing is assumed. */
 @Composable
 fun MortgageCalc(price0: Double, currency0: String, onBack: () -> Unit, openWeb: (String, String) -> Unit) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     var price by remember { mutableStateOf(if (price0 > 0) Math.round(price0).toString() else "") }
     val currency = currency0.ifEmpty { "NGN" }
     var depositPct by remember { mutableFloatStateOf(20f) }
@@ -207,7 +207,7 @@ private fun PickDialog(title: String, options: List<Pair<String, String>>, selec
 /** Language and display currency, saved on the account so the website uses the same choice. Country stays the registered one. */
 @Composable
 fun PrefsScreen(repo: Repo, onBack: () -> Unit) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<JSONObject?>(null) }
@@ -288,7 +288,7 @@ object Money {
 /** Rent Savings and rent loans. Contributions are paid on the payment provider's page and count only once the provider confirms them. */
 @Composable
 fun RentSavingsGlass(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<JSONObject?>(null) }
     var error by remember { mutableStateOf("") }

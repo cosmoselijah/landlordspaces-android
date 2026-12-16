@@ -84,7 +84,7 @@ fun WorkHome(
     repo: Repo, wide: Boolean, hinge: Hinge?, env: String, onEnv: (String) -> Unit,
     openListing: (Int) -> Unit, openProperties: () -> Unit, openWallet: () -> Unit, openMessages: () -> Unit, openNotifications: () -> Unit, openWeb: (String, String) -> Unit,
 ) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<JSONObject?>(repo.session.cacheGet("wh:workspace")?.let { try { JSONObject(it) } catch (e: Exception) { null } }) }
     var roles by remember { mutableStateOf<JSONObject?>(null) }
@@ -150,7 +150,7 @@ fun WorkHome(
     }
     val walletCard: @Composable () -> Unit = {
         val b = balance
-        if (b != null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Glass.E2, Glass.E1))).border(1.dp, Color(0x595EEAD4), RoundedCornerShape(18.dp))
+        if (b != null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Brand.Deep, Brand.Primary))).border(1.dp, Color(0x595EEAD4), RoundedCornerShape(18.dp))
             .clickable { openWallet() }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Outlined.AccountBalanceWallet, null, tint = Glass.Mint, modifier = Modifier.size(18.dp))

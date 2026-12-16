@@ -28,6 +28,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.animation.core.*
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -145,8 +151,10 @@ fun MarketHome(
     repo: Repo, wide: Boolean, hinge: Hinge?, env: String, onEnv: (String) -> Unit, openListing: (Int) -> Unit, openSearch: (String, String, String) -> Unit, openWeb: (String, String) -> Unit,
     openNotifications: () -> Unit, openMessages: () -> Unit, openMap: () -> Unit, openWallet: () -> Unit,
     openDeals: () -> Unit = { openWeb("Deals & deposits", "/account/deals") }, openListProperty: () -> Unit = { openWeb("List a property", "/account/listings") }, openProfile: () -> Unit = {},
+    openFilters: () -> Unit = { openSearch("", "", "") }, openSavings: () -> Unit = { openWeb("Rent Finance", "/account/rent-savings") }, openConnect: () -> Unit = { openWeb("Landlordspaces Connect", "/connect") },
+    openWanted: () -> Unit = { openWeb("Wanted", "/wanted") }, openMortgage: () -> Unit = { openWeb("Mortgage calculator", "/tools/mortgage-calculator") }, openPrefs: () -> Unit = { openWeb("Language & currency", "app:prefs") },
 ) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var point by remember { mutableStateOf(LocationSync.areaPoint(ctx) ?: lastKnownPoint(ctx)) }
@@ -163,6 +171,10 @@ fun MarketHome(
     var loading by remember { mutableStateOf(featured.isEmpty() && near.isEmpty()) }
     var error by remember { mutableStateOf("") }
     var more by remember { mutableStateOf(false) }
+    val verifiedPath = "/listings?page=1&per=10&verified=1&sort=newest"
+    var verified by remember { mutableStateOf(fromCache(verifiedPath)) }
+    var me by remember { mutableStateOf(repo.session.cacheGet("hm:me") ?: "") }
+    var avatar by remember { mutableStateOf(repo.session.cacheGet("hm:avatar") ?: "") }
 
     fun fetch(path: String): List<Listing> {
         val j = repo.session.open("GET", path)
@@ -176,6 +188,8 @@ fun MarketHome(
     fun load() {
         error = ""
         scope.launch { online { fetch(featuredPath) }.onSuccess { featured = it }.onFailure { if (featured.isEmpty() && near.isEmpty()) error = friendly(it) }; loading = false }
+        scope.launch { online { fetch(verifiedPath) }.onSuccess { verified = it } }
+        scope.launch { online { repo.me() }.onSuccess { u -> me = u.str("name"); avatar = img(u.str("avatar")); repo.session.cachePut("hm:me", me); repo.session.cachePut("hm:avatar", avatar) } }
         scope.launch { online { repo.home() }.onSuccess { h -> unread = h.optJSONObject("kpi")?.optInt("unread_notifications") ?: 0; msgs = h.optJSONObject("kpi")?.optInt("unread_messages") ?: 0 } }
         // The balance is shown only as the ledger gives it; if the wallet cannot be read, the card is not shown at all.
         scope.launch {
@@ -189,8 +203,8 @@ fun MarketHome(
     LaunchedEffect(Unit) { load() }
     LaunchedEffect(nearPath) { online { fetch(nearPath) }.onSuccess { near = it; error = "" }.onFailure { if (featured.isEmpty() && near.isEmpty()) error = friendly(it) } }
     fun toggle(l: Listing) {
-        l.saved = !l.saved; featured = featured.toList(); near = near.toList()
-        scope.launch { online { repo.toggleSave(l.id) }.onSuccess { l.saved = it; featured = featured.toList(); near = near.toList() } }
+        l.saved = !l.saved; featured = featured.toList(); near = near.toList(); verified = verified.toList()
+        scope.launch { online { repo.toggleSave(l.id) }.onSuccess { l.saved = it; featured = featured.toList(); near = near.toList(); verified = verified.toList() } }
     }
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         if (r.values.any { it }) load()
@@ -213,20 +227,24 @@ fun MarketHome(
         HomeCat(Icons.Outlined.Home, "For Sale", Color(0xFFDC2626)) { openSearch("sell", "", "") },
         HomeCat(Icons.Outlined.Key, "To Rent", Color(0xFF2563EB)) { openSearch("rent", "", "") },
         HomeCat(Icons.Outlined.Explore, "Discover", Brand.Success) { openMap() },
-        HomeCat(Icons.Outlined.TrackChanges, "Wanted", Color(0xFFEA580C)) { openWeb("Wanted", "/wanted") },
-        HomeCat(Icons.Outlined.Groups, "Connect", Color(0xFF2563EB)) { openWeb("Landlordspaces Connect", "/connect") },
+        HomeCat(Icons.Outlined.TrackChanges, "Wanted", Color(0xFFEA580C)) { openWanted() },
+        HomeCat(Icons.Outlined.Groups, "Connect", Color(0xFF2563EB)) { openConnect() },
         HomeCat(Icons.Outlined.Shield, "Deals", Color(0xFFD97706)) { openDeals() },
-        HomeCat(Icons.Outlined.Savings, "Rent Finance", Color(0xFF7C3AED)) { openWeb("Rent Finance", "/account/rent-savings") },
+        HomeCat(Icons.Outlined.Savings, "Rent Finance", Color(0xFF7C3AED)) { openSavings() },
         HomeCat(Icons.Outlined.GridView, "More", Brand.Primary) { more = true },
     )
     val moreItems = listOf(
+        HomeCat(Icons.Outlined.TrackChanges, "Wanted ads", Brand.Primary) { openWanted() },
+        HomeCat(Icons.Outlined.Groups, "Connect services", Brand.Primary) { openConnect() },
+        HomeCat(Icons.Outlined.Savings, "Rent Finance", Brand.Primary) { openSavings() },
+        HomeCat(Icons.Outlined.Calculate, "Mortgage calculator", Brand.Primary) { openMortgage() },
         HomeCat(Icons.Outlined.Landscape, "Land", Brand.Primary) { openSearch("", "land", "") },
         HomeCat(Icons.Outlined.Storefront, "Commercial", Brand.Primary) { openSearch("", "commercial", "") },
         HomeCat(Icons.Outlined.AddHome, "List a property", Brand.Primary) { openListProperty() },
-        HomeCat(Icons.Outlined.PersonSearch, "Find a house for me", Brand.Primary) { openWeb("Find a house", "/account/find/agent") },
         HomeCat(Icons.Outlined.AccountBalanceWallet, "Wallet", Brand.Primary) { openWallet() },
         HomeCat(Icons.Outlined.Architecture, "Floor Plan Studio", Brand.Primary) { openWeb("Floor Plan Studio", "/account/studio") },
-        HomeCat(Icons.Outlined.Insights, "Reports & analytics", Brand.Primary) { openWeb("Property Analytics", "/account/analytics") },
+        HomeCat(Icons.Outlined.Insights, "Reports", Brand.Primary) { openWeb("Property Analytics", "/account/analytics") },
+        HomeCat(Icons.Outlined.Translate, "Language & currency", Brand.Primary) { openPrefs() },
         HomeCat(Icons.Outlined.Notifications, "Notifications", Brand.Primary) { openNotifications() },
     )
 
@@ -301,7 +319,7 @@ fun MarketHome(
     }
     val connectBanner: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Color(0xFF0B5953), Color(0xFF0F766E)))).border(1.dp, Color(0x665EEAD4), RoundedCornerShape(20.dp))
-            .clickable { openWeb("Landlordspaces Connect", "/connect") }.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            .clickable { openConnect() }.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(46.dp).clip(CircleShape).background(Color(0x33FFFFFF)), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Engineering, null, Modifier.size(24.dp), tint = Color.White) }
             Column(Modifier.weight(1f)) {
                 Text("Landlordspaces Connect", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color.White)
@@ -329,31 +347,41 @@ fun MarketHome(
             }
         }
     }
+    // The badge and heading say "Verified" only when the website has verified those listings.
+    val verifiedOnly = verified.isNotEmpty()
+    val shown = if (verifiedOnly) verified else featured
     val nearTitle = if (point == null) "Recently added" else if (LocationSync.areaKind(ctx) == "preferred") "Near " + place.substringBefore(",") else "Near you"
 
     Box(Modifier.fillMaxSize().glassBackground()) {
         if (!wide) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                item { Box(Modifier.statusBarsPadding()) { header() } }
-                item { locationRow(Modifier.fillMaxWidth()) }
-                item { search(Modifier.fillMaxWidth()) }
-                item { hero(Modifier.fillMaxWidth(), false) }
+            // v3.8.0: the approved light homepage, top to bottom as in the reference design.
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                item { Box(Modifier.statusBarsPadding()) { HomeHeader(msgs, unread, avatar, me.ifEmpty { repo.session.name }, openMessages, openNotifications, openProfile) } }
+                item { Welcome(me.ifEmpty { repo.session.name }) }
+                item { HomeSearchBar({ openSearch("", "", "") }, speak, openFilters) }
+                item { HomeLocationCard(place, if (LocationSync.areaKind(ctx) == "preferred") "Chosen location" else if (point != null) "Current location" else "Your location", { picking = true }, locate) }
+                item { PromoBanner(featured, { openSearch("", "", "") }, { openSearch("verified", "", "") }, openSavings, openConnect) }
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        cats.chunked(4).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { r.forEach { c -> CatTile(c, Modifier.weight(1f)) } } }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            Triple(Icons.Outlined.Home, "For Sale") { openSearch("sell", "", "") },
+                            Triple(Icons.Outlined.Key, "To Rent") { openSearch("rent", "", "") },
+                            Triple(Icons.Outlined.Explore, "Discover") { openMap() },
+                            Triple(Icons.Outlined.LocalOffer, "Deals") { openDeals() },
+                            Triple(Icons.Outlined.GridView, "More") { more = true },
+                        ).forEach { (icon, label, go) -> CategoryTile(icon, label, go, Modifier.weight(1f)) }
                     }
                 }
                 item { GlassEnvSwitch(env, onEnv, Modifier.fillMaxWidth()) }
-                item { walletCard() }
                 item { errorBox() }
-                item { GlassSectionHead("Featured Properties", "See All", { openSearch("", "", "") }) }
-                item {
-                    if (loading && featured.isEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { repeat(2) { Box(Modifier.width(270.dp).height(250.dp).glass(RoundedCornerShape(16.dp))) } }
-                    else LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(featured, key = { it.id }) { l -> HomeCard(l, { openListing(l.id) }, { toggle(l) }, Modifier.width(270.dp)) } }
+                item { SectionTitle(if (verifiedOnly) "Verified Properties" else "Featured Properties", "See All") { openSearch(if (verifiedOnly) "verified" else "", "", "") } }
+                if (loading && shown.isEmpty()) items(3) { RowCardSkeleton() }
+                else if (shown.isEmpty() && error.isEmpty()) item { Text("No properties to show here yet. Try another area or search.", color = Glass.Text2, fontSize = 13.5.sp) }
+                items(shown, key = { "v" + it.id }) { l -> RowCard(l, { openListing(l.id) }, { toggle(l) }) }
+                if (near.isNotEmpty()) {
+                    item { SectionTitle(nearTitle, "Map", openMap) }
+                    items(near.filter { n -> shown.none { it.id == n.id } }.take(8), key = { "n" + it.id }) { l -> RowCard(l, { openListing(l.id) }, { toggle(l) }) }
                 }
-                item { connectBanner() }
-                item { GlassSectionHead(nearTitle, "Map", openMap) }
-                items(near, key = { "n" + it.id }) { l -> nearRow(l) }
             }
         } else {
             // Unfolded foldable or tablet: the flagship layout, one wide page beside the sidebar.
@@ -396,10 +424,193 @@ fun MarketHome(
     }
 
     if (picking) AreaPicker(repo.session) { changed -> picking = false; if (changed) { place = LocationSync.area(ctx); point = LocationSync.areaPoint(ctx) ?: lastKnownPoint(ctx); load() } }
-    if (more) ModalBottomSheet(onDismissRequest = { more = false }, containerColor = Color(0xFF0B3B37)) {
+    if (more) ModalBottomSheet(onDismissRequest = { more = false }, containerColor = Color.White) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("More", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color.White)
+            Text("More", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Brand.Ink)
             moreItems.chunked(4).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { r.forEach { c -> CatTile(HomeCat(c.icon, c.label, c.tint) { more = false; c.go() }, Modifier.weight(1f)) } } }
+        }
+    }
+}
+
+
+// ---------------------------------------------------------------- v3.8.0 homepage parts (reference design)
+
+@Composable
+private fun HeaderIcon(icon: ImageVector, label: String, count: Int, dot: Boolean, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFF3F6F5)).clickable(onClickLabel = label) { onClick() }, contentAlignment = Alignment.Center) {
+        Icon(icon, label, Modifier.size(22.dp), tint = Brand.Ink)
+        if (count > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).defaultMinSize(19.dp, 19.dp).clip(CircleShape).background(Color(0xFFDC2626)).border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+            Text(if (count > 99) "99+" else "$count", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp))
+        }
+        else if (dot) Box(Modifier.align(Alignment.TopEnd).padding(9.dp).size(8.dp).clip(CircleShape).background(Brand.Success))
+    }
+}
+
+@Composable
+private fun HomeHeader(msgs: Int, unread: Int, avatar: String, name: String, openMessages: () -> Unit, openNotifications: () -> Unit, openProfile: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LsLogo(46.dp)
+            Column {
+                LsWordmark(20.sp, Brand.Ink)
+                Text("Find, list, rent and buy property you can trust.", fontSize = 10.5.sp, color = Glass.Text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        HeaderIcon(Icons.Outlined.ChatBubbleOutline, "Messages", msgs, false, openMessages)
+        HeaderIcon(Icons.Outlined.Notifications, "Notifications", unread, false, openNotifications)
+        Box(Modifier.size(44.dp).clip(CircleShape).border(2.dp, Brand.MintSoft, CircleShape).clickable(onClickLabel = "Profile") { openProfile() }, contentAlignment = Alignment.Center) {
+            Avatar(avatar, name, 44.dp)
+        }
+    }
+}
+
+@Composable
+private fun Welcome(name: String) {
+    val first = name.trim().split(" ").firstOrNull().orEmpty()
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(if (first.isNotEmpty()) "Welcome back, $first" else "Welcome back", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("Explore verified properties, opportunities and services.", fontSize = 13.5.sp, color = Glass.Text2)
+    }
+}
+
+@Composable
+private fun HomeSearchBar(open: () -> Unit, voice: () -> Unit, filters: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(56.dp).shadow(3.dp, RoundedCornerShape(18.dp), ambientColor = Color(0x22000000), spotColor = Color(0x22000000)).clip(RoundedCornerShape(18.dp)).background(Color.White)
+        .border(1.dp, Glass.Edge, RoundedCornerShape(18.dp)), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = "Search") { open() }.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Outlined.Search, null, Modifier.size(22.dp), tint = Brand.Primary)
+            Text("Search properties, locations, agents...", color = Glass.Text2, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = "Search by voice") { voice() }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Mic, "Search by voice", Modifier.size(21.dp), tint = Brand.Ink) }
+        Box(Modifier.fillMaxHeight().width(56.dp).background(Brand.MintSoft).clickable(onClickLabel = "Filters") { filters() }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Tune, "Filters", Modifier.size(22.dp), tint = Brand.Primary) }
+    }
+}
+
+@Composable
+private fun HomeLocationCard(place: String, label: String, pick: () -> Unit, gps: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFFF3F6F5)).padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(Icons.Filled.LocationOn, null, Modifier.size(24.dp), tint = Brand.Primary)
+        Column(Modifier.weight(1f).clickable(onClickLabel = "Choose a location") { pick() }) {
+            Text(label, fontSize = 11.5.sp, color = Glass.Text2)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(place.ifEmpty { "Set your location" }, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(20.dp), tint = Brand.Ink)
+            }
+        }
+        Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Use my GPS location") { gps() }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.MyLocation, "Use my GPS location", Modifier.size(21.dp), tint = Brand.Primary) }
+        Text("Change", color = Brand.Primary, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { pick() }.padding(horizontal = 8.dp, vertical = 8.dp))
+    }
+}
+
+private class Campaign(val title: String, val cta: String, val go: () -> Unit)
+
+/** Four campaigns, each over a real property photo from the website (no stock pictures). */
+@Composable
+private fun PromoBanner(featured: List<Listing>, explore: () -> Unit, verified: () -> Unit, savings: () -> Unit, connect: () -> Unit) {
+    val campaigns = listOf(
+        Campaign("Find, Buy, Rent,\nInvest & Manage\nProperties", "Explore Properties", explore),
+        Campaign("Verified homes\nyou can trust", "See verified", verified),
+        Campaign("Save towards\nyour next rent", "Start saving", savings),
+        Campaign("Inspectors, agents\nand professionals", "Get help", connect),
+    )
+    val photos = featured.filter { it.cover.isNotEmpty() }.map { it.cover }
+    val pager = rememberPagerState { campaigns.size }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { while (true) { delay(5500); pager.animateScrollToPage((pager.currentPage + 1) % campaigns.size) } }
+    Box(Modifier.fillMaxWidth().height(178.dp).clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Brand.Deep, Brand.Primary)))) {
+        HorizontalPager(pager, Modifier.fillMaxSize()) { i ->
+            val c = campaigns[i]
+            Box(Modifier.fillMaxSize()) {
+                photos.getOrNull(i % maxOf(1, photos.size))?.let { AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF2064E3B), 0.45f to Color(0xCC065F46), 1f to Color(0x10065F46))))
+                Column(Modifier.fillMaxHeight().padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                    Text(c.title, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, lineHeight = 25.sp, color = Color.White)
+                    Row(Modifier.clip(RoundedCornerShape(22.dp)).background(Color.White).clickable(onClickLabel = c.cta) { c.go() }.padding(horizontal = 16.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(c.cta, color = Brand.Primary, fontWeight = FontWeight.Bold, fontSize = 13.5.sp); Icon(Icons.Outlined.ArrowForward, null, Modifier.size(16.dp), tint = Brand.Primary)
+                    }
+                }
+            }
+        }
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.9f)).padding(horizontal = 8.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(campaigns.size) { i ->
+                Box(Modifier.size(9.dp).clip(CircleShape).background(if (i == pager.currentPage) Brand.Primary else Color.Transparent).border(1.5.dp, Brand.Primary, CircleShape)
+                    .clickable(onClickLabel = "Show banner ${i + 1}") { scope.launch { pager.animateScrollToPage(i) } })
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.shadow(2.dp, RoundedCornerShape(16.dp), ambientColor = Color(0x1A000000), spotColor = Color(0x1A000000)).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF1F8F5))
+        .clickable(onClickLabel = label) { onClick() }.padding(vertical = 12.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(icon, null, Modifier.size(26.dp), tint = Brand.Primary)
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, action: String, onAction: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink, modifier = Modifier.weight(1f))
+        Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { onAction() }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(action, color = Brand.Primary, fontWeight = FontWeight.Bold, fontSize = 14.sp); Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp), tint = Brand.Primary)
+        }
+    }
+}
+
+@Composable
+private fun SpecIcon(icon: ImageVector, n: Int, what: String) {
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "$n $what" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(icon, null, Modifier.size(17.dp), tint = Glass.Text2); Text("$n", fontSize = 13.sp, color = Brand.Ink, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** The reference listing card: photo left (Verified badge only when the website verified it, save heart), details right. */
+@Composable
+fun RowCard(l: Listing, onClick: () -> Unit, onSave: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(138.dp).shadow(3.dp, RoundedCornerShape(18.dp), ambientColor = Color(0x22000000), spotColor = Color(0x22000000)).clip(RoundedCornerShape(18.dp)).background(Color.White).clickable(onClickLabel = l.title) { onClick() }) {
+        Box(Modifier.fillMaxHeight().weight(0.52f).clip(RoundedCornerShape(18.dp)).background(Brand.Bg)) {
+            if (l.cover.isNotEmpty()) AsyncImage(model = l.cover, contentDescription = l.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            else Icon(Icons.Outlined.HomeWork, null, Modifier.align(Alignment.Center).size(36.dp), tint = Glass.Text2)
+            if (l.verified) Row(Modifier.padding(8.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF0B6B45)).padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(Icons.Filled.CheckCircle, null, Modifier.size(13.dp), tint = Color.White); Text("Verified", color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            }
+            Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp).clip(CircleShape).background(Color.White).clickable(onClickLabel = if (l.saved) "Remove from Saved" else "Save") { onSave() }, contentAlignment = Alignment.Center) {
+                Icon(if (l.saved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, if (l.saved) "Saved" else "Save", Modifier.size(20.dp), tint = Color(0xFFDC2626))
+            }
+            Text(when (l.market) { "rent" -> "To Rent"; "buy" -> "Wanted"; else -> "For Sale" }, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xB30F172A)).padding(horizontal = 7.dp, vertical = 2.dp))
+        }
+        Column(Modifier.weight(0.48f).fillMaxHeight().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text(l.title, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, lineHeight = 18.sp, color = Brand.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(l.priceText, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0B6B45), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (l.periodText.isNotEmpty()) Text(" / " + l.periodText.removePrefix("/"), fontSize = 12.sp, color = Glass.Text2, maxLines = 1)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Icon(Icons.Outlined.LocationOn, null, Modifier.size(15.dp), tint = Brand.Primary)
+                Text(l.area.ifEmpty { "Location on request" }, fontSize = 12.sp, color = Glass.Text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                l.bedrooms?.let { SpecIcon(Icons.Outlined.Bed, it, "bedrooms") }
+                l.bathrooms?.let { SpecIcon(Icons.Outlined.Bathtub, it, "bathrooms") }
+                l.parking?.let { SpecIcon(Icons.Outlined.DirectionsCar, it, "parking spaces") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowCardSkeleton() {
+    val t = rememberInfiniteTransition(label = "sk")
+    val a by t.animateFloat(0.45f, 0.9f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "a")
+    Row(Modifier.fillMaxWidth().height(138.dp).clip(RoundedCornerShape(18.dp)).background(Color.White)) {
+        Box(Modifier.fillMaxHeight().weight(0.52f).background(Color(0xFFE7EEEC).copy(alpha = a)))
+        Column(Modifier.weight(0.48f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            repeat(3) { i -> Box(Modifier.fillMaxWidth(if (i == 2) 0.5f else 0.9f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFFE7EEEC).copy(alpha = a))) }
         }
     }
 }
