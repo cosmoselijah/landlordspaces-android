@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -342,6 +343,17 @@ fun ListScreen(
                     }
                 }
                 // ---- shortcut cards ----
+                // v3.18.0: share listings as a catalogue, and see the portfolio the way clients do
+                item(key = "catalogues") {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { openWeb("Catalogues", "app:catalogues") }.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(Brand.Deep, Brand.Primary))), contentAlignment = Alignment.Center) { Icon(androidx.compose.material.icons.Icons.Outlined.AutoStories, null, Modifier.size(26.dp), tint = Color.White) }
+                        Column(Modifier.weight(1f)) {
+                            Text("Catalogues", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Brand.Ink)
+                            Text("Pick listings and send clients one beautiful link or PDF.", fontSize = 12.5.sp, color = Brand.Ink.copy(alpha = 0.7f), lineHeight = 16.sp)
+                        }
+                        Surface(onClick = { openWeb("Showroom", "app:showroom:me") }, shape = RoundedCornerShape(18.dp), color = Brand.MintSoft) { Text("Showroom", color = Brand.PrimaryDark, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) }
+                    }
+                }
                 item(key = "shortcuts") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Shortcut(Icons.Outlined.EditNote, "Continue Draft", "Resume an unfinished property.", Modifier.weight(1f)) {

@@ -26,7 +26,7 @@ import org.json.JSONObject
 data class PersonRoute(val id: Int) : Screen
 
 @Composable
-fun PersonScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -> Unit) {
+fun PersonScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -> Unit, openShowroom: () -> Unit = {}) {
     StatusBar(darkBackground = false)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -75,6 +75,7 @@ fun PersonScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -> 
                             if (x.str("whatsapp").isNotEmpty()) OutlinedButton({ openWhatsApp(ctx, x.str("whatsapp")) }, Modifier.weight(1f)) { Icon(Icons.Outlined.Chat, null, Modifier.size(16.dp), tint = Brand.Primary); Text("  WhatsApp", color = Brand.Primary) }
                         }
                         Text("To message about a property, open one of the listings below.", fontSize = 12.sp, color = Glass.Text2)
+                        if ((x.optJSONObject("stats")?.optInt("active") ?: rows.size) > 0) Button(openShowroom, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Brand.Deep), shape = RoundedCornerShape(22.dp)) { Icon(Icons.Outlined.AutoStories, null, Modifier.size(18.dp)); Text("  Browse as a catalogue", fontWeight = FontWeight.Bold) } // v3.18.0
                     }
                 }
                 item { GlassSectionHead("Listings (${rows.size})") }

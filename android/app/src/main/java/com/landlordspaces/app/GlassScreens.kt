@@ -504,6 +504,12 @@ fun ProfileGlass(
             ProfileRow(Icons.Outlined.CardGiftcard, "Referral", { openWeb("Referral", "app:referral") })
             ProfileRow(Icons.Outlined.Storage, "Storage and data", { openWeb("Storage and data", "app:storage") })
             ProfileRow(Icons.Outlined.Event, "Viewings", { openWeb("Viewings", "app:viewings") })
+            ProfileRow(Icons.Outlined.AutoStories, "Catalogues", { openWeb("Catalogues", "app:catalogues") })
+            ProfileRow(Icons.Outlined.Storefront, "My showroom", { openWeb("Showroom", "app:showroom:me") })
+            ProfileRow(Icons.Outlined.Verified, "Verification and badge", { openWeb("Verification", "app:verification") })
+            ProfileRow(Icons.Outlined.Insights, "Property valuation", { openWeb("Valuations", "app:valuations") })
+            ProfileRow(Icons.Outlined.Forum, "Community", { openWeb("Community", "app:community") })
+            ProfileRow(Icons.Outlined.BusinessCenter, "Business suite", { openWeb("Business suite", "app:business") })
             ProfileRow(Icons.Outlined.FavoriteBorder, "Saved properties", openSaved)
         }
     }

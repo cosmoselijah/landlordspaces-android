@@ -294,6 +294,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             p == "app:referral" || p == "/referral" || p.startsWith("/referral/") -> push(ReferralRoute)
             p == "app:storage" -> push(StorageRoute)
             p == "app:viewings" -> push(ViewingsRoute)
+            native603(p) != null -> push(native603(p)!!) // v3.18.0: business, verification, community, valuation, catalogues
             p == "app:verify-email" || p.startsWith("/verify-email") && !p.startsWith("/verify-email/") -> push(EmailVerifyRoute)
             p == "app:locations" -> push(MyLocationsRoute)
             p.startsWith("app:loc:") -> p.removePrefix("app:loc:").toIntOrNull()?.let { push(LocationRoute(it)) }
@@ -322,6 +323,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         val p = url.substringBefore("#").let { if (it.startsWith(SITE)) it.removePrefix(SITE) else it }
         val path = p.substringBefore("?"); val seg = path.trim('/').split("/")
         fun n(i: Int) = seg.getOrNull(i)?.toIntOrNull()
+        native603(url)?.let { push(it); return true } // v3.18.0
         when {
             path.startsWith("/property/") && seg.size >= 2 -> push(ListingScreen(seg[1]))
             path == "/messages" -> go(Env.WORK, "messages")
@@ -484,11 +486,32 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 RentSavingsRoute -> RentSavingsGlass(repo, { pop() }, openWeb)
                 MyLocationsRoute -> MyLocationsGlass(repo, { pop() }) { push(LocationRoute(it)) }
                 is LocationRoute -> LocationGlass(repo, s.id, { pop() })
-                is PersonRoute -> PersonScreen(repo, s.id, { pop() }, openListing)
+                is PersonRoute -> PersonScreen(repo, s.id, { pop() }, openListing) { push(ShowroomRoute(s.id)) }
                 is GuideRoute -> GuideScreen(repo, s.slug, { pop() })
                 ReferralRoute -> ReferralScreen(repo, { pop() })
                 StorageRoute -> StorageScreen(repo, { pop() })
                 EmailVerifyRoute -> EmailVerifyScreen(repo.session, { pop() }, { pop() })
+                // v3.18.0
+                CataloguesRoute -> CataloguesScreen(repo, { pop() }, { push(CatalogueRoute(it)) }, { push(CatalogueEditRoute(0)) }, { push(ShowroomRoute(0)) })
+                is CatalogueEditRoute -> CatalogueEditScreen(repo, s.id, { pop() }) { nid -> pop(); if (s.id > 0 && stack.lastOrNull() == CatalogueRoute(s.id)) pop(); push(CatalogueRoute(nid)) }
+                is CatalogueRoute -> CatalogueScreen(repo, s.id, { pop() }, { push(CatalogueEditRoute(s.id)) }, openListing)
+                is ShowroomRoute -> ShowroomScreen(repo, s.id, { pop() }, openListing, { push(CatalogueEditRoute(0)) })
+                VerificationRoute -> VerificationScreen(repo, { pop() }, { push(VerifyApplyRoute) }, { push(ProfileRoute) })
+                VerifyApplyRoute -> VerifyApplyScreen(repo, { pop() }, { pop() })
+                CommunityRoute -> CommunityScreen(repo, { pop() }, { push(TopicRoute(it)) }, { push(AskRoute(it)) }, { push(EventsRoute) }, { push(EventRoute(it)) }, { push(MyCommunityRoute) })
+                is TopicRoute -> TopicScreen(repo, s.id, { pop() })
+                is AskRoute -> AskScreen(repo, s.section, { pop() }) { tid -> pop(); push(TopicRoute(tid)) }
+                EventsRoute -> EventsScreen(repo, { pop() }, { push(EventRoute(it)) })
+                is EventRoute -> EventScreen(repo, s.slug, { pop() })
+                MyCommunityRoute -> MyCommunityScreen(repo, { pop() }, { push(TopicRoute(it)) }, { push(EventRoute(it)) })
+                ValuationsRoute -> ValuationsScreen(repo, { pop() }, { push(ValuationRoute(it)) }, { push(NewValuationRoute(0)) })
+                is ValuationRoute -> ValuationScreen(repo, s.id, { pop() }, openListing)
+                is NewValuationRoute -> NewValuationScreen(repo, s.propertyId, { pop() }) { vid -> pop(); push(ValuationRoute(vid)) }
+                BusinessRoute -> BusinessScreen(repo, { pop() }, { push(LeadsRoute(it)) }, { push(LeadRoute(it)) }, { push(BizDocsRoute) }, { push(ProjectsRoute) })
+                is LeadsRoute -> LeadsScreen(repo, s.stage, { pop() }, { push(LeadRoute(it)) })
+                is LeadRoute -> LeadScreen(repo, s.id, { pop() }, { k -> push(ListingScreen(k)) })
+                BizDocsRoute -> BizDocsScreen(repo, { pop() })
+                ProjectsRoute -> ProjectsScreen(repo, { pop() })
             }
         }
     }
