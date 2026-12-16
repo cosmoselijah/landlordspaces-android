@@ -328,7 +328,8 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                     "home" -> MarketHome(repo, size != WidthClass.Compact, paneHinge, env, { switchEnv(it) }, openListing, openBrowse, openWeb, { push(NotificationsRoute) }, openMessages, { pick("map") }, { go(Env.WORK, "money") },
                         { push(DealsRoute) }, { push(NewListingRoute("sell")) }, { go(Env.MARKET, "profile") },
                         openFilters = { bFilters = true; openBrowse("", "", "") }, openSavings = { push(RentSavingsRoute) }, openConnect = { push(ConnectRoute) },
-                        openWanted = { push(WantedRoute) }, openMortgage = { push(MortgageRoute(0.0, "")) }, openPrefs = { push(PrefsRoute) })
+                        openWanted = { push(WantedRoute) }, openMortgage = { push(MortgageRoute(0.0, "")) }, openPrefs = { push(PrefsRoute) },
+                        openPerson = { push(PersonRoute(it)) }, openGuide = { push(GuideRoute(it)) }, openSaved = { pick("saved") })
                     "search" -> SearchGlass(repo, size != WidthClass.Compact, paneHinge, bMarket, bCat, bQuery, openListing, bFilters, { bFilters = false }, openWeb, { push(PersonRoute(it)) }, { pick("map") })
                     "map" -> ExploreMapScreen(repo, size != WidthClass.Compact, openListing)
                     "saved" -> SavedGlass(repo, size != WidthClass.Compact, openListing, { pick("search") })
@@ -394,6 +395,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 MyLocationsRoute -> MyLocationsGlass(repo, { pop() }) { push(LocationRoute(it)) }
                 is LocationRoute -> LocationGlass(repo, s.id, { pop() })
                 is PersonRoute -> PersonScreen(repo, s.id, { pop() }, openListing)
+                is GuideRoute -> GuideScreen(repo, s.slug, { pop() })
             }
         }
     }

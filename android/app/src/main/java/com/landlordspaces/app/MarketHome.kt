@@ -152,7 +152,7 @@ fun MarketHome(
     openNotifications: () -> Unit, openMessages: () -> Unit, openMap: () -> Unit, openWallet: () -> Unit,
     openDeals: () -> Unit = { openWeb("Deals & deposits", "/account/deals") }, openListProperty: () -> Unit = { openWeb("List a property", "/account/listings") }, openProfile: () -> Unit = {},
     openFilters: () -> Unit = { openSearch("", "", "") }, openSavings: () -> Unit = { openWeb("Rent Finance", "/account/rent-savings") }, openConnect: () -> Unit = { openWeb("Landlordspaces Connect", "/connect") },
-    openWanted: () -> Unit = { openWeb("Wanted", "/wanted") }, openMortgage: () -> Unit = { openWeb("Mortgage calculator", "/tools/mortgage-calculator") }, openPrefs: () -> Unit = { openWeb("Language & currency", "app:prefs") },
+    openWanted: () -> Unit = { openWeb("Wanted", "/wanted") }, openPerson: (Int) -> Unit = {}, openGuide: (String) -> Unit = {}, openSaved: () -> Unit = {}, openMortgage: () -> Unit = { openWeb("Mortgage calculator", "/tools/mortgage-calculator") }, openPrefs: () -> Unit = { openWeb("Language & currency", "app:prefs") },
 ) {
     StatusBar(darkBackground = false)
     val ctx = LocalContext.current
@@ -174,6 +174,9 @@ fun MarketHome(
     val verifiedPath = "/listings?page=1&per=10&verified=1&sort=newest"
     var verified by remember { mutableStateOf(fromCache(verifiedPath)) }
     var me by remember { mutableStateOf(repo.session.cacheGet("hm:me") ?: "") }
+    var feed by remember { mutableStateOf(repo.session.cacheGet("hm:feed")?.let { try { JSONObject(it) } catch (e: Exception) { null } }) }
+    var saved by remember { mutableIntStateOf(0) }
+    var myListings by remember { mutableIntStateOf(-1) }
     var avatar by remember { mutableStateOf(repo.session.cacheGet("hm:avatar") ?: "") }
 
     fun fetch(path: String): List<Listing> {
@@ -190,7 +193,8 @@ fun MarketHome(
         scope.launch { online { fetch(featuredPath) }.onSuccess { featured = it }.onFailure { if (featured.isEmpty() && near.isEmpty()) error = friendly(it) }; loading = false }
         scope.launch { online { fetch(verifiedPath) }.onSuccess { verified = it } }
         scope.launch { online { repo.me() }.onSuccess { u -> me = u.str("name"); avatar = img(u.str("avatar")); repo.session.cachePut("hm:me", me); repo.session.cachePut("hm:avatar", avatar) } }
-        scope.launch { online { repo.home() }.onSuccess { h -> unread = h.optJSONObject("kpi")?.optInt("unread_notifications") ?: 0; msgs = h.optJSONObject("kpi")?.optInt("unread_messages") ?: 0 } }
+        scope.launch { online { repo.home() }.onSuccess { h -> val k = h.optJSONObject("kpi"); unread = k?.optInt("unread_notifications") ?: 0; msgs = k?.optInt("unread_messages") ?: 0; saved = k?.optInt("saved") ?: 0; myListings = k?.optInt("my_listings") ?: -1 } }
+        scope.launch { online { repo.session.open("GET", "/home/feed") }.onSuccess { f -> feed = f; repo.session.cachePut("hm:feed", f.toString()) } }
         // The balance is shown only as the ledger gives it; if the wallet cannot be read, the card is not shown at all.
         scope.launch {
             online { repo.wallet() }.onSuccess { w ->
@@ -377,11 +381,23 @@ fun MarketHome(
                 item { SectionTitle(if (verifiedOnly) "Verified Properties" else "Featured Properties", "See All") { openSearch(if (verifiedOnly) "verified" else "", "", "") } }
                 if (loading && shown.isEmpty()) items(3) { RowCardSkeleton() }
                 else if (shown.isEmpty() && error.isEmpty()) item { Text("No properties to show here yet. Try another area or search.", color = Glass.Text2, fontSize = 13.5.sp) }
-                items(shown, key = { "v" + it.id }) { l -> RowCard(l, { openListing(l.id) }, { toggle(l) }) }
-                if (near.isNotEmpty()) {
-                    item { SectionTitle(nearTitle, "Map", openMap) }
-                    items(near.filter { n -> shown.none { it.id == n.id } }.take(8), key = { "n" + it.id }) { l -> RowCard(l, { openListing(l.id) }, { toggle(l) }) }
-                }
+                items(shown.take(4), key = { "v" + it.id }) { l -> RowCard(l, { openListing(l.id) }, { toggle(l) }) }
+                // v3.9.0: the long home page. Every section is real website data and hides itself when it has nothing to show.
+                item { ActivityStrip(msgs, unread, saved, myListings, openMessages, openNotifications, openSaved, openListProperty) }
+                feed?.optJSONObject("market")?.let { m -> item { MarketSnapshot(m, { openSearch("", "", "") }, { openSearch("rent", "", "") }, { openSearch("sell", "", "") }, openWanted) } }
+                item { ListingRail(repo, "New this week", "/listings?page=1&per=10&sort=newest&new_days=7", "See all", { openSearch("", "", "") }, openListing) }
+                if (near.isNotEmpty()) item { StaticRail(nearTitle, near, "Map", openMap, openListing) { toggle(it) } }
+                item { ListingRail(repo, "Price drops", "/listings?page=1&per=10&sort=newest&price_reduced=1", "See all", { openSearch("", "", "") }, openListing) }
+                item { ListingRail(repo, "Homes to rent", "/listings?page=1&per=10&sort=relevance&market=rent", "See all", { openSearch("rent", "", "") }, openListing) }
+                item { ListingRail(repo, "For sale", "/listings?page=1&per=10&sort=relevance&market=sell", "See all", { openSearch("sell", "", "") }, openListing) }
+                feed?.optJSONArray("areas").objects().takeIf { it.isNotEmpty() }?.let { a -> item { AreasRail(a) { label -> openSearch("", "", label) } } }
+                item { ListingRail(repo, "Land and plots", "/listings?page=1&per=10&sort=newest&cat=land", "See all", { openSearch("", "land", "") }, openListing) }
+                item { ListingRail(repo, "Commercial spaces", "/listings?page=1&per=10&sort=newest&cat=commercial", "See all", { openSearch("", "commercial", "") }, openListing) }
+                feed?.optJSONArray("listers").objects().takeIf { it.isNotEmpty() }?.let { l -> item { ListersRail(l, openPerson) } }
+                item { ListingRail(repo, "Wanted ads", "/listings?page=1&per=10&sort=newest&market=wanted", "See all", openWanted, openListing) }
+                item { ServicesGrid(openConnect, openMortgage, openSavings, openWanted, { openWeb("Property valuation", "/tools/valuation") }, openDeals) }
+                feed?.optJSONArray("guides").objects().takeIf { it.isNotEmpty() }?.let { g -> item { GuidesList(g, openGuide) } }
+                item { HomeFooter(openListProperty) }
             }
         } else {
             // Unfolded foldable or tablet: the flagship layout, one wide page beside the sidebar.
@@ -612,5 +628,167 @@ private fun RowCardSkeleton() {
         Column(Modifier.weight(0.48f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             repeat(3) { i -> Box(Modifier.fillMaxWidth(if (i == 2) 0.5f else 0.9f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFFE7EEEC).copy(alpha = a))) }
         }
+    }
+}
+
+
+// ---------------------------------------------------------------- v3.9.0 long home page sections
+
+@Composable
+private fun RailHead(title: String, action: String, onAction: () -> Unit) = SectionTitle(title, action, onAction)
+
+/** A horizontal row of listings from one website search; hidden when the search has nothing. */
+@Composable
+private fun ListingRail(repo: Repo, title: String, path: String, action: String, onAction: () -> Unit, openListing: (Int) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var rows by remember(path) { mutableStateOf(try { repo.session.cacheGet("hm:$path")?.let { JSONObject(it).optJSONArray("listings").objects().map { o -> Listing.from(o) } } ?: emptyList() } catch (e: Exception) { emptyList() }) }
+    LaunchedEffect(path) { online { repo.session.open("GET", path) }.onSuccess { j -> repo.session.cachePut("hm:$path", j.toString()); rows = j.optJSONArray("listings").objects().map { Listing.from(it) } } }
+    if (rows.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        RailHead(title, action, onAction)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(rows, key = { it.id }) { l -> HomeCard(l, { openListing(l.id) }, { l.saved = !l.saved; rows = rows.toList(); scope.launch { online { repo.toggleSave(l.id) }.onSuccess { l.saved = it; rows = rows.toList() } } }, Modifier.width(250.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun StaticRail(title: String, rows: List<Listing>, action: String, onAction: () -> Unit, openListing: (Int) -> Unit, onSave: (Listing) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        RailHead(title, action, onAction)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(rows, key = { "s" + it.id }) { l -> HomeCard(l, { openListing(l.id) }, { onSave(l) }, Modifier.width(250.dp)) } }
+    }
+}
+
+@Composable
+private fun ActivityStrip(msgs: Int, unread: Int, saved: Int, mine: Int, openMessages: () -> Unit, openNotifications: () -> Unit, openSaved: () -> Unit, openList: () -> Unit) {
+    if (mine < 0) return // signed out or not loaded: nothing personal to show
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Your activity", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(Triple(Icons.Outlined.ChatBubbleOutline, "$msgs", "Unread messages") to openMessages, Triple(Icons.Outlined.Notifications, "$unread", "New alerts") to openNotifications,
+                Triple(Icons.Outlined.FavoriteBorder, "$saved", "Saved") to openSaved, Triple(Icons.Outlined.HomeWork, "$mine", "My listings") to openList).forEach { (t, go) ->
+                Column(Modifier.weight(1f).glass(RoundedCornerShape(16.dp)).clickable(onClickLabel = t.third) { go() }.padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Icon(t.first, null, Modifier.size(20.dp), tint = Brand.Primary)
+                    Text(t.second, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
+                    Text(t.third, fontSize = 10.5.sp, color = Glass.Text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarketSnapshot(m: JSONObject, all: () -> Unit, rent: () -> Unit, sale: () -> Unit, wanted: () -> Unit) {
+    fun n(k: String) = java.text.NumberFormat.getIntegerInstance().format(m.optInt(k))
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Brand.Deep, Brand.Primary))).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Market today", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
+            Text("Live count", color = Color(0xCCFFFFFF), fontSize = 11.5.sp)
+        }
+        Row(Modifier.fillMaxWidth()) {
+            listOf(Triple(n("live"), "Live listings", all), Triple(n("new_week"), "New this week", all), Triple(n("verified"), "Verified", all)).forEach { (v, l, go) ->
+                Column(Modifier.weight(1f).clickable { go() }) { Text(v, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold); Text(l, color = Color(0xD9FFFFFF), fontSize = 12.sp) }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("To rent " + n("to_rent") to rent, "For sale " + n("for_sale") to sale, "Wanted " + n("wanted") to wanted).forEach { (t, go) ->
+                Text(t, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0x26FFFFFF)).clickable { go() }.padding(horizontal = 8.dp, vertical = 8.dp))
+            }
+        }
+        if (m.optInt("price_drops") > 0) Text(n("price_drops") + " properties have dropped their price", color = Color(0xD9FFFFFF), fontSize = 12.5.sp)
+    }
+}
+
+@Composable
+private fun AreasRail(areas: List<JSONObject>, open: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Popular areas", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(areas, key = { it.str("label") + it.str("country") }) { a ->
+                Box(Modifier.size(150.dp, 180.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Brand.Deep, Brand.Primary))).clickable(onClickLabel = a.str("label")) { open(a.str("city")) }) {
+                    if (a.str("cover").isNotEmpty()) AsyncImage(model = img(a.str("cover")), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0xD9000000))))
+                    Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+                        Text(a.str("city"), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${a.optInt("listings")} listings", color = Color(0xD9FFFFFF), fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListersRail(people: List<JSONObject>, open: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Top agents and landlords", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(people, key = { it.optInt("id") }) { p ->
+                Column(Modifier.width(150.dp).glass(RoundedCornerShape(18.dp)).clickable(onClickLabel = p.str("name")) { open(p.optInt("id")) }.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Avatar(img(p.str("avatar")), p.str("name"), 56.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(p.str("name"), fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        if (p.optBoolean("verified")) Icon(Icons.Outlined.Verified, "Verified", Modifier.padding(start = 3.dp).size(15.dp), tint = Brand.Primary)
+                    }
+                    Text(p.str("type_label"), fontSize = 11.5.sp, color = Glass.Text2, maxLines = 1)
+                    Text("${p.optInt("listings")} listings", fontSize = 12.sp, color = Brand.Primary, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServicesGrid(connect: () -> Unit, mortgage: () -> Unit, savings: () -> Unit, wanted: () -> Unit, valuation: () -> Unit, deals: () -> Unit) {
+    val items = listOf(
+        Triple(Icons.Outlined.FactCheck, "Book an inspector", connect), Triple(Icons.Outlined.Engineering, "Hire a professional", connect),
+        Triple(Icons.Outlined.PersonSearch, "Find a house for me", connect), Triple(Icons.Outlined.Calculate, "Mortgage calculator", mortgage),
+        Triple(Icons.Outlined.QueryStats, "Property valuation", valuation), Triple(Icons.Outlined.Savings, "Rent Savings", savings),
+        Triple(Icons.Outlined.Shield, "Deal Guard", deals), Triple(Icons.Outlined.TrackChanges, "Post a wanted ad", wanted),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Services", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
+        items.chunked(2).forEach { r ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                r.forEach { (icon, label, go) ->
+                    Row(Modifier.weight(1f).glass(RoundedCornerShape(16.dp)).clickable(onClickLabel = label) { go() }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Brand.MintSoft), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(20.dp), tint = Brand.Primary) }
+                        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Brand.Ink, maxLines = 2)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GuidesList(guides: List<JSONObject>, open: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Guides and help", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
+        guides.take(6).forEach { g ->
+            Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).clickable(onClickLabel = g.str("title")) { open(g.str("slug")) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Outlined.MenuBook, null, tint = Brand.Primary)
+                Column(Modifier.weight(1f)) {
+                    Text(g.str("title"), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Brand.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (g.str("summary").isNotEmpty()) Text(g.str("summary"), fontSize = 12.5.sp, color = Glass.Text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(Icons.Outlined.ChevronRight, null, tint = Glass.Text2)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeFooter(list: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.MintSoft).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Have a property to let or sell?", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Brand.Ink)
+            Text("List it in minutes. You can write it with no internet and it sends when you are back online.", fontSize = 13.sp, color = Glass.Text2)
+            PrimaryButton("List a property", list, Modifier.fillMaxWidth())
+        }
+        LsLogo(34.dp)
+        Text("Landlordspaces · version " + BuildConfig.VERSION_NAME, fontSize = 11.5.sp, color = Glass.Text2)
     }
 }

@@ -2,6 +2,7 @@ package com.landlordspaces.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -90,3 +91,33 @@ fun openDialer(ctx: android.content.Context, phone: String) {
 fun openWhatsApp(ctx: android.content.Context, phone: String) {
     try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/" + phone.filter { it.isDigit() }))) } catch (e: Exception) { }
 }
+
+/* v3.9.0: a help guide from the website's knowledge base, read inside the app. */
+data class GuideRoute(val slug: String) : Screen
+
+@Composable
+fun GuideScreen(repo: Repo, slug: String, onBack: () -> Unit) {
+    StatusBar(darkBackground = false)
+    val scope = rememberCoroutineScope()
+    var g by remember { mutableStateOf<JSONObject?>(null) }
+    var error by remember { mutableStateOf("") }
+    fun load() { error = ""; scope.launch { online { repo.session.open("GET", "/guides/" + java.net.URLEncoder.encode(slug, "UTF-8")) }.onSuccess { g = it.optJSONObject("guide") }.onFailure { error = friendly(it) } } }
+    LaunchedEffect(slug) { load() }
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll2().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BackTitle(g?.str("title") ?: "Guide", g?.str("summary") ?: "", onBack)
+            if (g == null && error.isEmpty()) Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Glass.Mint) }
+            if (error.isNotEmpty()) GlassPanel(Modifier.fillMaxWidth()) { Text(error, color = Glass.Text); PrimaryButton("Try again", { load() }) }
+            g?.let { x ->
+                SolidPanel(Modifier.fillMaxWidth()) {
+                    androidx.compose.ui.viewinterop.AndroidView(factory = { c ->
+                        android.widget.TextView(c).apply { setTextColor(0xFF0F172A.toInt()); textSize = 15f; setLineSpacing(0f, 1.25f); movementMethod = android.text.method.LinkMovementMethod.getInstance() }
+                    }, update = { tv -> tv.text = androidx.core.text.HtmlCompat.fromHtml(x.str("html"), androidx.core.text.HtmlCompat.FROM_HTML_MODE_COMPACT) }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Modifier.verticalScroll2(): Modifier = this.then(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()))

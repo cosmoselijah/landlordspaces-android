@@ -34,6 +34,15 @@ class ScreenShots {
         rule.onRoot().captureRoboImage("build/shots/home_phone.png")
     }
 
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h4200dp-xxhdpi")
+    fun homeLong() {
+        val r = repo()
+        rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { MarketHome(r, false, null, Env.MARKET, {}, {}, { _, _, _ -> }, { _, _ -> }, {}, {}, {}, {}) } }
+        settle(15000)
+        rule.onRoot().captureRoboImage("build/shots/home_long.png")
+    }
+
     @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
     fun homeSmall() {
         val r = repo()
