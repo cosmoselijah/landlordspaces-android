@@ -106,6 +106,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val s = appSession ?: return
         lifecycleScope.launch { LocationContext.onForeground(this@MainActivity, s) }
     }
+    /** Live location stops as soon as the app is no longer on screen. */
+    override fun onStop() {
+        LocationContext.stopLive(this)
+        super.onStop()
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

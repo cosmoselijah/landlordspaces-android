@@ -139,6 +139,43 @@ object LocationContext {
     /** The same precision classes the website uses. */
     private fun precisionOf(acc: Float) = when { acc <= 50f -> "precise"; acc <= 500f -> "approximate"; else -> "rough" }
     private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var lastSyncAt = 0L
+    @Volatile private var lastSynced: Pair<Double, Double>? = null
+
+    // v3.15.0: live location while the app is open. The phone keeps reporting its position (every few seconds when moving),
+    // and Home, Search, Map and "services near you" follow it. It stops the moment the app leaves the screen: never in the background.
+    val live = MutableStateFlow(false)
+    private var callback: com.google.android.gms.location.LocationCallback? = null
+    private val liveScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
+    @SuppressLint("MissingPermission")
+    fun startLive(c: Context, session: Session) {
+        if (callback != null || !LocationSync.granted(c)) return
+        val app = c.applicationContext
+        val precise = androidx.core.content.ContextCompat.checkSelfPermission(app, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val req = com.google.android.gms.location.LocationRequest.Builder(if (precise) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY, 10_000L)
+            .setMinUpdateIntervalMillis(5_000L).setMinUpdateDistanceMeters(10f).setWaitForAccurateLocation(false).build()
+        val cb = object : com.google.android.gms.location.LocationCallback() {
+            override fun onLocationResult(r: com.google.android.gms.location.LocationResult) {
+                val l = r.lastLocation ?: return
+                if (!valid(l)) return
+                lastFresh = System.currentTimeMillis()
+                liveScope.launch { accept(app, session, l, true); status.value = "ready" }
+            }
+            override fun onLocationAvailability(a: com.google.android.gms.location.LocationAvailability) {
+                if (!a.isLocationAvailable && device.value?.fresh != true) status.value = "locating"
+            }
+        }
+        try {
+            LocationServices.getFusedLocationProviderClient(app).requestLocationUpdates(req, cb, android.os.Looper.getMainLooper())
+            callback = cb; live.value = true
+        } catch (e: Exception) { callback = null; live.value = false }
+    }
+    fun stopLive(c: Context) {
+        val cb = callback ?: return
+        try { LocationServices.getFusedLocationProviderClient(c.applicationContext).removeLocationUpdates(cb) } catch (e: Exception) { }
+        callback = null; live.value = false
+    }
+
 
     private fun valid(l: android.location.Location?): Boolean {
         if (l == null) return false
@@ -155,8 +192,8 @@ object LocationContext {
         if (!LocationSync.granted(c)) { status.value = "denied"; return }
         if (!LocationSync.servicesOn(c)) { status.value = "off"; return }
         val now = System.currentTimeMillis()
-        if (!force && now - lastFresh < MIN_GAP_MS && device.value?.fresh == true) return
-        if (!busy.compareAndSet(false, true)) return
+        if (!force && now - lastFresh < MIN_GAP_MS && device.value?.fresh == true) { startLive(c, session); return }
+        if (!busy.compareAndSet(false, true)) { startLive(c, session); return }
         try {
             status.value = "locating"
             val cached = lastKnown(c)
@@ -171,6 +208,7 @@ object LocationContext {
             if (valid(fresh) && (!valid(quick) || fresh!!.accuracy <= quick!!.accuracy)) accept(c, session, fresh!!, true)
             status.value = if (device.value?.fresh == true || valid(fresh) || valid(quick)) "ready" else if (device.value != null) "ready" else "unavailable"
         } finally { busy.set(false) }
+        startLive(c, session)
     }
 
     private suspend fun accept(c: Context, session: Session, l: android.location.Location, fresh: Boolean) {
@@ -184,7 +222,13 @@ object LocationContext {
         online { Api.request("POST", "/geo/resolve", JSONObject().put("lat", l.latitude).put("lng", l.longitude).put("accuracy", l.accuracy.toDouble())) }
             .onSuccess { r -> r.optJSONObject("place")?.let { p -> place.value = placeOf(p); prefs(c).edit().putString("place", p.toString()).apply() } }
         // The website keeps the same current location (its own rules, history and privacy settings apply there).
-        if (fresh && session.signedIn()) withContext(Dispatchers.IO) { runCatching { LocationSync.sync(c, session) } }
+        // Live updates arrive every few seconds; the website is only told when the phone moved 300 m or every 5 minutes.
+        val now = System.currentTimeMillis()
+        val far = lastSynced?.let { metres(it.first, it.second, l.latitude, l.longitude) > MOVE_M } ?: true
+        if (fresh && session.signedIn() && (far || now - lastSyncAt > 5 * 60_000L)) {
+            lastSyncAt = now; lastSynced = Pair(l.latitude, l.longitude)
+            withContext(Dispatchers.IO) { runCatching { LocationSync.sync(c, session) } }
+        }
         val after = place.value
         if (!browse.value.explore && (before == null || after == null || before.city != after.city || before.state != after.state || before.country != after.country || moved)) version.value++
     }

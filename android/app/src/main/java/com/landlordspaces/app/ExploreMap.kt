@@ -277,6 +277,8 @@ fun ExploreMapScreen(repo: Repo, wide: Boolean, openListing: (Int) -> Unit) {
             web?.evaluateJavascript("showMe(${d.lat},${d.lng},${d.accuracy});setView(${d.lat},${d.lng},14);", null)
         } else loadList(null, true)
     }
+    // v3.15.0: the blue "you are here" dot follows the live position (without moving the map under the person's finger).
+    LaunchedEffect(ready) { if (ready) LocationContext.device.collect { d -> if (d != null && d.fresh) web?.evaluateJavascript("showMe(${d.lat},${d.lng},${d.accuracy});", null) } }
     // Moving or zooming the map loads that area by itself (after a short pause, so a drag is one request).
     LaunchedEffect(moved) { val b = moved ?: return@LaunchedEffect; delay(650); loadArea(b); moved = null }
     LaunchedEffect(market, verifiedOnly) { if (ready) { val b = lastBox; if (b != null) loadArea(b) else loadList(null, true) } }

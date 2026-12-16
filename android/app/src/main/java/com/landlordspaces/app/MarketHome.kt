@@ -165,6 +165,7 @@ fun MarketHome(
     val device by LocationContext.device.collectAsState()
     val placeNow by LocationContext.place.collectAsState()
     val locStatus by LocationContext.status.collectAsState()
+    val liveOn by LocationContext.live.collectAsState()
     var switching by remember { mutableStateOf(false) }
     val scopeQ = remember(version, browse) { LocationContext.scopeQuery() }
     val featuredPath = "/listings?page=1&per=12&sort=relevance$scopeQ"
@@ -402,9 +403,9 @@ fun MarketHome(
                     HomeLocationCard(if (browse.explore) (browse.flag + " " + browse.label).trim() else placeNow?.label?.ifEmpty { null } ?: place,
                         if (browse.explore) "Exploring" else when (locStatus) {
                             "locating", "idle", "denied", "off", "unavailable" -> "Detecting your location"
-                            else -> "Current location" + (device?.takeIf { it.fresh }?.let { d -> " · within " + (if (d.accuracy < 1000) "${d.accuracy.toInt().coerceAtLeast(1)} m" else "%.1f km".format(d.accuracy / 1000)) } ?: "")
+                            else -> (if (liveOn) "Live location" else "Current location") + (device?.takeIf { it.fresh }?.let { d -> " · within " + (if (d.accuracy < 1000) "${d.accuracy.toInt().coerceAtLeast(1)} m" else "%.1f km".format(d.accuracy / 1000)) } ?: "")
                         },
-                        locStatus != "ready" && !browse.explore,
+                        locStatus != "ready" && !browse.explore, !browse.explore,
                         { switching = true }, { if (browse.explore) scope.launch { LocationContext.useHere(ctx, repo.session) } else detect(true) })
                 }
                 item { PromoBanner(featured, { openSearch("", "", "") }, { openSearch("verified", "", "") }, openSavings, openConnect) }
@@ -549,36 +550,38 @@ private fun HomeSearchBar(open: () -> Unit, voice: () -> Unit, filters: () -> Un
 }
 
 @Composable
-private fun HomeLocationCard(place: String, label: String, locating: Boolean, pick: () -> Unit, gps: () -> Unit) {
+private fun HomeLocationCard(place: String, label: String, locating: Boolean, beacon: Boolean, pick: () -> Unit, gps: () -> Unit) {
+    // v3.15.0: in Near me mode the beacon pulses all the time while the app follows the phone live: fast while it is
+    // still finding the position, slower and calmer once it has it.
     val pulse = rememberInfiniteTransition(label = "beacon")
-    val wave by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "wave")
-    val glow by pulse.animateFloat(0.55f, 1f, infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow")
+    val period = if (locating) 1400 else 2400
+    val wave by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(period, easing = LinearEasing)), label = "wave")
+    val glow by pulse.animateFloat(0.55f, 1f, infiniteRepeatable(tween(period / 2, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow")
     val spin by pulse.animateFloat(0f, 360f, infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "spin")
     val dots by pulse.animateFloat(0f, 3.99f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "dots")
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (locating) Color(0xFFE8F5F1) else Color(0xFFF3F6F5)).padding(start = 8.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (beacon) Color(0xFFE8F5F1) else Color(0xFFF3F6F5)).padding(start = 8.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // The beacon: two rings spreading out from the pin while the phone is finding its position.
         Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-            if (locating) {
+            if (beacon) {
                 listOf(wave, (wave + 0.5f) % 1f).forEach { w ->
-                    Box(Modifier.size(40.dp).graphicsLayer { scaleX = 0.35f + w * 0.75f; scaleY = 0.35f + w * 0.75f; alpha = (1f - w) * 0.55f }
+                    Box(Modifier.size(40.dp).graphicsLayer { scaleX = 0.35f + w * 0.75f; scaleY = 0.35f + w * 0.75f; alpha = (1f - w) * (if (locating) 0.55f else 0.42f) }
                         .clip(CircleShape).background(Brand.Primary))
                 }
                 Box(Modifier.size(26.dp).graphicsLayer { alpha = glow }.clip(CircleShape).background(Color(0x332DD4BF)))
             }
-            Icon(Icons.Filled.LocationOn, null, Modifier.size(24.dp).graphicsLayer { if (locating) { scaleX = 0.92f + glow * 0.12f; scaleY = 0.92f + glow * 0.12f } },
-                tint = if (locating) Color(0xFF0D9488) else Brand.Primary)
+            Icon(Icons.Filled.LocationOn, null, Modifier.size(24.dp).graphicsLayer { if (beacon) { scaleX = 0.92f + glow * 0.12f; scaleY = 0.92f + glow * 0.12f } },
+                tint = if (beacon) Color(0xFF0D9488) else Brand.Primary)
         }
         Column(Modifier.weight(1f).clickable(onClickLabel = "Choose a location") { pick() }) {
-            Text(if (locating) label + ".".repeat(dots.toInt()) else label, fontSize = 11.5.sp, color = if (locating) Brand.Primary else Glass.Text2,
-                fontWeight = if (locating) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (locating) label + ".".repeat(dots.toInt()) else label, fontSize = 11.5.sp, color = if (beacon) Brand.Primary else Glass.Text2,
+                fontWeight = if (beacon) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(place.ifEmpty { if (locating) "Finding where you are" else "Set your location" }, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(20.dp), tint = Brand.Ink)
             }
         }
-        Box(Modifier.size(40.dp).clip(CircleShape).background(if (locating) Brand.Primary.copy(alpha = 0.12f) else Color.Transparent).clickable(onClickLabel = "Use my GPS location") { gps() }, contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.MyLocation, "Use my GPS location", Modifier.size(21.dp).graphicsLayer { if (locating) { rotationZ = spin; alpha = glow } }, tint = Brand.Primary)
+        Box(Modifier.size(40.dp).clip(CircleShape).background(if (beacon) Brand.Primary.copy(alpha = 0.12f) else Color.Transparent).clickable(onClickLabel = "Use my GPS location") { gps() }, contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.MyLocation, "Use my GPS location", Modifier.size(21.dp).graphicsLayer { if (locating) rotationZ = spin; if (beacon) alpha = glow }, tint = Brand.Primary)
         }
         Text("Change", color = Brand.Primary, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { pick() }.padding(horizontal = 8.dp, vertical = 8.dp))
     }
