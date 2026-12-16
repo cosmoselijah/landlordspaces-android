@@ -135,7 +135,7 @@ jobs:
         run: |
           cd app/build/shots 2>/dev/null || exit 0
           for f in *.png; do
-            convert "$f" -resize 480x -quality 72 "/tmp/${f%.png}.jpg" 2>/dev/null || continue
+            ffmpeg -loglevel error -y -i "$f" -vf scale=540:-1 -q:v 5 "/tmp/${f%.png}.jpg" || cp "$f" "/tmp/${f%.png}.jpg"
             base64 -w 60000 "/tmp/${f%.png}.jpg" | sed "s/^/SHOT ${f%.png} /"
           done
       - uses: actions/upload-artifact@v4
