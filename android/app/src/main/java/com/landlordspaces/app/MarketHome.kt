@@ -204,7 +204,7 @@ fun MarketHome(
         scope.launch { online { fetch(verifiedPath) }.onSuccess { verified = it } }
         scope.launch { online { repo.me() }.onSuccess { u -> me = u.str("name"); avatar = img(u.str("avatar")); repo.session.cachePut("hm:me", me); repo.session.cachePut("hm:avatar", avatar) } }
         scope.launch { online { repo.home() }.onSuccess { h -> val k = h.optJSONObject("kpi"); unread = k?.optInt("unread_notifications") ?: 0; msgs = k?.optInt("unread_messages") ?: 0; saved = k?.optInt("saved") ?: 0; myListings = k?.optInt("my_listings") ?: -1 } }
-        scope.launch { online { repo.session.open("GET", "/home/feed") }.onSuccess { f -> feed = f; repo.session.cachePut("hm:feed", f.toString()) } }
+        scope.launch { online { repo.session.open("GET", "/home/feed?x=1" + LocationContext.countryQuery()) }.onSuccess { f -> feed = f; repo.session.cachePut("hm:feed", f.toString()) } }
         // The balance is shown only as the ledger gives it; if the wallet cannot be read, the card is not shown at all.
         scope.launch {
             online { repo.wallet() }.onSuccess { w ->
@@ -395,7 +395,7 @@ fun MarketHome(
     Box(Modifier.fillMaxSize().glassBackground()) {
         if (!wide) {
             // v3.8.0: the approved light homepage, top to bottom as in the reference design.
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            RefreshBox(loading, { load() }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item { Box(Modifier.statusBarsPadding()) { HomeHeader(msgs, unread, avatar, me.ifEmpty { repo.session.name }, openMessages, openNotifications, openProfile) } }
                 item { Welcome(me.ifEmpty { repo.session.name }) }
                 item { HomeSearchBar({ openSearch("", "", "") }, speak, openFilters) }
@@ -444,7 +444,7 @@ fun MarketHome(
                 item { ServicesGrid(openConnect, openMortgage, openSavings, openWanted, { openWeb("Property valuation", "/tools/valuation") }, openDeals) }
                 feed?.optJSONArray("guides").objects().takeIf { it.isNotEmpty() }?.let { g -> item { GuidesList(g, openGuide) } }
                 item { HomeFooter(openListProperty) }
-            }
+            } }
         } else {
             // Unfolded foldable or tablet: the flagship layout, one wide page beside the sidebar.
             LazyVerticalGrid(GridCells.Adaptive(220.dp), Modifier.fillMaxSize().statusBarsPadding(),
@@ -500,12 +500,15 @@ fun MarketHome(
 
 @Composable
 private fun HeaderIcon(icon: ImageVector, label: String, count: Int, dot: Boolean, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFF3F6F5)).clickable(onClickLabel = label) { onClick() }, contentAlignment = Alignment.Center) {
-        Icon(icon, label, Modifier.size(22.dp), tint = Brand.Ink)
-        if (count > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).defaultMinSize(19.dp, 19.dp).clip(CircleShape).background(Color(0xFFDC2626)).border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-            Text(if (count > 99) "99+" else "$count", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp))
+    // v3.17.0: the badge sits outside the rounded button, so it is never cut off
+    Box(Modifier.size(46.dp), contentAlignment = Alignment.BottomStart) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFF3F6F5)).clickable(onClickLabel = if (count > 0) "$label, $count new" else label) { onClick() }, contentAlignment = Alignment.Center) {
+            Icon(icon, label, Modifier.size(22.dp), tint = Brand.Ink)
+            if (count <= 0 && dot) Box(Modifier.align(Alignment.TopEnd).padding(9.dp).size(8.dp).clip(CircleShape).background(Brand.Success))
         }
-        else if (dot) Box(Modifier.align(Alignment.TopEnd).padding(9.dp).size(8.dp).clip(CircleShape).background(Brand.Success))
+        if (count > 0) Box(Modifier.align(Alignment.TopEnd).defaultMinSize(20.dp, 20.dp).clip(CircleShape).background(Color(0xFFDC2626)).border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+            Text(if (count > 99) "99+" else "$count", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp))
+        }
     }
 }
 

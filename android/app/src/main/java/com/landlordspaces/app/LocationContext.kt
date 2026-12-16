@@ -45,7 +45,7 @@ data class DeviceFix(val lat: Double, val lng: Double, val accuracy: Float, val 
 data class PlaceInfo(val country: String, val iso: String, val state: String, val county: String, val city: String, val area: String, val precision: String, val by: String) {
     val label: String get() = listOf(area.ifEmpty { city.ifEmpty { county } }, state, country).filter { it.isNotEmpty() }.distinct().take(3).joinToString(", ")
 }
-data class Browse(val explore: Boolean, val country: String = "", val iso: String = "", val flag: String = "", val state: String = "", val city: String = "") {
+data class Browse(val explore: Boolean, val country: String = "", val iso: String = "", val flag: String = "", val state: String = "", val city: String = "", val bbox: String = "") {
     val label: String get() = listOf(city, state, country).filter { it.isNotEmpty() }.joinToString(", ")
 }
 
@@ -71,13 +71,13 @@ object LocationContext {
     fun load(c: Context) {
         if (loaded) return; loaded = true
         val p = prefs(c)
-        browse.value = Browse(p.getBoolean("explore", false), p.getString("country", "") ?: "", p.getString("iso", "") ?: "", p.getString("flag", "") ?: "", p.getString("state", "") ?: "", p.getString("city", "") ?: "")
+        browse.value = Browse(p.getBoolean("explore", false), p.getString("country", "") ?: "", p.getString("iso", "") ?: "", p.getString("flag", "") ?: "", p.getString("state", "") ?: "", p.getString("city", "") ?: "", p.getString("bbox", "") ?: "")
         p.getString("place", null)?.let { s -> try { place.value = placeOf(JSONObject(s)) } catch (e: Exception) { } }
         if (p.contains("dlat")) device.value = DeviceFix(p.getFloat("dlat", 0f).toDouble(), p.getFloat("dlng", 0f).toDouble(), p.getFloat("dacc", 9999f), p.getLong("dt", 0), false)
     }
     private fun placeOf(j: JSONObject) = PlaceInfo(j.str("country"), j.str("country_code"), j.str("state"), j.str("county"), j.str("city"), j.str("area").ifEmpty { j.str("neighbourhood") }, j.str("precision"), j.str("by"))
     private fun saveBrowse(c: Context, b: Browse) {
-        prefs(c).edit().putBoolean("explore", b.explore).putString("country", b.country).putString("iso", b.iso).putString("flag", b.flag).putString("state", b.state).putString("city", b.city).apply()
+        prefs(c).edit().putBoolean("explore", b.explore).putString("country", b.country).putString("iso", b.iso).putString("flag", b.flag).putString("state", b.state).putString("city", b.city).putString("bbox", b.bbox).apply()
     }
 
     /** Query string for listings in the place being looked at ("" for Near me: the website then uses the person's own location). */
@@ -89,6 +89,8 @@ object LocationContext {
         if (b.city.isNotEmpty()) s.append("&city=").append(java.net.URLEncoder.encode(b.city, "UTF-8"))
         return s.toString()
     }
+    /** v3.17.0: the explored country on every browsing request, so the server shows that country's listings. */
+    fun countryQuery(): String { val b = browse.value; return if (b.explore && b.country.isNotEmpty()) "&country=" + java.net.URLEncoder.encode(b.country, "UTF-8") else "" }
     fun headline(): String {
         val b = browse.value
         return if (b.explore) b.label.ifEmpty { "Choose a place" } else place.value?.label?.ifEmpty { null } ?: "Your location"
@@ -234,8 +236,8 @@ object LocationContext {
     }
 
     /** "Explore anywhere": the chosen place becomes the browsing place; the device location is untouched. */
-    suspend fun explore(c: Context, session: Session, country: String, iso: String, flag: String, state: String, city: String) {
-        val b = Browse(true, country, iso, flag, state, city)
+    suspend fun explore(c: Context, session: Session, country: String, iso: String, flag: String, state: String, city: String, bbox: String = "") {
+        val b = Browse(true, country, iso, flag, state, city, bbox)
         browse.value = b; saveBrowse(c, b); recent(c, country, iso, flag); version.value++
         if (session.signedIn()) online { session.fresh("POST", "/location/preferred", JSONObject().put("country", country).put("region", state).put("city", city.ifEmpty { state.ifEmpty { country } })) }
     }
@@ -279,7 +281,8 @@ fun CountrySwitcher(session: Session, onClose: () -> Unit) {
     fun apply(cityName: String) {
         val c = country ?: return
         busy = true
-        scope.launch { LocationContext.explore(ctx, session, c.str("name"), c.str("iso"), c.str("flag"), state, cityName); busy = false; onClose() }
+        val bb = c.optJSONArray("bbox")?.let { a -> (0 until a.length()).joinToString(",") { a.optDouble(it).toString() } } ?: ""
+        scope.launch { LocationContext.explore(ctx, session, c.str("name"), c.str("iso"), c.str("flag"), state, cityName, bb); busy = false; onClose() }
     }
     ModalBottomSheet(onDismissRequest = onClose, containerColor = Color.White) {
         Column(Modifier.fillMaxWidth().heightIn(max = 680.dp).padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

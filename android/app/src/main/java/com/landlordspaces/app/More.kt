@@ -116,7 +116,7 @@ fun NotificationsScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String
         })
         Loadable(loading, error, { load() }) {
             if (rows.isEmpty()) EmptyState("You're all caught up", "New alerts about enquiries, messages and properties show up here.")
-            else LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            else RefreshBox(loading, { load() }) { LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(rows, key = { it.id }) { n ->
                     Surface(
                         onClick = { if (n.url.startsWith("/")) openWeb(n.title, n.url) }, shape = RoundedCornerShape(16.dp), color = Color.White, shadowElevation = 1.dp,
@@ -131,7 +131,7 @@ fun NotificationsScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String
                         }
                     }
                 }
-            }
+            } }
         }
     }
 }

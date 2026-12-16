@@ -236,7 +236,7 @@ fun DarkWallet(repo: Repo, openWeb: (String, String) -> Unit, openNotifications:
     }
 
     Box(Modifier.fillMaxSize().walletBackground()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 28.dp)) {
+        RefreshBox(loading, { load() }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = LocalNavPad.current + 96.dp)) { // clear of the floating bar and the + button
             item {
                 Row(Modifier.statusBarsPadding().padding(top = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(42.dp).clip(CircleShape).clickable(onClickLabel = "Profile") { openProfile() }) { Avatar(avatar, repo.session.name, 42.dp) }
@@ -326,7 +326,7 @@ fun DarkWallet(repo: Repo, openWeb: (String, String) -> Unit, openNotifications:
                     DarkRow(Icons.Outlined.Shield, "Deals & Deal Guard", "Deposits held safely until the deal completes") { openDeals() }
                 }
             }
-        }
+        } }
     }
 
     // ---------------------------------------------------------------- sheets

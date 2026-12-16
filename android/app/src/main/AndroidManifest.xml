@@ -57,6 +57,13 @@
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/r/" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/r/" />
             </intent-filter>
+            <!-- v3.17.0: Google / Facebook sign-in returns here from the browser with a one-time code -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="landlordspace" android:host="auth" />
+            </intent-filter>
         </activity>
 
         <service

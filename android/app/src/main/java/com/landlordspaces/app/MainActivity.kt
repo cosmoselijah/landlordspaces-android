@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.PinDrop
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Notifications
@@ -123,6 +124,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val pushed = i?.getStringExtra("url")
         if (pushed != null && pushed.startsWith("/")) { i?.removeExtra("url"); return pushed }
         val u = i?.data ?: return null
+        if (u.scheme == "landlordspace" && u.host == "auth") { Social.pending.value = u.getQueryParameter("code"); return null } // v3.17.0: back from Google / Facebook
         val p = u.path ?: return null
         // An invite link: keep the code for sign-up, where it is shown locked.
         if (p.startsWith("/r/")) { RefLink.set(this, p.removePrefix("/r/").substringBefore("/")); return null }
@@ -142,7 +144,7 @@ fun App(session: Session, link: MutableState<String?>) {
         mutableStateOf(if (session.signedIn()) (if (session.bio && !Launch.signedIn && Bio.available(context)) "bio" else "main") else "intro")
     }
     // The opening film plays once, on the first start after installing. Every later start opens straight away.
-    var film by remember { mutableStateOf(!Launch.played && !reducedMotion(context) && !context.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).getBoolean("film_seen", false)) }
+    var film by remember { mutableStateOf(!Launch.played && !reducedMotion(context) && !context.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).getBoolean("film_seen_v2", false)) }
     // If the server ends this session for good (password changed, signed out elsewhere), return to the sign-in screen.
     LaunchedEffect(phase) {
         while (phase == "main") {
@@ -176,7 +178,7 @@ fun App(session: Session, link: MutableState<String?>) {
     LaunchedEffect(Unit) { online { Repo(session).listings("", "", "", "", "", 1) } }
     Box(Modifier.fillMaxSize()) {
         when (phase) {
-            "intro" -> Onboarding { phase = "auth" }
+            "intro" -> { val sc by Social.pending.collectAsState(); if (sc != null) phase = "auth"; Onboarding { phase = "auth" } }
             "bio" -> BiometricGate(onUnlocked = { Launch.signedIn = true; phase = "main" }, onPassword = { phase = "auth" })
             "auth" -> AuthScreen(session, startRegister = false, onDone = { Launch.signedIn = true; Launch.notice = ""; phase = "main" }, onBack = { phase = "intro" }, notice = Launch.notice)
             // v3.13.0: location first. Until it is allowed and switched on, the member sees only the location step (or signs out).
@@ -184,7 +186,7 @@ fun App(session: Session, link: MutableState<String?>) {
                 else if (!gateOk) LocationGate(session, onSignOut = { session.signOut(); Alerts.stop(context); Push.forget(context); Drafts.clearAll(context); Launch.signedIn = false; Launch.notice = ""; phase = "auth" }) { gateOk = true }
                 else MainShell(session, link) { Drafts.clearAll(context); EmailGate.asked = false; Launch.signedIn = false; Launch.notice = ""; phase = "auth" }
         }
-        if (film) IntroFilm { film = false; Launch.played = true; context.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).edit().putBoolean("film_seen", true).apply() }
+        if (film) IntroFilm { film = false; Launch.played = true; context.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).edit().putBoolean("film_seen_v2", true).apply() }
     }
     if (!film) Launch.played = true
 }
@@ -290,6 +292,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             p == "app:prefs" -> push(PrefsRoute)
             p == "app:referral" || p == "/referral" || p.startsWith("/referral/") -> push(ReferralRoute)
             p == "app:storage" -> push(StorageRoute)
+            p == "app:viewings" -> push(ViewingsRoute)
             p == "app:verify-email" || p.startsWith("/verify-email") && !p.startsWith("/verify-email/") -> push(EmailVerifyRoute)
             p == "app:locations" -> push(MyLocationsRoute)
             p.startsWith("app:loc:") -> p.removePrefix("app:loc:").toIntOrNull()?.let { push(LocationRoute(it)) }
@@ -309,6 +312,44 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             else -> push(WebRoute(t, p))
         }
     }
+    /**
+     * v3.17.0: a notification (in the list or tapped from the phone's notification shade) opens the app's own page.
+     * The website keeps its own links; here each website address is matched to the native screen for the same thing.
+     * Only pages the app does not have yet open as a page inside the app.
+     */
+    fun routeNative(url: String): Boolean {
+        val p = url.substringBefore("#").let { if (it.startsWith(SITE)) it.removePrefix(SITE) else it }
+        val path = p.substringBefore("?"); val seg = path.trim('/').split("/")
+        fun n(i: Int) = seg.getOrNull(i)?.toIntOrNull()
+        when {
+            path.startsWith("/property/") && seg.size >= 2 -> push(ListingScreen(seg[1]))
+            path == "/messages" -> go(Env.WORK, "messages")
+            path.startsWith("/messages/") && n(1) != null -> push(ChatRoute(n(1)!!))
+            path.startsWith("/account/inspections") || path.startsWith("/account/field-visits") -> push(ViewingsRoute)
+            path.startsWith("/account/wallet") || path.startsWith("/account/earnings") || path.startsWith("/account/bonus") || path == "/account/payments" -> go(Env.WORK, "money")
+            path.startsWith("/account/referrals") || path.startsWith("/referral") || path.startsWith("/account/quick-earn") -> push(ReferralRoute)
+            path.startsWith("/account/connect") || path.startsWith("/account/services") || path.startsWith("/account/inspect-jobs") || path == "/connect" -> push(ConnectRoute)
+            path.startsWith("/account/deals/") && n(2) != null -> push(DealRoute(n(2)!!, false))
+            path.startsWith("/account/deposits/") && n(2) != null -> push(DealRoute(n(2)!!, true))
+            path.startsWith("/account/deals") || path.startsWith("/account/deposits") || path.startsWith("/account/reservations") -> push(DealsRoute)
+            path.startsWith("/account/rent-savings") || path.startsWith("/account/rent-finance") || path.startsWith("/account/rent-loan") || path.startsWith("/account/maintenance-fund") -> push(RentSavingsRoute)
+            path.startsWith("/account/rent") || path.startsWith("/tenant-management") -> push(TenantsRoute)
+            path.startsWith("/account/listings") || path.startsWith("/account/studio") -> go(Env.WORK, "properties")
+            path == "/account/devices" || path == "/account/security" || path.startsWith("/account/sessions") -> push(SecurityRoute)
+            path == "/account/notification-settings" -> push(PrefsRoute)
+            path.startsWith("/account/profile") || path == "/account" || path == "/account/dashboard" -> push(ProfileRoute)
+            path == "/saved" || path == "/account/saved" || path == "/account/favourites" -> push(SavedRoute)
+            path.startsWith("/u/") && n(1) != null -> push(PersonRoute(n(1)!!))
+            path.startsWith("/help/") && seg.size >= 2 -> push(GuideRoute(seg[1]))
+            path.startsWith("/verify-email") && !path.startsWith("/verify-email/") -> push(EmailVerifyRoute)
+            path == "/account/my-locations" -> push(MyLocationsRoute)
+            path == "/buy" || path == "/wanted" -> push(WantedRoute)
+            else -> return false
+        }
+        return true
+    }
+    val openNotice: (String, String) -> Unit = { t, u -> if (!routeNative(u)) openWeb(t, u) }
+    LaunchedEffect(Unit) { if (Social.needsDetails) { Social.needsDetails = false; push(WebRoute("Complete your account", "/complete-registration")) } }
     val toggleCompare: (Listing) -> Unit = { l ->
         val at = compare.indexOfFirst { it.id == l.id }
         if (at >= 0) compare.removeAt(at) else if (compare.size < 3) compare.add(l)
@@ -320,7 +361,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 val slug = pending.removePrefix("/property/").substringBefore("/").substringBefore("?")
                 if (slug.isNotEmpty()) { stack.clear(); push(ListingScreen(slug)) }
             } else {
-                stack.clear(); openWeb("Landlordspaces", pending)
+                stack.clear(); openNotice("Landlordspaces", pending) // v3.17.0: native page first
             }
             link.value = null
         }
@@ -352,6 +393,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         SideLink(Icons.Outlined.PinDrop, "Map pins & location") { push(MyLocationsRoute) },
         SideLink(Icons.Outlined.CardGiftcard, "Referral") { push(ReferralRoute) },
         SideLink(Icons.Outlined.Storage, "Storage and data") { push(StorageRoute) },
+        SideLink(Icons.Outlined.Event, "Viewings") { push(ViewingsRoute) },
         SideLink(Icons.Outlined.Architecture, "Studio (Floor Plan)") { openWeb("Floor Plan Studio", "/account/studio") },
         SideLink(Icons.Outlined.Notifications, "Notifications", unreadNotes) { push(NotificationsRoute) },
         SideLink(Icons.Outlined.Insights, "Reports & Analytics") { openWeb("Property Analytics", "/account/analytics") },
@@ -393,7 +435,13 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 containerColor = Color.Transparent,
                 bottomBar = { GlassNavBar(destsOf(env), dest, badges) { pick(it) } },
-            ) { pad -> Box(Modifier.fillMaxSize().padding(pad)) { content() } }
+            ) { pad ->
+                // v3.17.0: the dark wallet runs behind the floating bar (no light strip); it keeps its own space at the bottom
+                val under = dest == "money" && stack.isEmpty()
+                androidx.compose.runtime.CompositionLocalProvider(LocalNavPad provides pad.calculateBottomPadding()) {
+                    Box(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding(), bottom = if (under) 0.dp else pad.calculateBottomPadding())) { content() }
+                }
+            }
         }
     } else {
         Row(Modifier.fillMaxSize().glassBackground()) {
@@ -415,7 +463,8 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                     WebPage(session, s.path, Modifier.weight(1f).navigationBarsPadding(), onTitle = { liveTitle = it })
                 }
                 SavedRoute -> SavedScreen(repo, { pop() }, openListing)
-                NotificationsRoute -> NotificationsScreen(repo, { pop() }, openWeb)
+                NotificationsRoute -> NotificationsScreen(repo, { pop() }, openNotice)
+                ViewingsRoute -> ViewingsScreen(repo, { pop() }, { k -> push(ListingScreen(k)) })
                 WorkspaceRoute -> WorkspaceScreen(repo, { pop() }, openListing, openWeb)
                 CompareRoute -> CompareScreen(compare, { pop() }, { l -> compare.removeAll { it.id == l.id } }, openListing)
                 TenantsRoute -> TenantsScreen(repo, { pop() }, { t, p -> push(WebRoute(t, p)) })

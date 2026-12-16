@@ -195,7 +195,7 @@ fun WorkHome(
 
     Box(Modifier.fillMaxSize().glassBackground()) {
         if (!wide) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            RefreshBox(false, { load() }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item { Box(Modifier.statusBarsPadding()) { header() } }
                 item { GlassEnvSwitch(env, onEnv, Modifier.fillMaxWidth()) }
                 item { errorBox() }
@@ -203,7 +203,7 @@ fun WorkHome(
                 item { walletCard() }
                 item { actions() }
                 item { portfolio() }
-            }
+            } }
         } else {
             TwoPane(hinge, 0.5f, Modifier.statusBarsPadding().navigationBarsPadding().padding(14.dp),
                 start = { LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { header() }; item { errorBox() }; item { kpis() }; item { portfolio() } } },

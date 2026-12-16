@@ -82,7 +82,7 @@ fun IntroFilm(onFinished: () -> Unit) {
     // Safety nets: a film that cannot start in 3 seconds, or runs past 9, never holds the app back.
     LaunchedEffect(Unit) { delay(3000); if (!started) ending = true }
     LaunchedEffect(Unit) { delay(1500); canSkip = true }
-    LaunchedEffect(Unit) { delay(9000); ending = true }
+    LaunchedEffect(Unit) { delay(11000); ending = true } // v3.17.0: the new film runs 8.7 s
 
     Box(
         Modifier.fillMaxSize().alpha(alpha).background(Color.Black)

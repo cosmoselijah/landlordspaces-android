@@ -110,11 +110,13 @@ fun SolidPanel(modifier: Modifier = Modifier, padding: Dp = 14.dp, content: @Com
 
 @Composable
 fun GlassIconButton(icon: ImageVector, label: String, onClick: () -> Unit, badge: Int = 0, size: Dp = 42.dp, night: Boolean = false) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(if (night) Glass.Night else Glass.Fill).border(1.dp, Glass.Edge, RoundedCornerShape(12.dp))
-        .clickable(onClickLabel = label) { onClick() }, contentAlignment = Alignment.Center) {
-        Icon(icon, label, Modifier.size(20.dp), tint = Glass.Text)
-        if (badge > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).defaultMinSize(17.dp, 17.dp).clip(CircleShape).background(Brand.Gold), contentAlignment = Alignment.Center) {
-            Text(if (badge > 99) "99+" else "$badge", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1F1300), modifier = Modifier.padding(horizontal = 4.dp))
+    Box(Modifier.size(size)) { // v3.17.0: the badge is drawn outside the rounded clip, so it is never cut off
+        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(if (night) Glass.Night else Glass.Fill).border(1.dp, Glass.Edge, RoundedCornerShape(12.dp))
+            .clickable(onClickLabel = label) { onClick() }, contentAlignment = Alignment.Center) {
+            Icon(icon, label, Modifier.size(20.dp), tint = Glass.Text)
+        }
+        if (badge > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).defaultMinSize(18.dp, 18.dp).clip(CircleShape).background(Color(0xFFDC2626)).border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+            Text(if (badge > 99) "99+" else "$badge", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp))
         }
     }
 }
@@ -160,6 +162,9 @@ fun GlassEnvSwitch(env: String, onEnv: (String) -> Unit, modifier: Modifier = Mo
 
 /** Phone: the floating white capsule (v3.8.0). Navy icons with labels; the active tab is emerald. */
 val NavNavy = Color(0xFF1E2A4A)
+/** v3.17.0: the height of the floating bottom bar, for screens that run behind it. */
+val LocalNavPad = androidx.compose.runtime.staticCompositionLocalOf { 0.dp }
+
 @Composable
 fun GlassNavBar(dests: List<NavDest>, current: String, badges: Map<String, Int>, onPick: (String) -> Unit) {
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 10.dp, top = 6.dp)) {

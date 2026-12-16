@@ -178,6 +178,13 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
         // Offer fingerprint sign-in once, on phones that have one set up.
         if (keep && Bio.available(context) && !session.bio) offerBio = true else onDone()
     }
+    // v3.17.0: back from Google / Facebook in the browser: swap the one-time code for this app's session
+    val socialCode by Social.pending.collectAsState()
+    LaunchedEffect(socialCode) {
+        val code = socialCode ?: return@LaunchedEffect
+        Social.pending.value = null; busy = true; error = ""
+        Social.exchange(context, session, code).onSuccess { j -> Social.needsDetails = j.optBoolean("needs_details"); keep = true; busy = false; finish(j) }.onFailure { busy = false; error = friendly(it) }
+    }
 
     fun submit() {
         error = ""; info = ""
@@ -297,6 +304,7 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
                 if (challenge != null) "Verify" else if (register) "Create Account" else "Sign In",
                 { submit() }, Modifier.fillMaxWidth().padding(top = 4.dp), loading = busy,
             )
+            if (challenge == null) SocialButtons(busy) // v3.17.0: Google and Facebook, sign in and sign up
             if (!register && challenge == null && bioReady) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).height(1.dp).background(Brand.Line))

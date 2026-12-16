@@ -348,7 +348,7 @@ fun SavedGlass(repo: Repo, wide: Boolean, openListing: (Int) -> Unit, openSearch
     LaunchedEffect(Unit) { load() }
     fun unsave(l: Listing) { rows = rows.filter { it.id != l.id }; scope.launch { online { repo.toggleSave(l.id) } } }
     Box(Modifier.fillMaxSize().glassBackground()) {
-        LazyVerticalGrid(GridCells.Adaptive(if (wide) 230.dp else 300.dp), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp),
+        RefreshBox(loading, { load() }) { LazyVerticalGrid(GridCells.Adaptive(if (wide) 230.dp else 300.dp), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) { GlassTitle("Saved properties", if (loading) "Loading…" else "${rows.size} saved") }
             if (offlineCopy && rows.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -361,7 +361,7 @@ fun SavedGlass(repo: Repo, wide: Boolean, openListing: (Int) -> Unit, openSearch
             if (error.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { GlassMessage("Saved properties did not load", error, "Try again") { load() } }
             if (!loading && error.isEmpty() && rows.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { GlassMessage("Nothing saved yet", "Tap the heart on any property to keep it here.", "Find properties", openSearch) }
             items(rows, key = { it.id }) { l -> HomeCard(l, { openListing(l.id) }, { unsave(l) }) }
-        }
+        } }
     }
 }
 
@@ -378,7 +378,7 @@ fun MessagesGlass(repo: Repo, wide: Boolean, openChat: (Int) -> Unit) {
     LaunchedEffect(Unit) { while (true) { load(); kotlinx.coroutines.delay(20000) } }
     val shown = if (unreadOnly) rows.filter { it.unread > 0 } else rows
     Box(Modifier.fillMaxSize().glassBackground()) {
-        LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        RefreshBox(loading, { load() }) { LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { GlassTitle("Messages", "Property enquiries, tenants and support") }
             item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { GChip("All", !unreadOnly) { unreadOnly = false }; GChip("Unread", unreadOnly) { unreadOnly = true } } }
             if (loading) item { Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Glass.Mint) } }
@@ -402,7 +402,7 @@ fun MessagesGlass(repo: Repo, wide: Boolean, openChat: (Int) -> Unit) {
                     }
                 }
             }
-        }
+        } }
     }
 }
 
@@ -503,6 +503,7 @@ fun ProfileGlass(
             ProfileRow(Icons.Outlined.PinDrop, "Map pins & location checks", { openWeb("Map pins", "app:locations") })
             ProfileRow(Icons.Outlined.CardGiftcard, "Referral", { openWeb("Referral", "app:referral") })
             ProfileRow(Icons.Outlined.Storage, "Storage and data", { openWeb("Storage and data", "app:storage") })
+            ProfileRow(Icons.Outlined.Event, "Viewings", { openWeb("Viewings", "app:viewings") })
             ProfileRow(Icons.Outlined.FavoriteBorder, "Saved properties", openSaved)
         }
     }

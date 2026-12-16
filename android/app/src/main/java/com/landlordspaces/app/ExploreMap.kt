@@ -122,6 +122,7 @@ function setClusters(a){if(!cl){cl=L.layerGroup().addTo(map);}cl.clearLayers();l
     var m=L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',html:'<div class="cl" style="width:'+d+'px;height:'+d+'px;line-height:'+d+'px">'+s+'</div>',iconSize:[d,d],iconAnchor:[d/2,d/2]})}).addTo(cl);
     m.on('click',function(){map.fitBounds([[c.bbox[0],c.bbox[1]],[c.bbox[2],c.bbox[3]]],{padding:[40,40],maxZoom:17});});});}
 function setView(a,b,z){map.setView([a,b],z);}
+function fitBox(s,w,n,e){map.fitBounds([[s,w],[n,e]],{padding:[20,20]});}
 function showMe(a,b,r){if(me){map.removeLayer(me);}me=L.layerGroup([L.circle([a,b],{radius:r,color:'#1a73e8',weight:1,fillOpacity:0.1}),L.circleMarker([a,b],{radius:7,color:'#fff',weight:2,fillColor:'#1a73e8',fillOpacity:1})]).addTo(map);}
 function select(id,pan){
   if(sel!==null&&pins[sel]){pins[sel].m.setIcon(icon(pins[sel].t,false));pins[sel].m.setZIndexOffset(0);}
@@ -235,13 +236,13 @@ fun ExploreMapScreen(repo: Repo, wide: Boolean, openListing: (Int) -> Unit) {
         rows.forEach { l -> if (l.lat != null && l.lng != null) a.put(JSONObject().put("id", l.id).put("lat", l.lat).put("lng", l.lng).put("t", pinPrice(l.price, l.currency))) }
         web?.evaluateJavascript("setPins(" + a.toString() + "," + (if (fit) "true" else "false") + ");", null)
     }
-    fun filters(): String = (if (market.isNotEmpty()) "&market=$market" else "") + (if (verifiedOnly) "&verified=1" else "")
+    fun filters(): String = (if (market.isNotEmpty()) "&market=$market" else "") + (if (verifiedOnly) "&verified=1" else "") + LocationContext.countryQuery()
     /** The list under the map: properties in the visible area (or the chosen place), newest first. */
     fun loadList(bbox: String?, fit: Boolean) {
         scope.launch {
             loading = true; error = ""
             val p = StringBuilder("/listings?per=30&page=1&sort=newest").append(filters())
-            if (bbox != null) p.append("&bbox=").append(bbox) else p.append(LocationContext.scopeQuery())
+            if (bbox != null) p.append("&bbox=").append(bbox) else p.append(LocationContext.scopeQuery().replace(LocationContext.countryQuery(), ""))
             online { repo.session.open("GET", p.toString()) }
                 .onSuccess { j -> rows = j.optJSONArray("listings").objects().map { Listing.from(it) }; total = j.optInt("total", rows.size); selected = null; if (bbox == null || mode == "pins") pushPins(fit) }
                 .onFailure { error = friendly(it) }
@@ -273,8 +274,12 @@ fun ExploreMapScreen(repo: Repo, wide: Boolean, openListing: (Int) -> Unit) {
     LaunchedEffect(ready, version) {
         if (!ready) return@LaunchedEffect
         val d = LocationContext.device.value
-        if (!LocationContext.browse.value.explore && d != null) {
+        val b = LocationContext.browse.value
+        if (!b.explore && d != null) {
             web?.evaluateJavascript("showMe(${d.lat},${d.lng},${d.accuracy});setView(${d.lat},${d.lng},14);", null)
+        } else if (b.explore && b.bbox.split(",").size == 4 && b.state.isEmpty() && b.city.isEmpty()) {
+            // v3.17.0: exploring a whole country: the map moves to it, and the move loads its properties
+            web?.evaluateJavascript("fitBox(${b.bbox});", null)
         } else loadList(null, true)
     }
     // v3.15.0: the blue "you are here" dot follows the live position (without moving the map under the person's finger).

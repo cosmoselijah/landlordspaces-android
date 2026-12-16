@@ -188,7 +188,7 @@ fun MessagesScreen(
             Loadable(loading, error, { load() }) {
                 if (shown.isEmpty() && convos.isEmpty()) EmptyState("No conversations yet", "When you message an owner or agent about a property, the chat appears here.")
                 else if (shown.isEmpty()) EmptyState("No matches", if (q.isNotEmpty()) "Nothing matches “$q”." else "Nothing in this tab right now.")
-                else LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
+                else RefreshBox(loading, { load() }) { LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
                     items(shown, key = { it.id }) { c ->
                         Row(Modifier.fillMaxWidth().clickable { openChat(c.id) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
                             Avatar(c.otherAvatar, c.otherName, 52.dp)
@@ -229,7 +229,7 @@ fun MessagesScreen(
                             }
                         }
                     }
-                }
+                } }
             }
         }
     }
