@@ -105,38 +105,72 @@ object LocationContext {
         try { LocationServices.getFusedLocationProviderClient(c).lastLocation.addOnSuccessListener { if (cont.isActive) cont.resume(it) }.addOnFailureListener { if (cont.isActive) cont.resume(null) } }
         catch (e: Exception) { if (cont.isActive) cont.resume(null) }
     }
+    /** One reading from the phone. fresh=true asks for a brand-new GPS fix (no cached position). */
     @SuppressLint("MissingPermission")
-    private suspend fun current(c: Context, precise: Boolean): android.location.Location? = withTimeoutOrNull(15_000) {
+    private suspend fun current(c: Context, precise: Boolean, fresh: Boolean, waitMs: Long): android.location.Location? = withTimeoutOrNull(waitMs + 1_000) {
         suspendCancellableCoroutine { cont ->
             val token = CancellationTokenSource()
             try {
-                LocationServices.getFusedLocationProviderClient(c).getCurrentLocation(if (precise) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY, token.token)
+                val req = com.google.android.gms.location.CurrentLocationRequest.Builder()
+                    .setPriority(if (precise) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY)
+                    .setMaxUpdateAgeMillis(if (fresh) 0L else 120_000L)
+                    .setDurationMillis(waitMs)
+                    .build()
+                LocationServices.getFusedLocationProviderClient(c).getCurrentLocation(req, token.token)
                     .addOnSuccessListener { if (cont.isActive) cont.resume(it) }.addOnFailureListener { if (cont.isActive) cont.resume(null) }
             } catch (e: Exception) { if (cont.isActive) cont.resume(null) }
             cont.invokeOnCancellation { token.cancel() }
         }
     }
+    /** If the phone's location is switched off, the Google "Turn on location" dialog to show (null when it is already on or cannot be shown). */
+    suspend fun turnOnRequest(c: Context): androidx.activity.result.IntentSenderRequest? = suspendCancellableCoroutine { cont ->
+        try {
+            val req = com.google.android.gms.location.LocationSettingsRequest.Builder()
+                .addLocationRequest(com.google.android.gms.location.LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10_000L).build())
+                .setAlwaysShow(true).build()
+            LocationServices.getSettingsClient(c).checkLocationSettings(req)
+                .addOnSuccessListener { if (cont.isActive) cont.resume(null) }
+                .addOnFailureListener { e ->
+                    val r = (e as? com.google.android.gms.common.api.ResolvableApiException)?.let { androidx.activity.result.IntentSenderRequest.Builder(it.resolution).build() }
+                    if (cont.isActive) cont.resume(r)
+                }
+        } catch (e: Exception) { if (cont.isActive) cont.resume(null) }
+    }
+    /** The same precision classes the website uses. */
+    private fun precisionOf(acc: Float) = when { acc <= 50f -> "precise"; acc <= 500f -> "approximate"; else -> "rough" }
+    private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private fun valid(l: android.location.Location?): Boolean {
         if (l == null) return false
         val mock = if (android.os.Build.VERSION.SDK_INT >= 31) l.isMock else @Suppress("DEPRECATION") l.isFromMockProvider
         return !mock && l.accuracy in 0f..MAX_ACC_M && Math.abs(l.latitude) <= 90 && Math.abs(l.longitude) <= 180 && !(l.latitude == 0.0 && l.longitude == 0.0)
     }
 
-    /** Called every time the app comes to the front. Shows a recent stored reading at once, then takes one fresh reading. */
+    /**
+     * Called every time the app comes to the front and every time Home opens.
+     * Shows a recent stored reading at once, then a quick fix, then a fresh precise GPS fix. Only one reading runs at a time.
+     */
     suspend fun onForeground(c: Context, session: Session, force: Boolean = false) {
         load(c)
         if (!LocationSync.granted(c)) { status.value = "denied"; return }
         if (!LocationSync.servicesOn(c)) { status.value = "off"; return }
         val now = System.currentTimeMillis()
-        if (!force && now - lastFresh < MIN_GAP_MS && device.value != null) return
-        status.value = "locating"
-        val cached = lastKnown(c)
-        if (valid(cached) && now - cached!!.time < CACHE_OK_MS && device.value == null) accept(c, session, cached, false)
-        val precise = androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        val fresh = current(c, precise)
-        lastFresh = System.currentTimeMillis()
-        if (valid(fresh)) { accept(c, session, fresh!!, true); status.value = "ready" }
-        else status.value = if (device.value != null) "ready" else "unavailable"
+        if (!force && now - lastFresh < MIN_GAP_MS && device.value?.fresh == true) return
+        if (!busy.compareAndSet(false, true)) return
+        try {
+            status.value = "locating"
+            val cached = lastKnown(c)
+            if (valid(cached) && now - cached!!.time < CACHE_OK_MS && (device.value == null || device.value?.fresh != true)) accept(c, session, cached, false)
+            val precise = androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            // 1) a quick fix (Wi-Fi / mobile network, a few seconds), shown straight away
+            val quick = current(c, false, false, 6_000)
+            if (valid(quick)) accept(c, session, quick!!, true)
+            // 2) a brand-new GPS fix for the exact place
+            val fresh = if (precise) current(c, true, true, 25_000) else null
+            lastFresh = System.currentTimeMillis()
+            if (valid(fresh) && (!valid(quick) || fresh!!.accuracy <= quick!!.accuracy)) accept(c, session, fresh!!, true)
+            status.value = if (device.value?.fresh == true || valid(fresh) || valid(quick)) "ready" else if (device.value != null) "ready" else "unavailable"
+        } finally { busy.set(false) }
     }
 
     private suspend fun accept(c: Context, session: Session, l: android.location.Location, fresh: Boolean) {
@@ -144,7 +178,8 @@ object LocationContext {
         val moved = prev == null || metres(prev.lat, prev.lng, l.latitude, l.longitude) > MOVE_M
         device.value = DeviceFix(l.latitude, l.longitude, l.accuracy, l.time, fresh)
         prefs(c).edit().putFloat("dlat", l.latitude.toFloat()).putFloat("dlng", l.longitude.toFloat()).putFloat("dacc", l.accuracy).putLong("dt", l.time).apply()
-        if (!moved && place.value != null) return
+        // Look the place up again when the phone moved, or when this reading is sharper than the one the place was worked out from.
+        if (!moved && place.value != null && place.value!!.precision == precisionOf(l.accuracy)) return
         val before = place.value
         online { Api.request("POST", "/geo/resolve", JSONObject().put("lat", l.latitude).put("lng", l.longitude).put("accuracy", l.accuracy.toDouble())) }
             .onSuccess { r -> r.optJSONObject("place")?.let { p -> place.value = placeOf(p); prefs(c).edit().putString("place", p.toString()).apply() } }

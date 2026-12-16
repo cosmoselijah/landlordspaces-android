@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.animation.core.*
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -227,6 +228,29 @@ fun MarketHome(
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) { load(); ctx.say("Updating your location") }
         else askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
+    // v3.12.0: Home finds the phone's location by itself as soon as it opens; no tap needed.
+    val turnOn = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        if (r.resultCode == android.app.Activity.RESULT_OK) scope.launch { LocationContext.onForeground(ctx, repo.session, force = true) }
+    }
+    val askAuto = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (r.values.any { it }) scope.launch {
+            if (!LocationSync.servicesOn(ctx)) LocationContext.turnOnRequest(ctx)?.let { turnOn.launch(it) }
+            LocationContext.onForeground(ctx, repo.session, force = true)
+        }
+    }
+    val detect: (Boolean) -> Unit = { force ->
+        scope.launch {
+            when {
+                !LocationSync.granted(ctx) -> askAuto.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                !LocationSync.servicesOn(ctx) -> { val r = LocationContext.turnOnRequest(ctx); if (r != null) turnOn.launch(r) else LocationContext.onForeground(ctx, repo.session, force) }
+                else -> LocationContext.onForeground(ctx, repo.session, force)
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (!HomeAuto.asked) { HomeAuto.asked = true; detect(false) }
+        else if (LocationSync.granted(ctx)) LocationContext.onForeground(ctx, repo.session)
+    }
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val said = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
         if (said.isNotEmpty()) openSearch("", "", said)
@@ -375,8 +399,15 @@ fun MarketHome(
                 item { HomeSearchBar({ openSearch("", "", "") }, speak, openFilters) }
                 item {
                     HomeLocationCard(if (browse.explore) (browse.flag + " " + browse.label).trim() else placeNow?.label?.ifEmpty { null } ?: place,
-                        if (browse.explore) "Exploring" else when (locStatus) { "locating" -> "Finding your location…"; "denied" -> "Location not allowed"; "off" -> "Location is off"; else -> "Current location" + when (placeNow?.precision) { "approximate" -> " (approximate)"; "rough" -> " (rough)"; else -> "" } },
-                        { switching = true }, { scope.launch { LocationContext.useHere(ctx, repo.session) } })
+                        if (browse.explore) "Exploring" else when (locStatus) {
+                            "locating" -> "Detecting your location"
+                            "denied" -> "Location not allowed · tap ◎ to allow"
+                            "off" -> "Location is off · tap ◎ to turn on"
+                            "unavailable" -> "Couldn't get a GPS fix · tap ◎ to retry"
+                            else -> "Current location" + (device?.takeIf { it.fresh }?.let { d -> " · within " + (if (d.accuracy < 1000) "${d.accuracy.toInt().coerceAtLeast(1)} m" else "%.1f km".format(d.accuracy / 1000)) } ?: "")
+                        },
+                        locStatus == "locating" && !browse.explore,
+                        { switching = true }, { if (browse.explore) scope.launch { LocationContext.useHere(ctx, repo.session) } else detect(true) })
                 }
                 item { PromoBanner(featured, { openSearch("", "", "") }, { openSearch("verified", "", "") }, openSavings, openConnect) }
                 item {
@@ -520,21 +551,43 @@ private fun HomeSearchBar(open: () -> Unit, voice: () -> Unit, filters: () -> Un
 }
 
 @Composable
-private fun HomeLocationCard(place: String, label: String, pick: () -> Unit, gps: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFFF3F6F5)).padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(Icons.Filled.LocationOn, null, Modifier.size(24.dp), tint = Brand.Primary)
+private fun HomeLocationCard(place: String, label: String, locating: Boolean, pick: () -> Unit, gps: () -> Unit) {
+    val pulse = rememberInfiniteTransition(label = "beacon")
+    val wave by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "wave")
+    val glow by pulse.animateFloat(0.55f, 1f, infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow")
+    val spin by pulse.animateFloat(0f, 360f, infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "spin")
+    val dots by pulse.animateFloat(0f, 3.99f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "dots")
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (locating) Color(0xFFE8F5F1) else Color(0xFFF3F6F5)).padding(start = 8.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The beacon: two rings spreading out from the pin while the phone is finding its position.
+        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+            if (locating) {
+                listOf(wave, (wave + 0.5f) % 1f).forEach { w ->
+                    Box(Modifier.size(40.dp).graphicsLayer { scaleX = 0.35f + w * 0.75f; scaleY = 0.35f + w * 0.75f; alpha = (1f - w) * 0.55f }
+                        .clip(CircleShape).background(Brand.Primary))
+                }
+                Box(Modifier.size(26.dp).graphicsLayer { alpha = glow }.clip(CircleShape).background(Color(0x332DD4BF)))
+            }
+            Icon(Icons.Filled.LocationOn, null, Modifier.size(24.dp).graphicsLayer { if (locating) { scaleX = 0.92f + glow * 0.12f; scaleY = 0.92f + glow * 0.12f } },
+                tint = if (locating) Color(0xFF0D9488) else Brand.Primary)
+        }
         Column(Modifier.weight(1f).clickable(onClickLabel = "Choose a location") { pick() }) {
-            Text(label, fontSize = 11.5.sp, color = Glass.Text2)
+            Text(if (locating) label + ".".repeat(dots.toInt()) else label, fontSize = 11.5.sp, color = if (locating) Brand.Primary else Glass.Text2,
+                fontWeight = if (locating) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(place.ifEmpty { "Set your location" }, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(place.ifEmpty { if (locating) "Finding where you are" else "Set your location" }, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(20.dp), tint = Brand.Ink)
             }
         }
-        Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Use my GPS location") { gps() }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.MyLocation, "Use my GPS location", Modifier.size(21.dp), tint = Brand.Primary) }
+        Box(Modifier.size(40.dp).clip(CircleShape).background(if (locating) Brand.Primary.copy(alpha = 0.12f) else Color.Transparent).clickable(onClickLabel = "Use my GPS location") { gps() }, contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.MyLocation, "Use my GPS location", Modifier.size(21.dp).graphicsLayer { if (locating) { rotationZ = spin; alpha = glow } }, tint = Brand.Primary)
+        }
         Text("Change", color = Brand.Primary, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { pick() }.padding(horizontal = 8.dp, vertical = 8.dp))
     }
 }
+
+/** Home asks for location by itself once per app run (the Android permission dialog shows only if it was never answered). */
+internal object HomeAuto { @Volatile var asked = false }
 
 private class Campaign(val title: String, val cta: String, val go: () -> Unit)
 

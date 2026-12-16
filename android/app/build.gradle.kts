@@ -17,8 +17,8 @@ android {
         applicationId = "com.landlordspaces.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 44
-        versionName = "3.11.0"
+        versionCode = 45
+        versionName = "3.12.0"
         // Google Navigation SDK key: from the MAPS_API_KEY repository secret at build time, never stored in the code.
         val mapsKey = System.getenv("MAPS_API_KEY") ?: ""
         manifestPlaceholders["MAPS_API_KEY"] = mapsKey
@@ -93,5 +93,5 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.43.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
-    implementation("com.google.android.gms:play-services-location:21.3.0") // Fused Location Provider: one reading when the app opens, never in the background // Wallet Scan: Google's camera QR scanner (asks for the camera itself)
+    implementation("com.google.android.gms:play-services-location:21.3.0") // Fused Location Provider: readings only while the app is open, never in the background
 }
