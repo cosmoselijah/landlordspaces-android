@@ -130,7 +130,7 @@ fun StorageScreen(repo: Repo, onBack: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Legend(Brand.Primary, "Saved data " + mb(maxOf(dataTotal, dbFile))); Legend(Color(0xFFF59E0B), "Photos " + mb(photos))
                     }
-                    Text("Kept in the app's own storage, which other apps cannot read. Signing out deletes it. Your wallet, payments and balances are never shown from a saved copy: they always come live from Landlordspaces.", fontSize = 12.5.sp, color = Glass.Text2, lineHeight = 18.sp)
+                    Text("Kept in the app's own storage, which other apps cannot read. Signing out deletes your saved data (photos of public listings stay until you clear them). Your wallet, payments and balances are never shown from a saved copy: they always come live from Landlordspaces.", fontSize = 12.5.sp, color = Glass.Text2, lineHeight = 18.sp)
                 }
             }
             if (notice.isNotEmpty()) item { SolidPanel(Modifier.fillMaxWidth(), 12.dp) { Text(notice, color = Brand.PrimaryDark, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold) } }
