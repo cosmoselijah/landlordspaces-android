@@ -160,6 +160,7 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var info by remember { mutableStateOf(notice) }
+    var resetFor by remember { mutableStateOf<String?>(null) } // v3.16.0: reset with the emailed code
     var offerBio by remember { mutableStateOf(false) }
 
     LaunchedEffect(linkCode) {
@@ -219,7 +220,7 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
         if (!validEmail(email.trim())) { error = "Enter your email address above, then tap Forgot password."; return }
         scope.launch {
             online { Api.request("POST", "/auth/forgot", JSONObject().put("email", email.trim())) }
-                .onSuccess { info = it.optString("message", "If that address has an account, a reset link is on its way to your email.") }
+                .onSuccess { info = it.optString("message", "If that address has an account, we emailed it a code and a reset link."); resetFor = email.trim() }
                 .onFailure { error = friendly(it) }
         }
     }
@@ -233,6 +234,7 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
         )
     }
 
+    resetFor?.let { em -> ResetCodeSheet(em) { msg -> resetFor = null; if (msg.isNotEmpty()) { info = msg; error = "" } } }
     Column(Modifier.fillMaxSize().background(Brand.Deep)) {
         AuthHeader { if (challenge != null) { challenge = null; code = ""; error = "" } else onBack() }
         Column(

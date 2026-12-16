@@ -151,6 +151,14 @@ fun App(session: Session, link: MutableState<String?>) {
         }
     }
     var gateOk by remember { mutableStateOf(LocGate.ok(context)) }
+    // v3.16.0: an unverified email is confirmed with a code first (once per app run; "Later" keeps the app usable)
+    var emailAsk by remember { mutableStateOf(false) }
+    LaunchedEffect(phase) {
+        if (phase == "main" && !EmailGate.asked) {
+            EmailGate.asked = true
+            online { session.fresh("GET", "/auth/email/status") }.onSuccess { if (!it.optBoolean("verified", true)) emailAsk = true }
+        }
+    }
     // Fingerprint sign-in: after 5 minutes in the background the app asks for the fingerprint again.
     val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     DisposableEffect(owner) {
@@ -172,8 +180,9 @@ fun App(session: Session, link: MutableState<String?>) {
             "bio" -> BiometricGate(onUnlocked = { Launch.signedIn = true; phase = "main" }, onPassword = { phase = "auth" })
             "auth" -> AuthScreen(session, startRegister = false, onDone = { Launch.signedIn = true; Launch.notice = ""; phase = "main" }, onBack = { phase = "intro" }, notice = Launch.notice)
             // v3.13.0: location first. Until it is allowed and switched on, the member sees only the location step (or signs out).
-            else -> if (!gateOk) LocationGate(session, onSignOut = { session.signOut(); Alerts.stop(context); Push.forget(context); Drafts.clearAll(context); Launch.signedIn = false; Launch.notice = ""; phase = "auth" }) { gateOk = true }
-                else MainShell(session, link) { Drafts.clearAll(context); Launch.signedIn = false; Launch.notice = ""; phase = "auth" }
+            else -> if (emailAsk) EmailVerifyScreen(session, { emailAsk = false }, { emailAsk = false })
+                else if (!gateOk) LocationGate(session, onSignOut = { session.signOut(); Alerts.stop(context); Push.forget(context); Drafts.clearAll(context); Launch.signedIn = false; Launch.notice = ""; phase = "auth" }) { gateOk = true }
+                else MainShell(session, link) { Drafts.clearAll(context); EmailGate.asked = false; Launch.signedIn = false; Launch.notice = ""; phase = "auth" }
         }
         if (film) IntroFilm { film = false; Launch.played = true; context.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).edit().putBoolean("film_seen", true).apply() }
     }
@@ -281,6 +290,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             p == "app:prefs" -> push(PrefsRoute)
             p == "app:referral" || p == "/referral" || p.startsWith("/referral/") -> push(ReferralRoute)
             p == "app:storage" -> push(StorageRoute)
+            p == "app:verify-email" || p.startsWith("/verify-email") && !p.startsWith("/verify-email/") -> push(EmailVerifyRoute)
             p == "app:locations" -> push(MyLocationsRoute)
             p.startsWith("app:loc:") -> p.removePrefix("app:loc:").toIntOrNull()?.let { push(LocationRoute(it)) }
             Regex("^/account/listings/(\\d+)/location$").matches(p) -> push(LocationRoute(p.split("/")[3].toInt()))
@@ -428,6 +438,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 is GuideRoute -> GuideScreen(repo, s.slug, { pop() })
                 ReferralRoute -> ReferralScreen(repo, { pop() })
                 StorageRoute -> StorageScreen(repo, { pop() })
+                EmailVerifyRoute -> EmailVerifyScreen(repo.session, { pop() }, { pop() })
             }
         }
     }
