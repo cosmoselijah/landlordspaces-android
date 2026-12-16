@@ -127,7 +127,7 @@ jobs:
         run: |
           for attempt in 1 2 3 4; do
             gradle --no-daemon :app:testDebugUnitTest --tests 'com.landlordspaces.app.ScreenShots' 2>&1 | tee "$RUNNER_TEMP/t.log" || true
-            grep -q 'status code 429\|Too Many Requests' "$RUNNER_TEMP/t.log" || break
+            grep -q 'status code 429\|Too Many Requests\|classMethod FAILED' "$RUNNER_TEMP/t.log" || break
             echo "Maven Central busy (attempt $attempt); waiting"; sleep $((attempt * 120))
           done
           ls -la app/build/shots || true
