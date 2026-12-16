@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.PinDrop
 import androidx.compose.material.icons.outlined.CardGiftcard
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Notifications
@@ -92,6 +93,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         enableEdgeToEdge()
         val session = Session(this)
         appSession = session
+        PhoneStorage.install(this) // the app's photo store on the phone (v3.14.0)
         LocationContext.load(this)
         pendingLink.value = linkPath(intent)
         setContent { LsTheme { App(session, pendingLink) } }
@@ -273,6 +275,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             p.startsWith("app:mortgage") -> { val a = p.substringAfter("?", "").split("&"); push(MortgageRoute(a.getOrNull(0)?.toDoubleOrNull() ?: 0.0, a.getOrNull(1) ?: "")) }
             p == "app:prefs" -> push(PrefsRoute)
             p == "app:referral" || p == "/referral" || p.startsWith("/referral/") -> push(ReferralRoute)
+            p == "app:storage" -> push(StorageRoute)
             p == "app:locations" -> push(MyLocationsRoute)
             p.startsWith("app:loc:") -> p.removePrefix("app:loc:").toIntOrNull()?.let { push(LocationRoute(it)) }
             Regex("^/account/listings/(\\d+)/location$").matches(p) -> push(LocationRoute(p.split("/")[3].toInt()))
@@ -333,6 +336,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         SideLink(Icons.Outlined.Translate, "Language & currency") { push(PrefsRoute) },
         SideLink(Icons.Outlined.PinDrop, "Map pins & location") { push(MyLocationsRoute) },
         SideLink(Icons.Outlined.CardGiftcard, "Referral") { push(ReferralRoute) },
+        SideLink(Icons.Outlined.Storage, "Storage and data") { push(StorageRoute) },
         SideLink(Icons.Outlined.Architecture, "Studio (Floor Plan)") { openWeb("Floor Plan Studio", "/account/studio") },
         SideLink(Icons.Outlined.Notifications, "Notifications", unreadNotes) { push(NotificationsRoute) },
         SideLink(Icons.Outlined.Insights, "Reports & Analytics") { openWeb("Property Analytics", "/account/analytics") },
@@ -418,6 +422,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 is PersonRoute -> PersonScreen(repo, s.id, { pop() }, openListing)
                 is GuideRoute -> GuideScreen(repo, s.slug, { pop() })
                 ReferralRoute -> ReferralScreen(repo, { pop() })
+                StorageRoute -> StorageScreen(repo, { pop() })
             }
         }
     }

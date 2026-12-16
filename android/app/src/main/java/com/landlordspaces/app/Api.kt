@@ -142,25 +142,16 @@ object Api {
 class Session(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("ls_session", Context.MODE_PRIVATE)
 
-    private val cacheStore = context.applicationContext.getSharedPreferences("ls_cache", Context.MODE_PRIVATE)
+    /** v3.14.0: saved copies live in the app's own database on the phone (LocalStore), with no fixed number of screens. */
+    private val store = LocalStore.of(context)
     /** True while a screen is showing the phone's saved copy because there is no connection. */
     var offline by mutableStateOf(false)
 
-    fun cachePut(k: String, v: String) {
-        try {
-            val e = cacheStore.edit().putString(k, v)
-            if (k.startsWith("g:")) {
-                // Keep only the 40 most recent reads so the saved copies never grow without limit.
-                val idx = (cacheStore.getString("idx", "") ?: "").split("\n").filter { it.isNotEmpty() && it != k }.toMutableList()
-                idx.add(k)
-                while (idx.size > 40) e.remove(idx.removeAt(0))
-                e.putString("idx", idx.joinToString("\n"))
-            }
-            e.apply()
-        } catch (ex: Exception) { }
-    }
-    fun cacheGet(k: String): String? = cacheStore.getString(k, null)
-    fun cacheClear() { cacheStore.edit().clear().apply() }
+    fun cachePut(k: String, v: String) { if (v.length < 2_000_000) store.put(k, v) }
+    fun cacheGet(k: String): String? = store.get(k)
+    fun cacheClear() { store.clear() }
+    /** The last copy of a read, for screens that open straight onto it while fresh data loads. */
+    fun peek(path: String): JSONObject? = try { cacheGet("g:$path")?.let { JSONObject(it) } } catch (e: Exception) { null }
 
     // Tokens are encrypted with an Android Keystore key before they touch the disk; a copy lives in memory while the app runs.
     private var memAccess: String? = null
@@ -275,7 +266,7 @@ class Session(context: Context) {
         try {
             val j = fetch()
             val text = j.toString()
-            if (text.length < 400000) cachePut(key, text)
+            cachePut(key, text)
             offline = false
             return j
         } catch (e: ApiError) {

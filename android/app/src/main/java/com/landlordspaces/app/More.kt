@@ -81,10 +81,10 @@ fun TopBar(title: String, onBack: () -> Unit, dark: Boolean = false, action: (@C
 fun SavedScreen(repo: Repo, onBack: () -> Unit, openListing: (Int) -> Unit) {
     StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
-    var rows by remember { mutableStateOf<List<Listing>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    var rows by remember { mutableStateOf(repo.savedCopy()) }
+    var loading by remember { mutableStateOf(rows.isEmpty()) }
     var error by remember { mutableStateOf("") }
-    fun load() { scope.launch { loading = true; error = ""; online { repo.saved() }.onSuccess { rows = it }.onFailure { error = friendly(it) }; loading = false } }
+    fun load() { scope.launch { loading = rows.isEmpty(); error = ""; online { repo.saved() }.onSuccess { rows = it }.onFailure { error = friendly(it) }; loading = false } }
     LaunchedEffect(Unit) { load() }
     Column(Modifier.fillMaxSize().background(Brand.Bg)) {
         TopBar("Saved Properties", onBack)
@@ -105,10 +105,10 @@ fun SavedScreen(repo: Repo, onBack: () -> Unit, openListing: (Int) -> Unit) {
 fun NotificationsScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit) {
     StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
-    var rows by remember { mutableStateOf<List<Notice>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    var rows by remember { mutableStateOf(repo.notificationsCopy()) }
+    var loading by remember { mutableStateOf(rows.isEmpty()) }
     var error by remember { mutableStateOf("") }
-    fun load() { scope.launch { loading = true; error = ""; online { repo.notifications() }.onSuccess { rows = it }.onFailure { error = friendly(it) }; loading = false } }
+    fun load() { scope.launch { loading = rows.isEmpty(); error = ""; online { repo.notifications() }.onSuccess { rows = it }.onFailure { error = friendly(it) }; loading = false } }
     LaunchedEffect(Unit) { load() }
     Column(Modifier.fillMaxSize().background(Brand.Bg)) {
         TopBar("Notifications", onBack, action = {

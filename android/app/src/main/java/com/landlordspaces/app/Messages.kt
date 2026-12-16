@@ -101,8 +101,8 @@ fun MessagesScreen(
     StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
-    var convos by remember { mutableStateOf<List<Convo>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    var convos by remember { mutableStateOf(repo.conversationsCopy()) }
+    var loading by remember { mutableStateOf(convos.isEmpty()) }
     var error by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("all") }
     var query by remember { mutableStateOf("") }
@@ -112,7 +112,7 @@ fun MessagesScreen(
 
     fun load(quiet: Boolean = false) {
         scope.launch {
-            if (!quiet) { loading = true; error = "" }
+            if (!quiet) { loading = convos.isEmpty(); error = "" }
             online { repo.conversations() }.onSuccess { convos = it; error = "" }.onFailure { if (!quiet) error = friendly(it) }
             loading = false
         }
@@ -255,8 +255,8 @@ fun ChatScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -> Un
     StatusBar(darkBackground = false)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var info by remember(id) { mutableStateOf<Repo.ChatInfo?>(null) }
-    var loading by remember(id) { mutableStateOf(true) }
+    var info by remember(id) { mutableStateOf(repo.chatCopy(id)) }
+    var loading by remember(id) { mutableStateOf(info == null) }
     var error by remember(id) { mutableStateOf("") }
     var text by remember(id) { mutableStateOf("") }
     var sending by remember(id) { mutableStateOf(false) }

@@ -339,12 +339,12 @@ private fun Modifier.verticalScroll2(): Modifier = this.then(Modifier.verticalSc
 fun SavedGlass(repo: Repo, wide: Boolean, openListing: (Int) -> Unit, openSearch: () -> Unit) {
     StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
-    var rows by remember { mutableStateOf<List<Listing>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    var rows by remember { mutableStateOf(repo.savedCopy()) }
+    var loading by remember { mutableStateOf(rows.isEmpty()) }
     var error by remember { mutableStateOf("") }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var offlineCopy by remember { mutableStateOf(false) }
-    fun load() { scope.launch { loading = true; error = ""; online { repo.saved() }.onSuccess { rows = it; offlineCopy = repo.session.offline; if (!repo.session.offline) OfflineSaved.keep(ctx, repo, it) }.onFailure { error = friendly(it) }; loading = false } }
+    fun load() { scope.launch { loading = rows.isEmpty(); error = ""; online { repo.saved() }.onSuccess { rows = it; offlineCopy = repo.session.offline; if (!repo.session.offline) OfflineSaved.keep(ctx, repo, it) }.onFailure { error = friendly(it) }; loading = false } }
     LaunchedEffect(Unit) { load() }
     fun unsave(l: Listing) { rows = rows.filter { it.id != l.id }; scope.launch { online { repo.toggleSave(l.id) } } }
     Box(Modifier.fillMaxSize().glassBackground()) {
@@ -370,8 +370,8 @@ fun SavedGlass(repo: Repo, wide: Boolean, openListing: (Int) -> Unit, openSearch
 fun MessagesGlass(repo: Repo, wide: Boolean, openChat: (Int) -> Unit) {
     StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
-    var rows by remember { mutableStateOf<List<Convo>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    var rows by remember { mutableStateOf(repo.conversationsCopy()) }
+    var loading by remember { mutableStateOf(rows.isEmpty()) }
     var error by remember { mutableStateOf("") }
     var unreadOnly by rememberSaveable { mutableStateOf(false) }
     fun load() { scope.launch { loading = rows.isEmpty(); error = ""; online { repo.conversations() }.onSuccess { rows = it }.onFailure { if (rows.isEmpty()) error = friendly(it) }; loading = false } }
@@ -502,6 +502,7 @@ fun ProfileGlass(
             ProfileRow(Icons.Outlined.Translate, "Country, language & currency", { openWeb("Language & currency", "app:prefs") })
             ProfileRow(Icons.Outlined.PinDrop, "Map pins & location checks", { openWeb("Map pins", "app:locations") })
             ProfileRow(Icons.Outlined.CardGiftcard, "Referral", { openWeb("Referral", "app:referral") })
+            ProfileRow(Icons.Outlined.Storage, "Storage and data", { openWeb("Storage and data", "app:storage") })
             ProfileRow(Icons.Outlined.FavoriteBorder, "Saved properties", openSaved)
         }
     }

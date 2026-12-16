@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SquareFoot
 import androidx.compose.material.icons.outlined.Verified
@@ -132,6 +133,10 @@ fun DetailGlass(
                 Row(Modifier.fillMaxWidth().then(if (wide) Modifier else Modifier.statusBarsPadding()).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back", onBack, night = true)
                     Spacer(Modifier.weight(1f))
+                    GlassIconButton(Icons.Outlined.Download, "Save photo to phone", {
+                        val url = photos.getOrNull(pager.currentPage) ?: ""
+                        if (url.isNotEmpty()) scope.launch { android.widget.Toast.makeText(ctx, PhoneStorage.savePhoto(ctx, url, l.title), android.widget.Toast.LENGTH_SHORT).show() }
+                    }, night = true)
                     GlassIconButton(Icons.Outlined.Share, "Share", {
                         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, l.title + "\n" + SITE + x.url), "Share property"))
                     }, night = true)

@@ -117,8 +117,13 @@ class Repo(val session: Session) {
         val name: String, val avatar: String, val verified: Boolean, val otherId: Int,
         val propId: Int, val propTitle: String, val propSlug: String, val propPrice: String, val propCover: String, val msgs: List<Msg>,
     )
-    fun chat(id: Int): ChatInfo {
-        val j = session.call("GET", "/conversations/$id")
+    fun chat(id: Int): ChatInfo = chatFrom(session.call("GET", "/conversations/$id"))
+    // v3.14.0: the last copy kept on the phone, so screens open straight onto it (like WhatsApp) while fresh data loads.
+    fun chatCopy(id: Int): ChatInfo? = try { session.peek("/conversations/$id")?.let { chatFrom(it) } } catch (e: Exception) { null }
+    fun savedCopy(): List<Listing> = try { session.peek("/saved")?.optJSONArray("listings").objects().map { Listing.from(it) } } catch (e: Exception) { emptyList() }
+    fun conversationsCopy(): List<Convo> = try { session.peek("/conversations")?.optJSONArray("conversations").objects().map { Convo.from(it) } } catch (e: Exception) { emptyList() }
+    fun notificationsCopy(): List<Notice> = try { session.peek("/notifications")?.optJSONArray("notifications").objects().map { Notice.from(it) } } catch (e: Exception) { emptyList() }
+    private fun chatFrom(j: JSONObject): ChatInfo {
         val c = j.getJSONObject("conversation")
         val o = c.optJSONObject("other") ?: JSONObject()
         val p = c.optJSONObject("property")
