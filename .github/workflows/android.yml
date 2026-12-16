@@ -131,6 +131,13 @@ jobs:
             echo "Maven Central busy (attempt $attempt); waiting"; sleep $((attempt * 120))
           done
           ls -la app/build/shots || true
+      - name: Print small copies (design review reads them from the log)
+        run: |
+          cd app/build/shots 2>/dev/null || exit 0
+          for f in *.png; do
+            convert "$f" -resize 480x -quality 72 "/tmp/${f%.png}.jpg" 2>/dev/null || continue
+            base64 -w 60000 "/tmp/${f%.png}.jpg" | sed "s/^/SHOT ${f%.png} /"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
