@@ -437,7 +437,7 @@ fun MarketHome(
 
 @Composable
 private fun HeaderIcon(icon: ImageVector, label: String, count: Int, dot: Boolean, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFF3F6F5)).clickable(onClickLabel = label) { onClick() }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFF3F6F5)).clickable(onClickLabel = label) { onClick() }, contentAlignment = Alignment.Center) {
         Icon(icon, label, Modifier.size(22.dp), tint = Brand.Ink)
         if (count > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).defaultMinSize(19.dp, 19.dp).clip(CircleShape).background(Color(0xFFDC2626)).border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
             Text(if (count > 99) "99+" else "$count", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp))
@@ -450,16 +450,16 @@ private fun HeaderIcon(icon: ImageVector, label: String, count: Int, dot: Boolea
 private fun HomeHeader(msgs: Int, unread: Int, avatar: String, name: String, openMessages: () -> Unit, openNotifications: () -> Unit, openProfile: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LsLogo(46.dp)
+            LsLogo(42.dp)
             Column {
-                LsWordmark(20.sp, Brand.Ink)
-                Text("Find, list, rent and buy property you can trust.", fontSize = 10.5.sp, color = Glass.Text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                LsWordmark(19.sp, Brand.Ink)
+                Text("Find, list, rent and buy property you can trust.", fontSize = 9.5.sp, lineHeight = 12.sp, color = Glass.Text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         HeaderIcon(Icons.Outlined.ChatBubbleOutline, "Messages", msgs, false, openMessages)
         HeaderIcon(Icons.Outlined.Notifications, "Notifications", unread, false, openNotifications)
-        Box(Modifier.size(44.dp).clip(CircleShape).border(2.dp, Brand.MintSoft, CircleShape).clickable(onClickLabel = "Profile") { openProfile() }, contentAlignment = Alignment.Center) {
-            Avatar(avatar, name, 44.dp)
+        Box(Modifier.size(40.dp).clip(CircleShape).border(2.dp, Brand.MintSoft, CircleShape).clickable(onClickLabel = "Profile") { openProfile() }, contentAlignment = Alignment.Center) {
+            Avatar(avatar, name, 40.dp)
         }
     }
 }

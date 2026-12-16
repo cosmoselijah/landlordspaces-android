@@ -216,7 +216,7 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
             Row(Modifier.weight(1f).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Outlined.Search, null, Modifier.size(21.dp), tint = Brand.Primary)
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text("Search properties, locations, agents...", color = Glass.Text2, fontSize = 14.sp, maxLines = 1)
+                    if (query.isEmpty()) Text("Properties, places, agents…", color = Glass.Text2, fontSize = 14.sp, maxLines = 1)
                     BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = Glass.Text, fontSize = 14.5.sp), cursorBrush = SolidColor(Glass.Mint),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { submit() }),
                         modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused })
