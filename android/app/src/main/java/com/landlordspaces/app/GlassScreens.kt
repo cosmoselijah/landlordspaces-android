@@ -67,6 +67,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -173,6 +174,7 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
         if (baths > 0) b.append("&bathrooms=").append(baths)
         minPrice.toLongOrNull()?.let { b.append("&min_price=").append(it) }
         maxPrice.toLongOrNull()?.let { b.append("&max_price=").append(it) }
+        if (city.isEmpty()) b.append(LocationContext.scopeQuery()) // the place being explored (shared with Home and Map)
         return b.toString()
     }
     val activeFilters = listOf(type.isNotEmpty(), verifiedOnly, beds > 0, baths > 0, minPrice.isNotEmpty(), maxPrice.isNotEmpty(), city.isNotEmpty()).count { it }
@@ -187,7 +189,10 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
     }
     fun submit() { RecentSearches.add(ctx, query); recent = RecentSearches.all(ctx); focus.clearFocus(); focused = false; search(1) }
     LaunchedEffect(Unit) { online { repo.meta() }.onSuccess { types = it.second } }
-    LaunchedEffect(market, type, sort, verifiedOnly, city) { search(1) }
+    val locVersion by LocationContext.version.collectAsState()
+    val browse by LocationContext.browse.collectAsState()
+    var switching by remember { mutableStateOf(false) }
+    LaunchedEffect(market, type, sort, verifiedOnly, city, locVersion) { search(1) }
     LaunchedEffect(query) {
         if (query.trim().length < 2) { suggest = null; return@LaunchedEffect }
         delay(280)
@@ -234,6 +239,7 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("" to "All", "sell" to "For sale", "rent" to "To rent").forEach { (k, t) -> GChip(t, market == k) { market = k } }
             GChip("Verified", verifiedOnly) { verifiedOnly = !verifiedOnly }
+            GChip("📍 " + (if (browse.explore) browse.label.substringBefore(",") else "Near me"), browse.explore) { switching = true }
             GChip("Map", false) { openMap() }
             if (city.isNotEmpty()) GChip("$city  ✕", true) { city = "" }
         }
@@ -279,6 +285,7 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
             start = { Column(Modifier.fillMaxSize().verticalScroll2(), verticalArrangement = Arrangement.spacedBy(14.dp)) { GlassTitle("Search"); field(); if (focused) suggestions() else quick() } },
             end = { results(Modifier.fillMaxSize(), 220) })
     }
+    if (switching) CountrySwitcher(repo.session) { switching = false }
     if (sheet) ModalBottomSheet(onDismissRequest = { sheet = false }, containerColor = Color.White) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

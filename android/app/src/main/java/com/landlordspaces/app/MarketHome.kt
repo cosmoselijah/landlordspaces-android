@@ -158,8 +158,16 @@ fun MarketHome(
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var point by remember { mutableStateOf(LocationSync.areaPoint(ctx) ?: lastKnownPoint(ctx)) }
-    val featuredPath = "/listings?page=1&per=12&sort=relevance"
-    val nearPath = point.let { p -> if (p != null) "/listings?near=" + p.first + "," + p.second else "/listings?page=1&per=12&sort=newest" }
+    // v3.11.0: Home follows the shared location state (Near me, or the place being explored).
+    val version by LocationContext.version.collectAsState()
+    val browse by LocationContext.browse.collectAsState()
+    val device by LocationContext.device.collectAsState()
+    val placeNow by LocationContext.place.collectAsState()
+    val locStatus by LocationContext.status.collectAsState()
+    var switching by remember { mutableStateOf(false) }
+    val scopeQ = remember(version, browse) { LocationContext.scopeQuery() }
+    val featuredPath = "/listings?page=1&per=12&sort=relevance$scopeQ"
+    val nearPath = if (browse.explore) "/listings?page=1&per=12&sort=newest$scopeQ" else (device?.let { d -> Pair(d.lat, d.lng) } ?: point).let { p -> if (p != null) "/listings?near=" + p.first + "," + p.second else "/listings?page=1&per=12&sort=newest" }
     fun fromCache(path: String): List<Listing> = try { repo.session.cacheGet("hm:$path")?.let { JSONObject(it).optJSONArray("listings").objects().map { o -> Listing.from(o) } } ?: emptyList() } catch (e: Exception) { emptyList() }
     var featured by remember { mutableStateOf(fromCache(featuredPath)) }
     var near by remember(nearPath) { mutableStateOf(fromCache(nearPath)) }
@@ -171,7 +179,7 @@ fun MarketHome(
     var loading by remember { mutableStateOf(featured.isEmpty() && near.isEmpty()) }
     var error by remember { mutableStateOf("") }
     var more by remember { mutableStateOf(false) }
-    val verifiedPath = "/listings?page=1&per=10&verified=1&sort=newest"
+    val verifiedPath = "/listings?page=1&per=10&verified=1&sort=newest$scopeQ"
     var verified by remember { mutableStateOf(fromCache(verifiedPath)) }
     var me by remember { mutableStateOf(repo.session.cacheGet("hm:me") ?: "") }
     var feed by remember { mutableStateOf(repo.session.cacheGet("hm:feed")?.let { try { JSONObject(it) } catch (e: Exception) { null } }) }
@@ -205,6 +213,7 @@ fun MarketHome(
         loadPlace()
     }
     LaunchedEffect(Unit) { load() }
+    LaunchedEffect(version) { if (version > 0) { featured = fromCache(featuredPath); verified = fromCache(verifiedPath); load() } }
     LaunchedEffect(nearPath) { online { fetch(nearPath) }.onSuccess { near = it; error = "" }.onFailure { if (featured.isEmpty() && near.isEmpty()) error = friendly(it) } }
     fun toggle(l: Listing) {
         l.saved = !l.saved; featured = featured.toList(); near = near.toList(); verified = verified.toList()
@@ -364,7 +373,11 @@ fun MarketHome(
                 item { Box(Modifier.statusBarsPadding()) { HomeHeader(msgs, unread, avatar, me.ifEmpty { repo.session.name }, openMessages, openNotifications, openProfile) } }
                 item { Welcome(me.ifEmpty { repo.session.name }) }
                 item { HomeSearchBar({ openSearch("", "", "") }, speak, openFilters) }
-                item { HomeLocationCard(place, if (LocationSync.areaKind(ctx) == "preferred") "Chosen location" else if (point != null) "Current location" else "Your location", { picking = true }, locate) }
+                item {
+                    HomeLocationCard(if (browse.explore) (browse.flag + " " + browse.label).trim() else placeNow?.label?.ifEmpty { null } ?: place,
+                        if (browse.explore) "Exploring" else when (locStatus) { "locating" -> "Finding your location…"; "denied" -> "Location not allowed"; "off" -> "Location is off"; else -> "Current location" + when (placeNow?.precision) { "approximate" -> " (approximate)"; "rough" -> " (rough)"; else -> "" } },
+                        { switching = true }, { scope.launch { LocationContext.useHere(ctx, repo.session) } })
+                }
                 item { PromoBanner(featured, { openSearch("", "", "") }, { openSearch("verified", "", "") }, openSavings, openConnect) }
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -386,16 +399,18 @@ fun MarketHome(
                 // v3.9.0: the long home page. Every section is real website data and hides itself when it has nothing to show.
                 item { ActivityStrip(msgs, unread, saved, myListings, openMessages, openNotifications, openSaved, openListProperty) }
                 feed?.optJSONObject("market")?.let { m -> item { MarketSnapshot(m, { openSearch("", "", "") }, { openSearch("rent", "", "") }, { openSearch("sell", "", "") }, openWanted) } }
-                item { ListingRail(repo, "New this week", "/listings?page=1&per=10&sort=newest&new_days=7", "See all", { openSearch("", "", "") }, openListing) }
+                item { ListingRail(repo, "New this week", "/listings?page=1&per=10&sort=newest&new_days=7$scopeQ", "See all", { openSearch("", "", "") }, openListing) }
+                item { ServicesNear(repo, browse, device, placeNow, version, openConnect) }
+                item { PeopleIn(repo, browse, placeNow, version, openPerson) }
                 if (near.isNotEmpty()) item { StaticRail(nearTitle, near, "Map", openMap, openListing) { toggle(it) } }
-                item { ListingRail(repo, "Price drops", "/listings?page=1&per=10&sort=newest&price_reduced=1", "See all", { openSearch("", "", "") }, openListing) }
-                item { ListingRail(repo, "Homes to rent", "/listings?page=1&per=10&sort=relevance&market=rent", "See all", { openSearch("rent", "", "") }, openListing) }
-                item { ListingRail(repo, "For sale", "/listings?page=1&per=10&sort=relevance&market=sell", "See all", { openSearch("sell", "", "") }, openListing) }
+                item { ListingRail(repo, "Price drops", "/listings?page=1&per=10&sort=newest&price_reduced=1$scopeQ", "See all", { openSearch("", "", "") }, openListing) }
+                item { ListingRail(repo, "Homes to rent", "/listings?page=1&per=10&sort=relevance&market=rent$scopeQ", "See all", { openSearch("rent", "", "") }, openListing) }
+                item { ListingRail(repo, "For sale", "/listings?page=1&per=10&sort=relevance&market=sell$scopeQ", "See all", { openSearch("sell", "", "") }, openListing) }
                 feed?.optJSONArray("areas").objects().takeIf { it.isNotEmpty() }?.let { a -> item { AreasRail(a) { label -> openSearch("", "", label) } } }
-                item { ListingRail(repo, "Land and plots", "/listings?page=1&per=10&sort=newest&cat=land", "See all", { openSearch("", "land", "") }, openListing) }
-                item { ListingRail(repo, "Commercial spaces", "/listings?page=1&per=10&sort=newest&cat=commercial", "See all", { openSearch("", "commercial", "") }, openListing) }
+                item { ListingRail(repo, "Land and plots", "/listings?page=1&per=10&sort=newest&cat=land$scopeQ", "See all", { openSearch("", "land", "") }, openListing) }
+                item { ListingRail(repo, "Commercial spaces", "/listings?page=1&per=10&sort=newest&cat=commercial$scopeQ", "See all", { openSearch("", "commercial", "") }, openListing) }
                 feed?.optJSONArray("listers").objects().takeIf { it.isNotEmpty() }?.let { l -> item { ListersRail(l, openPerson) } }
-                item { ListingRail(repo, "Wanted ads", "/listings?page=1&per=10&sort=newest&market=wanted", "See all", openWanted, openListing) }
+                item { ListingRail(repo, "Wanted ads", "/listings?page=1&per=10&sort=newest&market=wanted$scopeQ", "See all", openWanted, openListing) }
                 item { ServicesGrid(openConnect, openMortgage, openSavings, openWanted, { openWeb("Property valuation", "/tools/valuation") }, openDeals) }
                 feed?.optJSONArray("guides").objects().takeIf { it.isNotEmpty() }?.let { g -> item { GuidesList(g, openGuide) } }
                 item { HomeFooter(openListProperty) }
@@ -440,6 +455,7 @@ fun MarketHome(
         }
     }
 
+    if (switching) CountrySwitcher(repo.session) { switching = false }
     if (picking) AreaPicker(repo.session) { changed -> picking = false; if (changed) { place = LocationSync.area(ctx); point = LocationSync.areaPoint(ctx) ?: lastKnownPoint(ctx); load() } }
     if (more) ModalBottomSheet(onDismissRequest = { more = false }, containerColor = Color.White) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -791,5 +807,61 @@ private fun HomeFooter(list: () -> Unit) {
         }
         LsLogo(34.dp)
         Text("Landlordspaces · version " + BuildConfig.VERSION_NAME, fontSize = 11.5.sp, color = Glass.Text2)
+    }
+}
+
+
+/** Service providers who cover where the person is (or the place they explore), by the areas each provider covers. */
+@Composable
+private fun ServicesNear(repo: Repo, browse: Browse, device: DeviceFix?, place: PlaceInfo?, version: Int, openConnect: () -> Unit) {
+    var rows by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    val path = if (browse.explore) "/services/near?country=" + java.net.URLEncoder.encode(browse.country, "UTF-8") + (if (browse.city.isNotEmpty()) "&city=" + java.net.URLEncoder.encode(browse.city, "UTF-8") else "")
+               else if (device != null) "/services/near?lat=" + device.lat + "&lng=" + device.lng
+               else if (place != null && place.country.isNotEmpty()) "/services/near?country=" + java.net.URLEncoder.encode(place.country, "UTF-8") else ""
+    LaunchedEffect(path, version) { if (path.isNotEmpty()) online { repo.session.open("GET", path) }.onSuccess { rows = it.optJSONArray("providers").objects() } }
+    if (rows.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle(if (browse.explore) "Services in " + browse.label.substringBefore(",") else "Services near you", "All", openConnect)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(rows.take(12), key = { it.optInt("provider_id") }) { p ->
+                Column(Modifier.width(190.dp).glass(RoundedCornerShape(18.dp)).clickable { openConnect() }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(9.dp).clip(CircleShape).background(if (p.optBoolean("available_now")) Brand.Success else Glass.Text2))
+                        Text(p.str("availability"), fontSize = 11.5.sp, color = Glass.Text2)
+                    }
+                    Text(p.str("name"), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(p.optJSONArray("roles").strings().joinToString(", "), fontSize = 12.sp, color = Brand.Primary, maxLines = 1)
+                    Text("Covers " + p.str("covers") + (if (!p.isNull("distance_km")) " · about " + p.optInt("distance_km") + " km" else ""), fontSize = 11.5.sp, color = Glass.Text2, maxLines = 2)
+                }
+            }
+        }
+    }
+}
+
+/** Agents and landlords with live listings in the place being looked at. */
+@Composable
+private fun PeopleIn(repo: Repo, browse: Browse, place: PlaceInfo?, version: Int, openPerson: (Int) -> Unit) {
+    var rows by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    val country = if (browse.explore) browse.country else place?.country ?: ""
+    val city = if (browse.explore) browse.city else place?.city ?: ""
+    val state = if (browse.explore) browse.state else ""
+    LaunchedEffect(country, state, city, version) {
+        if (country.isEmpty()) return@LaunchedEffect
+        val p = "/people/in?country=" + java.net.URLEncoder.encode(country, "UTF-8") + (if (state.isNotEmpty()) "&state=" + java.net.URLEncoder.encode(state, "UTF-8") else "") + (if (city.isNotEmpty()) "&city=" + java.net.URLEncoder.encode(city, "UTF-8") else "")
+        online { repo.session.open("GET", p) }.onSuccess { rows = it.optJSONArray("people").objects() }
+    }
+    if (rows.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Agents and landlords in " + (city.ifEmpty { state.ifEmpty { country } }), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(rows, key = { it.optInt("id") }) { p ->
+                Column(Modifier.width(150.dp).glass(RoundedCornerShape(18.dp)).clickable { openPerson(p.optInt("id")) }.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Avatar(img(p.str("avatar")), p.str("name"), 52.dp)
+                    Text(p.str("name"), fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(p.str("type_label") + (if (p.optBoolean("verified")) " · verified" else ""), fontSize = 11.5.sp, color = Glass.Text2, maxLines = 1)
+                    Text("${p.optInt("listings")} listings", fontSize = 12.sp, color = Brand.Primary, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
     }
 }

@@ -41,6 +41,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
+import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,6 +87,7 @@ private fun exploreHtml(js: String, css: String): String = """
 html,body,#m{height:100%;margin:0;background:#e8efe9;font-family:sans-serif}
 .pp{display:inline-block;transform:translate(-50%,-100%);white-space:nowrap;background:#0f766e;color:#fff;font-weight:700;font-size:12px;padding:4px 9px;border-radius:14px;border:2px solid #fff;box-shadow:0 2px 6px rgba(15,23,42,.3)}
 .pp.on{background:#f59e0b;color:#1f1300;font-size:13px;padding:5px 11px}
+.cl{border-radius:50%;background:rgba(15,118,110,.92);color:#fff;font-weight:800;font-size:13px;text-align:center;border:3px solid rgba(255,255,255,.9);box-shadow:0 2px 8px rgba(15,23,42,.35)}
 .leaflet-control-attribution{font-size:9px}
 </style></head><body><div id="m"></div>
 <script>__JS__</script>
@@ -98,12 +103,12 @@ function init(){
   map.on('moveend',function(){
     if(quiet>0){quiet--;return;}
     var b=map.getBounds();
-    if(window.LS){LS.onMove(b.getSouth().toFixed(5)+','+b.getWest().toFixed(5)+','+b.getNorth().toFixed(5)+','+b.getEast().toFixed(5));}
+    if(window.LS){LS.onMove(b.getSouth().toFixed(5)+','+b.getWest().toFixed(5)+','+b.getNorth().toFixed(5)+','+b.getEast().toFixed(5)+','+map.getZoom());}
   });
   if(window.LS){LS.onReady();}
 }
 function setPins(a,fit){
-  layer.clearLayers();pins={};var b=[];
+  if(cl){cl.clearLayers();}layer.clearLayers();pins={};var b=[];
   a.forEach(function(p){
     var m=L.marker([p.lat,p.lng],{icon:icon(p.t,p.id===sel)}).addTo(layer);
     m.on('click',function(){if(window.LS){LS.onPin(String(p.id));}});
@@ -111,6 +116,13 @@ function setPins(a,fit){
   });
   if(fit&&b.length){quiet++;map.fitBounds(b,{padding:[60,60],maxZoom:15});}
 }
+var cl=null,me=null;
+function setClusters(a){if(!cl){cl=L.layerGroup().addTo(map);}cl.clearLayers();layer.clearLayers();pins={};
+  a.forEach(function(c){var s=c.count>999?'1k+':String(c.count);var d=Math.min(64,30+Math.log(c.count)*6);
+    var m=L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',html:'<div class="cl" style="width:'+d+'px;height:'+d+'px;line-height:'+d+'px">'+s+'</div>',iconSize:[d,d],iconAnchor:[d/2,d/2]})}).addTo(cl);
+    m.on('click',function(){map.fitBounds([[c.bbox[0],c.bbox[1]],[c.bbox[2],c.bbox[3]]],{padding:[40,40],maxZoom:17});});});}
+function setView(a,b,z){map.setView([a,b],z);}
+function showMe(a,b,r){if(me){map.removeLayer(me);}me=L.layerGroup([L.circle([a,b],{radius:r,color:'#1a73e8',weight:1,fillOpacity:0.1}),L.circleMarker([a,b],{radius:7,color:'#fff',weight:2,fillColor:'#1a73e8',fillOpacity:1})]).addTo(map);}
 function select(id,pan){
   if(sel!==null&&pins[sel]){pins[sel].m.setIcon(icon(pins[sel].t,false));pins[sel].m.setZIndexOffset(0);}
   sel=id;
@@ -211,30 +223,63 @@ fun ExploreMapScreen(repo: Repo, wide: Boolean, openListing: (Int) -> Unit) {
     var sat by rememberSaveable { mutableStateOf(false) }
     val strip = rememberLazyListState()
 
+    val ctx = LocalContext.current
+    val version by LocationContext.version.collectAsState()
+    val browse by LocationContext.browse.collectAsState()
+    var verifiedOnly by rememberSaveable { mutableStateOf(false) }
+    var mode by remember { mutableStateOf("pins") }
+    var lastBox by remember { mutableStateOf<String?>(null) }
+    var switching by remember { mutableStateOf(false) }
     fun pushPins(fit: Boolean) {
         val a = JSONArray()
         rows.forEach { l -> if (l.lat != null && l.lng != null) a.put(JSONObject().put("id", l.id).put("lat", l.lat).put("lng", l.lng).put("t", pinPrice(l.price, l.currency))) }
         web?.evaluateJavascript("setPins(" + a.toString() + "," + (if (fit) "true" else "false") + ");", null)
     }
-    fun load(bbox: String?, fit: Boolean) {
+    fun filters(): String = (if (market.isNotEmpty()) "&market=$market" else "") + (if (verifiedOnly) "&verified=1" else "")
+    /** The list under the map: properties in the visible area (or the chosen place), newest first. */
+    fun loadList(bbox: String?, fit: Boolean) {
         scope.launch {
             loading = true; error = ""
-            val p = StringBuilder("/listings?per=30&page=1&sort=newest")
-            if (market.isNotEmpty()) p.append("&market=").append(market)
-            if (bbox != null) p.append("&bbox=").append(bbox)
+            val p = StringBuilder("/listings?per=30&page=1&sort=newest").append(filters())
+            if (bbox != null) p.append("&bbox=").append(bbox) else p.append(LocationContext.scopeQuery())
             online { repo.session.open("GET", p.toString()) }
-                .onSuccess { j -> rows = j.optJSONArray("listings").objects().map { Listing.from(it) }; total = j.optInt("total", rows.size); selected = null; moved = null; pushPins(fit) }
+                .onSuccess { j -> rows = j.optJSONArray("listings").objects().map { Listing.from(it) }; total = j.optInt("total", rows.size); selected = null; if (bbox == null || mode == "pins") pushPins(fit) }
                 .onFailure { error = friendly(it) }
             loading = false
         }
     }
+    /** Markers for the visible area: single pins when zoomed in, grouped bubbles with counts when zoomed out. */
+    fun loadArea(box: String) {
+        val parts = box.split(","); if (parts.size < 5) return
+        val bbox = parts.take(4).joinToString(","); val zoom = parts[4]
+        lastBox = box
+        scope.launch {
+            online { repo.session.open("GET", "/map/pins?bbox=$bbox&zoom=$zoom" + filters()) }.onSuccess { j ->
+                mode = j.str("mode")
+                if (mode == "clusters") web?.evaluateJavascript("setClusters(" + j.optJSONArray("clusters").toString() + ");", null)
+                total = j.optInt("total")
+            }
+            loadList(bbox, false)
+        }
+    }
+    fun load(bbox: String?, fit: Boolean) = if (bbox != null && lastBox != null) loadArea(lastBox!!) else loadList(bbox, fit)
     fun pick(id: Int, pan: Boolean) {
         selected = id
         web?.evaluateJavascript("select($id," + (if (pan) "true" else "false") + ");", null)
         val i = rows.indexOfFirst { it.id == id }
         if (i >= 0) scope.launch { strip.animateScrollToItem(i) }
     }
-    LaunchedEffect(ready, market) { if (ready) load(area, area == null) }
+    // Start: "Near me" centres on the phone; "Exploring" shows the chosen place. Both follow the shared location state.
+    LaunchedEffect(ready, version) {
+        if (!ready) return@LaunchedEffect
+        val d = LocationContext.device.value
+        if (!LocationContext.browse.value.explore && d != null) {
+            web?.evaluateJavascript("showMe(${d.lat},${d.lng},${d.accuracy});setView(${d.lat},${d.lng},14);", null)
+        } else loadList(null, true)
+    }
+    // Moving or zooming the map loads that area by itself (after a short pause, so a drag is one request).
+    LaunchedEffect(moved) { val b = moved ?: return@LaunchedEffect; delay(650); loadArea(b); moved = null }
+    LaunchedEffect(market, verifiedOnly) { if (ready) { val b = lastBox; if (b != null) loadArea(b) else loadList(null, true) } }
 
     val hinge = rememberHinge()
     val mapUi: @Composable () -> Unit = {
@@ -245,14 +290,8 @@ fun ExploreMapScreen(repo: Repo, wide: Boolean, openListing: (Int) -> Unit) {
                         MapChip("All", market == "") { market = "" }
                         MapChip("To rent", market == "rent") { market = "rent" }
                         MapChip("For sale", market == "sell") { market = "sell" }
-                    }
-                    if (moved != null && !loading) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Surface(onClick = { area = moved; load(moved, false) }, shape = RoundedCornerShape(22.dp), color = Brand.Primary, shadowElevation = 4.dp) {
-                            Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Outlined.Search, null, Modifier.size(18.dp), tint = Color.White)
-                                Text("Search this area", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            }
-                        }
+                        MapChip("Verified", verifiedOnly) { verifiedOnly = !verifiedOnly }
+                        MapChip("📍 " + (if (browse.explore) browse.label else "Near me"), false) { switching = true }
                     }
                     if (loading) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Surface(shape = RoundedCornerShape(18.dp), color = Glass.Night, border = BorderStroke(1.dp, Glass.Edge)) {
@@ -262,7 +301,7 @@ fun ExploreMapScreen(repo: Repo, wide: Boolean, openListing: (Int) -> Unit) {
                         }
                     }
                     if (error.isNotEmpty()) Surface(shape = RoundedCornerShape(10.dp), color = Color.White) {
-                        Text(error + " Tap to try again.", color = Brand.Danger, fontSize = 13.sp, modifier = Modifier.clickable { load(area, area == null) }.padding(12.dp))
+                        Text(error + " Tap to try again.", color = Brand.Danger, fontSize = 13.sp, modifier = Modifier.clickable { val b = lastBox; if (b != null) loadArea(b) else loadList(null, true) }.padding(12.dp))
                     }
                     if (failed) Surface(shape = RoundedCornerShape(10.dp), color = Color.White) {
                         Text("The map could not start on this phone.", color = Brand.Danger, fontSize = 13.sp, modifier = Modifier.padding(12.dp))
@@ -272,6 +311,11 @@ fun ExploreMapScreen(repo: Repo, wide: Boolean, openListing: (Int) -> Unit) {
                     MapButton(Icons.Outlined.Layers, if (sat) "Street map" else "Satellite view") { sat = !sat; web?.evaluateJavascript("setSat(" + (if (sat) "true" else "false") + ");", null) }
                     MapButton(Icons.Outlined.Add, "Zoom in") { web?.evaluateJavascript("zoom(1);", null) }
                     MapButton(Icons.Outlined.Remove, "Zoom out") { web?.evaluateJavascript("zoom(-1);", null) }
+                    MapButton(Icons.Outlined.MyLocation, "My location") {
+                        val d = LocationContext.device.value
+                        if (d != null) web?.evaluateJavascript("showMe(${d.lat},${d.lng},${d.accuracy});setView(${d.lat},${d.lng},15);", null)
+                        else scope.launch { LocationContext.onForeground(ctx, repo.session, force = true) }
+                    }
                 }
                 if (!wide && rows.isNotEmpty()) {
                     LazyRow(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 12.dp), state = strip, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -286,9 +330,9 @@ fun ExploreMapScreen(repo: Repo, wide: Boolean, openListing: (Int) -> Unit) {
             end = {
             Column(Modifier.fillMaxSize()) {
                 Text("Map Centre", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = Glass.Text)
-                Text(if (loading) "Loading properties…" else "$total properties" + (if (area != null) " in this area" else ""), fontSize = 13.sp, color = Glass.Text2, modifier = Modifier.padding(bottom = 10.dp))
+                Text(if (loading) "Loading properties…" else "$total properties in view", fontSize = 13.sp, color = Glass.Text2, modifier = Modifier.padding(bottom = 10.dp))
                 LazyColumn(Modifier.weight(1f), state = strip, contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (!loading && rows.isEmpty()) item { GlassPanel(Modifier.fillMaxWidth()) { Text("No properties here", color = Glass.Text, fontWeight = FontWeight.Bold); Text("Move the map or zoom out, then search this area.", color = Glass.Text2, fontSize = 13.sp) } }
+                    if (!loading && rows.isEmpty()) item { GlassPanel(Modifier.fillMaxWidth()) { Text("No properties here", color = Glass.Text, fontWeight = FontWeight.Bold); Text("Move the map or zoom out to see more.", color = Glass.Text2, fontSize = 13.sp) } }
                     items(rows, key = { it.id }) { l -> MapPropertyRow(l, l.id == selected, { if (l.id == selected) openListing(l.id) else pick(l.id, true) }) }
                 }
             }
@@ -297,4 +341,5 @@ fun ExploreMapScreen(repo: Repo, wide: Boolean, openListing: (Int) -> Unit) {
     } else {
         Box(Modifier.fillMaxSize()) { mapUi() }
     }
+    if (switching) CountrySwitcher(repo.session) { switching = false }
 }

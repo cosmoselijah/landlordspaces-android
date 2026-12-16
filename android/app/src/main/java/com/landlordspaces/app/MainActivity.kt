@@ -80,6 +80,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 
 class MainActivity : androidx.fragment.app.FragmentActivity() {
     /** A link tapped outside the app (a property page on the website) waits here until the shell can open it. */
@@ -89,8 +91,18 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val session = Session(this)
+        appSession = session
+        LocationContext.load(this)
         pendingLink.value = linkPath(intent)
         setContent { LsTheme { App(session, pendingLink) } }
+    }
+
+    private var appSession: Session? = null
+    /** Each time the app comes to the front: one location reading (never in the background), shared by every screen. */
+    override fun onStart() {
+        super.onStart()
+        val s = appSession ?: return
+        lifecycleScope.launch { LocationContext.onForeground(this@MainActivity, s) }
     }
 
     override fun onNewIntent(intent: Intent) {
