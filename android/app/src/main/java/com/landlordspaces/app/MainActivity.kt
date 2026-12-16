@@ -334,7 +334,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                     "saved" -> SavedGlass(repo, size != WidthClass.Compact, openListing, { pick("search") })
                     "overview" -> WorkHome(repo, size != WidthClass.Compact, paneHinge, env, { switchEnv(it) }, openListing, { pick("properties") }, { pick("money") }, { pick("messages") }, { push(NotificationsRoute) }, openWeb)
                     "properties" -> ListScreen(session, repo, openWeb, { pick("overview") }, { push(NotificationsRoute) }, { push(AiRoute) }, openAccount, { pick("overview") })
-                    "money" -> WalletScreen(repo, size != WidthClass.Compact, openWeb, paneHinge)
+                    "money" -> WalletScreen(repo, size != WidthClass.Compact, openWeb, paneHinge, { push(NotificationsRoute) }, { go(Env.WORK, "profile") }, { push(DealsRoute) }, { push(RentSavingsRoute) }, { k -> push(ListingScreen(k)) })
                     "messages" -> MessagesGlass(repo, size != WidthClass.Compact) { push(ChatRoute(it)) }
                     else -> ProfileGlass(repo, size != WidthClass.Compact, paneHinge, openWeb, { push(ProfileRoute) }, { push(SecurityRoute) }, { push(HelpRoute) }, { push(AiRoute) },
                         { go(Env.MARKET, "saved") }, { push(NotificationsRoute) }, { go(Env.WORK, "money") },

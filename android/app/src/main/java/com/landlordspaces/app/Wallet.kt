@@ -84,7 +84,7 @@ private fun statusColors(status: String): Pair<Color, Color> = when (status) {
 }
 
 @Composable
-private fun StatusChip(text: String, status: String) {
+internal fun StatusChip(text: String, status: String) {
     val (bg, fg) = statusColors(status)
     Box(Modifier.clip(RoundedCornerShape(6.dp)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp)) {
         Text(text, color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -104,8 +104,12 @@ private fun WalletAction(icon: ImageVector, label: String, modifier: Modifier, e
 /** Wallet & Finance in the Glass UI: balances straight from the ledger, money in and out per month, Rent Savings and Rent Loan,
  *  the history with each step, adding money through the payment provider's own checkout, and withdrawals that can never be sent twice. */
 @Composable
-fun WalletScreen(repo: Repo, wide: Boolean, openWeb: (String, String) -> Unit, hinge: Hinge? = null) {
-    StatusBar(darkBackground = true)
+fun WalletScreen(repo: Repo, wide: Boolean, openWeb: (String, String) -> Unit, hinge: Hinge? = null,
+                 openNotifications: () -> Unit = {}, openProfile: () -> Unit = {}, openDeals: () -> Unit = { openWeb("Deals & deposits", "/account/deals") },
+                 openSavings: () -> Unit = { openWeb("Rent Finance", "/account/rent-savings") }, openListingKey: (String) -> Unit = {}) {
+    // v3.8.0: phones get the dark emerald wallet; tablets and unfolded foldables keep the two-pane wallet below.
+    if (!wide) { DarkWallet(repo, openWeb, openNotifications, openProfile, openDeals, openSavings, openListingKey); return }
+    StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<JSONObject?>(null) }
     var rows by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
@@ -316,7 +320,7 @@ fun WalletScreen(repo: Repo, wide: Boolean, openWeb: (String, String) -> Unit, h
 /** Add money: amount here, then the payment provider's own secure checkout inside the app, then the server asks the provider whether it was paid.
  *  The app never says the money arrived unless the server confirms it. */
 @Composable
-private fun AddMoneyFlow(repo: Repo, currency: String, onClose: (String) -> Unit) {
+internal fun AddMoneyFlow(repo: Repo, currency: String, onClose: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var amount by remember { mutableStateOf("") }
     var starting by remember { mutableStateOf(false) }
@@ -389,7 +393,7 @@ private fun AddMoneyFlow(repo: Repo, currency: String, onClose: (String) -> Unit
 }
 
 @Composable
-private fun TxRow(t: JSONObject, onClick: () -> Unit) {
+internal fun TxRow(t: JSONObject, onClick: () -> Unit) {
     val inflow = t.str("direction") == "in"
     Row(Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(if (inflow) Brand.SuccessSoft else Brand.Bg), contentAlignment = Alignment.Center) {
@@ -407,12 +411,13 @@ private fun TxRow(t: JSONObject, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TxDialog(repo: Repo, ref: String, onClose: () -> Unit) {
+internal fun TxDialog(repo: Repo, ref: String, onClose: () -> Unit) {
     var tx by remember { mutableStateOf<JSONObject?>(null) }
     var error by remember { mutableStateOf("") }
     LaunchedEffect(ref) { online { repo.walletTx(ref) }.onSuccess { tx = it }.onFailure { error = friendly(it) } }
     AlertDialog(
         onDismissRequest = onClose, confirmButton = { TextButton(onClose) { Text("Close", color = Brand.Primary) } },
+        dismissButton = { if (tx != null) ReceiptButton(repo, ref) },
         title = { Text(tx?.str("title") ?: "Transaction", fontWeight = FontWeight.Bold) },
         text = {
             val t = tx
@@ -443,8 +448,9 @@ private fun TxDialog(repo: Repo, ref: String, onClose: () -> Unit) {
 
 /** Withdraw to a saved bank account. The request key is made once and reused on every retry of this attempt. */
 @Composable
-private fun WithdrawDialog(repo: Repo, currency: String, available: Double, min: Double, banks: List<JSONObject>, onClose: (String) -> Unit) {
+internal fun WithdrawDialog(repo: Repo, currency: String, available: Double, min: Double, banks: List<JSONObject>, onClose: (String) -> Unit) {
     val scope = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     var amount by remember { mutableStateOf("") }
     var bankId by remember { mutableIntStateOf(banks.firstOrNull()?.optInt("id") ?: 0) }
     var sending by remember { mutableStateOf(false) }
@@ -491,11 +497,14 @@ private fun WithdrawDialog(repo: Repo, currency: String, available: Double, min:
             if (!confirm) TextButton({ confirm = true; error = "" }, enabled = amount.isNotBlank() && problem.isEmpty() && bank != null) { Text("Continue", color = Brand.Primary, fontWeight = FontWeight.Bold) }
             else TextButton({
                 sending = true; error = ""
-                scope.launch {
+                val go = { scope.launch {
                     online { repo.withdraw(value, currency, bankId, key) }
                         .onSuccess { r -> sending = false; onClose(r.optString("message", "Withdrawal requested.")) }
                         .onFailure { e -> sending = false; error = if (e is ApiError) friendly(e) else "No connection. Tap Withdraw again: the same request is used, so it can never be sent twice." }
-                }
+                } }
+                // The phone's own fingerprint check confirms it is the owner before money leaves (when the phone has one set up).
+                if (Bio.available(ctx)) Bio.prompt(ctx, "Confirm withdrawal", money2(value, currency) + " to " + (bank?.str("bank_name") ?: "your bank"), "Cancel", { go() }) { _, m -> sending = false; if (m.isNotEmpty()) error = m }
+                else go()
             }, enabled = !sending) { if (sending) CircularProgressIndicator(Modifier.size(18.dp), color = Brand.Primary, strokeWidth = 2.dp) else Text("Withdraw", color = Brand.Primary, fontWeight = FontWeight.Bold) }
         },
         dismissButton = { TextButton({ if (confirm) confirm = false else onClose("") }, enabled = !sending) { Text(if (confirm) "Back" else "Cancel", color = Brand.Muted) } },

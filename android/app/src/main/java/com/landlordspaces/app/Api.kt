@@ -59,6 +59,21 @@ object Api {
         }
     }
 
+    /** Downloads a file (a PDF receipt or statement) from the API. Errors come back as ApiError like every other call. */
+    fun bytes(path: String, token: String?): ByteArray {
+        val c = URL(BASE + path).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 15000; c.readTimeout = 60000
+            c.setRequestProperty("User-Agent", "LandlordspacesApp/" + BuildConfig.VERSION_NAME)
+            if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
+            val status = c.responseCode
+            if (status in 200..299) return c.inputStream.use { it.readBytes() }
+            val text = c.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+            val json = try { JSONObject(text) } catch (e: Exception) { JSONObject() }
+            throw ApiError(json.optString("error", "http_$status"), json.optString("message", "The file could not be downloaded. Please try again."), status)
+        } finally { c.disconnect() }
+    }
+
     /** Sends one photo to the server as a multipart upload. */
     fun upload(path: String, file: java.io.File, token: String?): JSONObject {
         val boundary = "ls" + UUID.randomUUID().toString().replace("-", "")
@@ -348,6 +363,9 @@ class Session(context: Context) {
         call("GET", "/me")
         return access ?: ""
     }
+
+    /** A file from the API with this member's sign-in (receipts, statements). */
+    fun download(path: String): ByteArray = Api.bytes(path, freshAccess())
 
     /** Marketplace reads work signed out too; when signed in the token adds the member's "saved" flags. */
     fun open(method: String, path: String): JSONObject =

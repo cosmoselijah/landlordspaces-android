@@ -17,8 +17,8 @@ android {
         applicationId = "com.landlordspaces.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 40
-        versionName = "3.7.0"
+        versionCode = 41
+        versionName = "3.8.0"
         // Google Navigation SDK key: from the MAPS_API_KEY repository secret at build time, never stored in the code.
         val mapsKey = System.getenv("MAPS_API_KEY") ?: ""
         manifestPlaceholders["MAPS_API_KEY"] = mapsKey
@@ -83,4 +83,5 @@ dependencies {
     // Push notifications (Firebase Cloud Messaging). Only messaging: no analytics or ads SDKs.
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0") // Wallet Scan: Google's camera QR scanner (asks for the camera itself)
 }
