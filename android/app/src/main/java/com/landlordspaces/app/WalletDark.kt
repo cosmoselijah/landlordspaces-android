@@ -160,7 +160,7 @@ private fun DarkTx(t: JSONObject, hidden: Boolean, onClick: () -> Unit) {
 /** The phone wallet. Wide screens keep the two-pane wallet. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DarkWallet(repo: Repo, openWeb: (String, String) -> Unit, openNotifications: () -> Unit, openProfile: () -> Unit, openDeals: () -> Unit, openSavings: () -> Unit, openListingKey: (String) -> Unit) {
+fun DarkWallet(repo: Repo, openWeb: (String, String) -> Unit, openNotifications: () -> Unit, openProfile: () -> Unit, openDeals: () -> Unit, openSavings: () -> Unit, openListingKey: (String) -> Unit, openReferral: () -> Unit = {}) {
     StatusBar(darkBackground = true)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -285,7 +285,7 @@ fun DarkWallet(repo: Repo, openWeb: (String, String) -> Unit, openNotifications:
                     DarkAction(Icons.Outlined.SouthWest, "Receive", Modifier.weight(1f), !frozen) { sheet = "receive" }
                     DarkAction(Icons.Outlined.NorthEast, "Pay", Modifier.weight(1f), !frozen) { sheet = "pay" }
                     DarkAction(Icons.Outlined.QrCodeScanner, "Scan", Modifier.weight(1f)) { startScan() }
-                    DarkAction(Icons.Outlined.CardGiftcard, "Earn", Modifier.weight(1f)) { sheet = "earn" }
+                    DarkAction(Icons.Outlined.CardGiftcard, "Earn", Modifier.weight(1f)) { openReferral() }
                 }
             }
             if (notice.isNotEmpty()) item { Text(notice, color = WD.Green, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp)) }
@@ -301,7 +301,7 @@ fun DarkWallet(repo: Repo, openWeb: (String, String) -> Unit, openNotifications:
             }
             earn?.takeIf { it.optBoolean("open") && it.str("code").isNotEmpty() }?.let { e ->
                 item {
-                    Row(Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(WD.Card).border(1.dp, WD.Line, RoundedCornerShape(18.dp)).clickable { sheet = "earn" }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(WD.Card).border(1.dp, WD.Line, RoundedCornerShape(18.dp)).clickable { openReferral() }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Refer & earn", color = WD.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                             Text("Earn rewards when people you invite join and list on Landlordspaces. Your code: " + e.str("code"), color = WD.Text2, fontSize = 12.5.sp)

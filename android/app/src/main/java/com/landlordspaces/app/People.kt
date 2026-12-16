@@ -121,3 +121,11 @@ fun GuideScreen(repo: Repo, slug: String, onBack: () -> Unit) {
 
 @Composable
 private fun Modifier.verticalScroll2(): Modifier = this.then(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()))
+
+/** phase 596: a referral code that arrived through an invite link (landlordspaces.com/r/CODE), kept until sign-up. */
+object RefLink {
+    private const val P = "ls_ref_link"
+    fun get(c: android.content.Context): String = c.getSharedPreferences(P, 0).getString("code", "") ?: ""
+    fun set(c: android.content.Context, code: String) { val k = code.uppercase().filter { it.isLetterOrDigit() }.take(12); if (k.isNotEmpty()) c.getSharedPreferences(P, 0).edit().putString("code", k).apply() }
+    fun clear(c: android.content.Context) { c.getSharedPreferences(P, 0).edit().remove("code").apply() }
+}

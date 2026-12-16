@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -140,7 +141,10 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
     StatusBar(darkBackground = true)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var register by remember { mutableStateOf(startRegister) }
+    // phase 596: a code from an invite link (landlordspaces.com/r/CODE) is locked; otherwise the member may type one.
+    var linkCode by remember { mutableStateOf(RefLink.get(context)) }
+    var refCode by remember { mutableStateOf(linkCode) }
+    var register by remember { mutableStateOf(startRegister || linkCode.isNotEmpty()) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -158,11 +162,18 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
     var info by remember { mutableStateOf(notice) }
     var offerBio by remember { mutableStateOf(false) }
 
+    LaunchedEffect(linkCode) {
+        if (linkCode.isEmpty()) return@LaunchedEffect
+        // A link code that is not (or no longer) valid is not locked, so the person is never stuck with it.
+        online { Api.request("GET", "/referral/check?code=" + java.net.URLEncoder.encode(linkCode, "UTF-8"), null) }
+            .onSuccess { if (!it.optBoolean("valid")) { RefLink.clear(context); linkCode = ""; refCode = "" } }
+    }
     val bioReady = remember(register) { Bio.available(context) && session.bio && session.signedIn() }
 
     fun finish(json: JSONObject) {
         session.keep = keep
         session.save(json)
+        RefLink.clear(context)
         // Offer fingerprint sign-in once, on phones that have one set up.
         if (keep && Bio.available(context) && !session.bio) offerBio = true else onDone()
     }
@@ -192,7 +203,8 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
                     Api.request(
                         "POST", "/auth/register",
                         JSONObject().put("name", name.trim()).put("email", email.trim()).put("password", password).put("account_type", type)
-                            .put("country", country).put("accept_terms", true).put("device", session.deviceJson()),
+                            .put("country", country).put("accept_terms", true).put("device", session.deviceJson())
+                            .apply { val rc = (if (linkCode.isNotEmpty()) linkCode else refCode).trim().uppercase(); if (rc.isNotEmpty()) put("referral_code", rc) },
                     )
                 }
                 else -> online { Api.request("POST", "/auth/login", JSONObject().put("email", email.trim()).put("password", password).put("device", session.deviceJson())) }
@@ -252,6 +264,16 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
                     )
                     SelectField("I am a", TYPES.first { it.first == type }.second, Icons.Outlined.Badge, TYPES) { type = it }
                     SelectField("Country", country, Icons.Outlined.Public, COUNTRIES.map { it to it }) { country = it }
+                    if (linkCode.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(14.dp)).background(Brand.MintSoft).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Lock, null, tint = Brand.Primary, modifier = Modifier.size(20.dp))
+                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                Text("Referral code (from your invite link)", fontSize = 11.sp, color = Brand.Muted)
+                                Text(linkCode, fontSize = 15.sp, color = Brand.Primary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Text("Added from the link you opened. It cannot be changed.", fontSize = 12.sp, color = Brand.Muted)
+                    } else LsField(refCode, { v -> refCode = v.uppercase().filter { it.isLetterOrDigit() }.take(12) }, "Referral code (optional)", icon = Icons.Outlined.CardGiftcard)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(terms, { terms = it }, colors = CheckboxDefaults.colors(checkedColor = Brand.Primary))
                         Text("I agree to the ", fontSize = 13.sp)

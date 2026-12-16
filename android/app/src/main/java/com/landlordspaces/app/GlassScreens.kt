@@ -494,6 +494,7 @@ fun ProfileGlass(
             ProfileRow(Icons.Outlined.Calculate, "Mortgage calculator", { openWeb("Mortgage calculator", "/tools/mortgage-calculator") })
             ProfileRow(Icons.Outlined.Translate, "Country, language & currency", { openWeb("Language & currency", "app:prefs") })
             ProfileRow(Icons.Outlined.PinDrop, "Map pins & location checks", { openWeb("Map pins", "app:locations") })
+            ProfileRow(Icons.Outlined.CardGiftcard, "Referral", { openWeb("Referral", "app:referral") })
             ProfileRow(Icons.Outlined.FavoriteBorder, "Saved properties", openSaved)
         }
     }

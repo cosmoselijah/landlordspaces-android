@@ -106,9 +106,9 @@ private fun WalletAction(icon: ImageVector, label: String, modifier: Modifier, e
 @Composable
 fun WalletScreen(repo: Repo, wide: Boolean, openWeb: (String, String) -> Unit, hinge: Hinge? = null,
                  openNotifications: () -> Unit = {}, openProfile: () -> Unit = {}, openDeals: () -> Unit = { openWeb("Deals & deposits", "/account/deals") },
-                 openSavings: () -> Unit = { openWeb("Rent Finance", "/account/rent-savings") }, openListingKey: (String) -> Unit = {}) {
+                 openSavings: () -> Unit = { openWeb("Rent Finance", "/account/rent-savings") }, openListingKey: (String) -> Unit = {}, openReferral: () -> Unit = {}) {
     // v3.8.0: phones get the dark emerald wallet; tablets and unfolded foldables keep the two-pane wallet below.
-    if (!wide) { DarkWallet(repo, openWeb, openNotifications, openProfile, openDeals, openSavings, openListingKey); return }
+    if (!wide) { DarkWallet(repo, openWeb, openNotifications, openProfile, openDeals, openSavings, openListingKey, openReferral); return }
     StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<JSONObject?>(null) }

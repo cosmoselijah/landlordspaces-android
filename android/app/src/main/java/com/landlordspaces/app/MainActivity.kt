@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.PinDrop
+import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Notifications
@@ -104,6 +105,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (pushed != null && pushed.startsWith("/")) { i?.removeExtra("url"); return pushed }
         val u = i?.data ?: return null
         val p = u.path ?: return null
+        // An invite link: keep the code for sign-up, where it is shown locked.
+        if (p.startsWith("/r/")) { RefLink.set(this, p.removePrefix("/r/").substringBefore("/")); return null }
         return if (p.startsWith("/property/")) p else null
     }
 }
@@ -253,6 +256,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         when {
             p.startsWith("app:mortgage") -> { val a = p.substringAfter("?", "").split("&"); push(MortgageRoute(a.getOrNull(0)?.toDoubleOrNull() ?: 0.0, a.getOrNull(1) ?: "")) }
             p == "app:prefs" -> push(PrefsRoute)
+            p == "app:referral" || p == "/referral" || p.startsWith("/referral/") -> push(ReferralRoute)
             p == "app:locations" -> push(MyLocationsRoute)
             p.startsWith("app:loc:") -> p.removePrefix("app:loc:").toIntOrNull()?.let { push(LocationRoute(it)) }
             Regex("^/account/listings/(\\d+)/location$").matches(p) -> push(LocationRoute(p.split("/")[3].toInt()))
@@ -312,6 +316,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         SideLink(Icons.Outlined.Calculate, "Mortgage calculator") { push(MortgageRoute(0.0, "")) },
         SideLink(Icons.Outlined.Translate, "Language & currency") { push(PrefsRoute) },
         SideLink(Icons.Outlined.PinDrop, "Map pins & location") { push(MyLocationsRoute) },
+        SideLink(Icons.Outlined.CardGiftcard, "Referral") { push(ReferralRoute) },
         SideLink(Icons.Outlined.Architecture, "Studio (Floor Plan)") { openWeb("Floor Plan Studio", "/account/studio") },
         SideLink(Icons.Outlined.Notifications, "Notifications", unreadNotes) { push(NotificationsRoute) },
         SideLink(Icons.Outlined.Insights, "Reports & Analytics") { openWeb("Property Analytics", "/account/analytics") },
@@ -335,7 +340,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                     "saved" -> SavedGlass(repo, size != WidthClass.Compact, openListing, { pick("search") })
                     "overview" -> WorkHome(repo, size != WidthClass.Compact, paneHinge, env, { switchEnv(it) }, openListing, { pick("properties") }, { pick("money") }, { pick("messages") }, { push(NotificationsRoute) }, openWeb)
                     "properties" -> ListScreen(session, repo, openWeb, { pick("overview") }, { push(NotificationsRoute) }, { push(AiRoute) }, openAccount, { pick("overview") })
-                    "money" -> WalletScreen(repo, size != WidthClass.Compact, openWeb, paneHinge, { push(NotificationsRoute) }, { go(Env.WORK, "profile") }, { push(DealsRoute) }, { push(RentSavingsRoute) }, { k -> push(ListingScreen(k)) })
+                    "money" -> WalletScreen(repo, size != WidthClass.Compact, openWeb, paneHinge, { push(NotificationsRoute) }, { go(Env.WORK, "profile") }, { push(DealsRoute) }, { push(RentSavingsRoute) }, { k -> push(ListingScreen(k)) }, { push(ReferralRoute) })
                     "messages" -> MessagesGlass(repo, size != WidthClass.Compact) { push(ChatRoute(it)) }
                     else -> ProfileGlass(repo, size != WidthClass.Compact, paneHinge, openWeb, { push(ProfileRoute) }, { push(SecurityRoute) }, { push(HelpRoute) }, { push(AiRoute) },
                         { go(Env.MARKET, "saved") }, { push(NotificationsRoute) }, { go(Env.WORK, "money") },
@@ -396,6 +401,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 is LocationRoute -> LocationGlass(repo, s.id, { pop() })
                 is PersonRoute -> PersonScreen(repo, s.id, { pop() }, openListing)
                 is GuideRoute -> GuideScreen(repo, s.slug, { pop() })
+                ReferralRoute -> ReferralScreen(repo, { pop() })
             }
         }
     }
