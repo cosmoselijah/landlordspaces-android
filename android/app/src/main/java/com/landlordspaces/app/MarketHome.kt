@@ -247,6 +247,7 @@ fun MarketHome(
             }
         }
     }
+    LaunchedEffect(locStatus) { if (locStatus == "unavailable" && LocationSync.granted(ctx)) { delay(12_000); LocationContext.onForeground(ctx, repo.session, force = true) } }
     LaunchedEffect(Unit) {
         if (!HomeAuto.asked) { HomeAuto.asked = true; detect(false) }
         else if (LocationSync.granted(ctx)) LocationContext.onForeground(ctx, repo.session)
@@ -400,13 +401,10 @@ fun MarketHome(
                 item {
                     HomeLocationCard(if (browse.explore) (browse.flag + " " + browse.label).trim() else placeNow?.label?.ifEmpty { null } ?: place,
                         if (browse.explore) "Exploring" else when (locStatus) {
-                            "locating" -> "Detecting your location"
-                            "denied" -> "Location not allowed · tap ◎ to allow"
-                            "off" -> "Location is off · tap ◎ to turn on"
-                            "unavailable" -> "Couldn't get a GPS fix · tap ◎ to retry"
+                            "locating", "idle", "denied", "off", "unavailable" -> "Detecting your location"
                             else -> "Current location" + (device?.takeIf { it.fresh }?.let { d -> " · within " + (if (d.accuracy < 1000) "${d.accuracy.toInt().coerceAtLeast(1)} m" else "%.1f km".format(d.accuracy / 1000)) } ?: "")
                         },
-                        locStatus == "locating" && !browse.explore,
+                        locStatus != "ready" && !browse.explore,
                         { switching = true }, { if (browse.explore) scope.launch { LocationContext.useHere(ctx, repo.session) } else detect(true) })
                 }
                 item { PromoBanner(featured, { openSearch("", "", "") }, { openSearch("verified", "", "") }, openSavings, openConnect) }

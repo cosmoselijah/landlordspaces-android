@@ -1,5 +1,6 @@
 package com.landlordspaces.app
 
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -131,7 +132,8 @@ private val TOOLS = listOf(
 
 @Composable
 fun LsLogo(size: Dp) {
-    Image(painterResource(R.drawable.ic_logo), BrandId.NAME, Modifier.size(size))
+    // v3.13.0: the official multicolour house on a white tile, with a soft edge so it reads on white and on dark screens alike.
+    Image(painterResource(R.drawable.ls_logo), BrandId.NAME, Modifier.size(size).shadow(size * 0.08f, androidx.compose.foundation.shape.RoundedCornerShape(23)).clip(androidx.compose.foundation.shape.RoundedCornerShape(23)))
 }
 
 @Composable
