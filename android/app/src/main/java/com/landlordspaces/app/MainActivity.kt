@@ -97,7 +97,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         appSession = session
         PhoneStorage.install(this) // the app's photo store on the phone (v3.14.0)
         LocationContext.load(this)
-        pendingLink.value = linkPath(intent)
+        pendingLink.value = if (savedInstanceState == null) linkPath(intent) else null // a turned screen must not open the same link again
         setContent { LsTheme { App(session, pendingLink) } }
     }
 
@@ -127,9 +127,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val u = i?.data ?: return null
         if (u.scheme == "landlordspace" && u.host == "auth") { Social.pending.value = u.getQueryParameter("code"); return null } // v3.17.0: back from Google / Facebook
         val p = u.path ?: return null
+        // v3.20.0: only addresses on our own domain (verified App Links); everything after the domain is kept, query included.
+        val host = (u.host ?: "").lowercase()
+        if (u.scheme != "https" || (host != "landlordspaces.com" && host != "www.landlordspaces.com")) return null
         // An invite link: keep the code for sign-up, where it is shown locked.
         if (p.startsWith("/r/")) { RefLink.set(this, p.removePrefix("/r/").substringBefore("/")); return null }
-        return if (p.startsWith("/property/")) p else null
+        if (p.contains("..")) return null
+        return p.ifEmpty { "/" } + (u.encodedQuery?.let { "?$it" } ?: "")
     }
 }
 
@@ -142,8 +146,10 @@ fun App(session: Session, link: MutableState<String?>) {
         0
     }
     var phase by remember {
-        mutableStateOf(if (session.signedIn()) (if (session.bio && !Launch.signedIn && Bio.available(context)) "bio" else "main") else if (OnboardingSeen.done(context)) "auth" else "intro") // v3.19.0: the introduction is shown once
+        mutableStateOf(if (session.signedIn()) (if (session.bio && !Launch.signedIn && Bio.available(context)) "bio" else "main") else if (OnboardingSeen.done(context) || link.value != null) "auth" else "intro") // v3.19.0: the introduction is shown once
     }
+    // v3.20.0: opened from a shared link while signed out: sign in first, then the app goes straight to that page (kept in memory only).
+    remember { if (!session.signedIn() && link.value != null && Launch.notice.isEmpty()) Launch.notice = "Sign in to open the page you were sent. We will take you straight there."; 0 }
     // The opening film plays once, on the first start after installing. Every later start opens straight away.
     var film by remember { mutableStateOf(!Launch.played && !reducedMotion(context) && !context.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).getBoolean("film_seen_v2", false)) }
     // If the server ends this session for good (password changed, signed out elsewhere), return to the sign-in screen.
@@ -211,6 +217,7 @@ fun openInBrowser(context: android.content.Context, url: String) {
 sealed interface Screen
 data class ListingScreen(val key: String) : Screen
 data object IntroRoute : Screen
+data class LinkGoneRoute(val message: String) : Screen
 data class ChatRoute(val id: Int) : Screen
 data class WebRoute(val title: String, val path: String) : Screen
 data object SavedRoute : Screen
@@ -244,6 +251,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     var bMarket by remember { mutableStateOf("") }
     var bCat by remember { mutableStateOf("") }
     var bQuery by remember { mutableStateOf("") }
+    var bCity by remember { mutableStateOf("") }
     val compare = remember { mutableStateListOf<Listing>() }
     var unreadMsgs by remember { mutableIntStateOf(0) }
     var unreadNotes by remember { mutableIntStateOf(0) }
@@ -359,23 +367,43 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         val at = compare.indexOfFirst { it.id == l.id }
         if (at >= 0) compare.removeAt(at) else if (compare.size < 3) compare.add(l)
     }
-    val pending = link.value
-    LaunchedEffect(pending) {
-        if (pending != null) {
-            if (pending.startsWith("/property/")) {
-                val slug = pending.removePrefix("/property/").substringBefore("/").substringBefore("?")
-                if (slug.isNotEmpty()) { stack.clear(); push(ListingScreen(slug)) }
-            } else {
-                stack.clear(); openNotice("Landlordspaces", pending) // v3.17.0: native page first
-            }
-            link.value = null
-        }
-    }
     // Push notifications: this phone's token goes to the server after every sign-in and start.
     LaunchedEffect(Unit) { Push.channels(context); Push.register(context, session) }
 
     var bFilters by remember { mutableStateOf(false) }
     val openBrowse: (String, String, String) -> Unit = { m, c, q -> bMarket = m; bCat = c; bQuery = q; go(Env.MARKET, "search") }
+    // v3.20.0: a landlordspaces.com address (shared link, notification, QR code) opens the same page natively; anything the app has no
+    // screen for opens as that website page inside the app. Unknown, deleted or private pages get a clear answer, never a blank screen.
+    val linkScope = rememberCoroutineScope()
+    val openLink: (String) -> Unit = { full ->
+        val path = full.substringBefore("#").substringBefore("?").trimEnd('/').ifEmpty { "/" }
+        val uri = android.net.Uri.parse("https://landlordspaces.com" + full.substringBefore("#"))
+        fun q(k: String) = runCatching { uri.getQueryParameter(k) }.getOrNull()?.trim() ?: ""
+        fun resolve(onPage: () -> Unit) = linkScope.launch {
+            online { repo.session.call("GET", "/links/resolve?path=" + android.net.Uri.encode(path)) }
+                .onSuccess { r -> when (r.str("kind")) { "person" -> push(PersonRoute(r.optInt("id"))); "showroom" -> push(ShowroomRoute(r.optInt("id"))); "property" -> push(ListingScreen(r.str("slug").ifEmpty { r.optInt("id").toString() })); "missing" -> push(LinkGoneRoute(r.str("message"))); else -> onPage() } }
+                .onFailure { onPage() } // offline or an older server: fall back to opening it directly
+        }
+        when {
+            path == "/" -> go(Env.MARKET, homeOf(Env.MARKET))
+            path == "/search" || path in listOf("/rent", "/sale", "/short-let", "/shortlet", "/land", "/commercial") -> {
+                val m = when (path) { "/rent", "/short-let", "/shortlet" -> "rent"; "/sale" -> "sell"; else -> when (q("market").lowercase()) { "rent" -> "rent"; "sale", "sell", "buy" -> "sell"; else -> "" } }
+                val c = when (path) { "/land" -> "land"; "/commercial" -> "commercial"; else -> q("type").ifEmpty { q("category") } }
+                bCity = q("city"); openBrowse(m, c, q("q").ifEmpty { q("location") })
+            }
+            path.startsWith("/property/") -> { val slug = path.removePrefix("/property/").substringBefore("/"); resolve { push(ListingScreen(slug)) } }
+            Regex("^/(agents|lister)/[^/]+(/catalog)?$").matches(path) -> resolve { openWeb("Landlordspaces", full) }
+            path == "/studio" || path.startsWith("/account/studio") -> go(Env.WORK, "properties")
+            path == "/wallet" -> go(Env.WORK, "money")
+            path == "/profile" -> push(ProfileRoute)
+            path == "/saved" -> push(SavedRoute)
+            else -> openNotice("Landlordspaces", full)
+        }
+    }
+    val pending = link.value
+    LaunchedEffect(pending) {
+        if (pending != null) { stack.clear(); openLink(pending); link.value = null }
+    }
     val openAccount: () -> Unit = { pick("profile") }
     val openMessages: () -> Unit = { go(Env.WORK, "messages") }
 
@@ -417,7 +445,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                         openFilters = { bFilters = true; openBrowse("", "", "") }, openSavings = { push(RentSavingsRoute) }, openConnect = { push(ConnectRoute) },
                         openWanted = { push(WantedRoute) }, openMortgage = { push(MortgageRoute(0.0, "")) }, openPrefs = { push(PrefsRoute) },
                         openPerson = { push(PersonRoute(it)) }, openGuide = { push(GuideRoute(it)) }, openSaved = { pick("saved") })
-                    "search" -> SearchGlass(repo, size != WidthClass.Compact, paneHinge, bMarket, bCat, bQuery, openListing, bFilters, { bFilters = false }, openWeb, { push(PersonRoute(it)) }, { pick("map") })
+                    "search" -> SearchGlass(repo, size != WidthClass.Compact, paneHinge, bMarket, bCat, bQuery, openListing, bFilters, { bFilters = false }, openWeb, { push(PersonRoute(it)) }, { pick("map") }, bCity)
                     "map" -> ExploreMapScreen(repo, size != WidthClass.Compact, openListing)
                     "saved" -> SavedGlass(repo, size != WidthClass.Compact, openListing, { pick("search") })
                     "overview" -> WorkHome(repo, size != WidthClass.Compact, paneHinge, env, { switchEnv(it) }, openListing, { pick("properties") }, { pick("money") }, { pick("messages") }, { push(NotificationsRoute) }, openWeb)
@@ -494,6 +522,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 StorageRoute -> StorageScreen(repo, { pop() })
                 EmailVerifyRoute -> EmailVerifyScreen(repo.session, { pop() }, { pop() })
                 IntroRoute -> Onboarding { pop() } // v3.19.0: replay from Profile
+                is LinkGoneRoute -> LinkGoneScreen(s.message, { pop() }, { stack.clear(); go(Env.MARKET, homeOf(Env.MARKET)) }, { stack.clear(); openBrowse("", "", "") })
                 // v3.18.0
                 CataloguesRoute -> CataloguesScreen(repo, { pop() }, { push(CatalogueRoute(it)) }, { push(CatalogueEditRoute(0)) }, { push(ShowroomRoute(0)) })
                 is CatalogueEditRoute -> CatalogueEditScreen(repo, s.id, { pop() }) { nid -> pop(); if (s.id > 0 && stack.lastOrNull() == CatalogueRoute(s.id)) pop(); push(CatalogueRoute(nid)) }

@@ -137,7 +137,7 @@ object RecentSearches {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, startCat: String, startQuery: String, openListing: (Int) -> Unit,
-                startFilters: Boolean = false, filtersShown: () -> Unit = {}, openWeb: (String, String) -> Unit = { _, _ -> }, openPerson: (Int) -> Unit = {}, openMap: () -> Unit = {}) {
+                startFilters: Boolean = false, filtersShown: () -> Unit = {}, openWeb: (String, String) -> Unit = { _, _ -> }, openPerson: (Int) -> Unit = {}, openMap: () -> Unit = {}, startCity: String = "") {
     StatusBar(darkBackground = false)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -164,6 +164,7 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
     var sheet by remember { mutableStateOf(startFilters) }
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     LaunchedEffect(startFilters) { if (startFilters) { sheet = true; filtersShown() } }
+    LaunchedEffect(startCity) { if (startCity.isNotEmpty()) city = startCity } // v3.20.0: from a shared search link
     LaunchedEffect(startMarket, startCat, startQuery) { if (startMarket == "verified") { verifiedOnly = true; market = "" } else if (startMarket.isNotEmpty()) market = startMarket; if (startQuery.isNotEmpty()) query = startQuery }
 
     fun extra(): String {
@@ -269,7 +270,16 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
     }
     val results: @Composable (Modifier, Int) -> Unit = { m, minCell ->
         LazyVerticalGrid(GridCells.Adaptive(minCell.dp), m, contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            item(span = { GridItemSpan(maxLineSpan) }) { Text(if (loading && rows.isEmpty()) "Searching…" else "$total properties", color = Glass.Text2, fontSize = 13.sp) }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (loading && rows.isEmpty()) "Searching…" else "$total properties", color = Glass.Text2, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    if (total > 0) Text("Share search", color = Brand.Primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable {
+                        val qs = listOf("market" to market, "q" to query.trim(), "type" to type, "city" to city, "bedrooms" to (if (beds > 0) "$beds" else ""), "min_price" to minPrice, "max_price" to maxPrice, "verified" to (if (verifiedOnly) "1" else ""))
+                            .filter { it.second.isNotBlank() }.joinToString("&") { it.first + "=" + android.net.Uri.encode(it.second) }
+                        shareText(ctx, "Properties on Landlordspaces" + (if (query.isNotBlank()) ": " + query.trim() else "") + "\n" + SITE + "/search" + (if (qs.isEmpty()) "" else "?$qs"))
+                    }.padding(4.dp))
+                }
+            }
             if (error.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { GlassMessage("Search did not load", error, "Try again") { search(1) } }
             if (!loading && error.isEmpty() && rows.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { GlassMessage("No properties match", "Try another place, fewer filters or a different property type.") }
             items(rows, key = { it.id }) { l -> if (wide) HomeCard(l, { openListing(l.id) }, { toggle(l) }) else RowCard(l, { openListing(l.id) }, { toggle(l) }) }

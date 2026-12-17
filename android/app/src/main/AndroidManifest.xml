@@ -48,14 +48,117 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- v3.20.0: verified App Links. landlordspaces.com addresses open here when the app is installed and on the website when it is not.
+                 Sign-in (/auth), payment returns (/account/billing, rent-savings, rent-loan, maintenance-fund, deposits), the API and files are
+                 deliberately not claimed, so those flows always finish in the browser that started them. Each host has its own filter so one
+                 host failing verification never affects the other. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:path="/" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:path="/account" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/property/" />
-                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/property/" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/r/" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/search" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/rent" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/sale" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/short-let" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/shortlet" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/land" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/commercial" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/buy" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/wanted" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/agents" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/lister/" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/u/" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/community" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/catalogue/" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/tools/valuation" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/help" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/services" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/connect" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/messages" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/wallet" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/profile" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/studio" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/saved" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/tenant-management" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/wallet" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/listings" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/inspections" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/field-visits" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/profile" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/dashboard" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/business" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/badge" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/verification" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/verify-profile" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/identity" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/referrals" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/quick-earn" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/deals" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/saved" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/favourites" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/studio" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/connect" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/catalogues" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/notifications" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/earnings" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:path="/" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:path="/account" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/property/" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/r/" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/search" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/rent" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/sale" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/short-let" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/shortlet" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/land" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/commercial" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/buy" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/wanted" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/agents" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/lister/" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/u/" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/community" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/catalogue/" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/tools/valuation" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/help" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/services" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/connect" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/messages" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/wallet" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/profile" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/studio" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/saved" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/tenant-management" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/wallet" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/listings" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/inspections" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/field-visits" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/profile" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/dashboard" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/business" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/badge" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/verification" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/verify-profile" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/identity" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/referrals" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/quick-earn" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/deals" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/saved" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/favourites" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/studio" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/connect" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/catalogues" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/notifications" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/earnings" />
             </intent-filter>
             <!-- v3.17.0: Google / Facebook sign-in returns here from the browser with a one-time code -->
             <intent-filter>
