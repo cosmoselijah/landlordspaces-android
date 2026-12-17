@@ -113,6 +113,7 @@ fun Onboarding(start: Int = 0, onFinish: () -> Unit) {
     androidx.activity.compose.BackHandler(enabled = pager.currentPage > 0) { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
         val artH = (maxHeight * 0.30f).coerceIn(170.dp, 330.dp)
+        val gap = (maxHeight * 0.035f).coerceIn(12.dp, 34.dp)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 4.dp), horizontalArrangement = Arrangement.End) {
                 Text("Skip", color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Skip the introduction") { finish() }.padding(horizontal = 12.dp, vertical = 10.dp))
@@ -122,9 +123,9 @@ fun Onboarding(start: Int = 0, onFinish: () -> Unit) {
             }
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { i ->
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(Modifier.height((maxHeight * 0.035f).coerceIn(10.dp, 34.dp)))
+                    Spacer(Modifier.height(gap))
                     androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(slides[i].art), slides[i].alt, Modifier.height(artH).fillMaxWidth(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-                    Spacer(Modifier.height((maxHeight * 0.035f).coerceIn(12.dp, 34.dp)))
+                    Spacer(Modifier.height(gap))
                     Text(slides[i].title, color = ink, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, letterSpacing = (-0.4).sp, modifier = Modifier.fillMaxWidth())
                     Text(slides[i].text, color = grey, fontSize = 16.5.sp, lineHeight = 24.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp))
                 }
