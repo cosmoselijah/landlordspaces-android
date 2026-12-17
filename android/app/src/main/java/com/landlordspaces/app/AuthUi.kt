@@ -183,8 +183,14 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
     val socialCode by Social.pending.collectAsState()
     LaunchedEffect(socialCode) {
         val code = socialCode ?: return@LaunchedEffect
+        // v3.20.1: the swap runs in the screen's own scope. Clearing Social.pending changes this effect's key, which used to cancel the
+        // swap halfway and leave the button spinning for ever.
         Social.pending.value = null; busy = true; error = ""
-        Social.exchange(context, session, code).onSuccess { j -> Social.needsDetails = j.optBoolean("needs_details"); keep = true; busy = false; finish(j) }.onFailure { busy = false; error = friendly(it) }
+        scope.launch {
+            Social.exchange(context, session, code)
+                .onSuccess { j -> Social.needsDetails = j.optBoolean("needs_details"); keep = true; busy = false; finish(j) }
+                .onFailure { busy = false; error = friendly(it) }
+        }
     }
 
     fun submit() {
