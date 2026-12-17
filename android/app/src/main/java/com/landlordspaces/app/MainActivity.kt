@@ -374,7 +374,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     val openBrowse: (String, String, String) -> Unit = { m, c, q -> bMarket = m; bCat = c; bQuery = q; go(Env.MARKET, "search") }
     // v3.20.0: a landlordspaces.com address (shared link, notification, QR code) opens the same page natively; anything the app has no
     // screen for opens as that website page inside the app. Unknown, deleted or private pages get a clear answer, never a blank screen.
-    val linkScope = rememberCoroutineScope()
+    val linkScope = androidx.compose.runtime.rememberCoroutineScope()
     val openLink: (String) -> Unit = { full ->
         val path = full.substringBefore("#").substringBefore("?").trimEnd('/').ifEmpty { "/" }
         val uri = android.net.Uri.parse("https://landlordspaces.com" + full.substringBefore("#"))
