@@ -129,8 +129,8 @@ fun Onboarding(start: Int = 0, onFinish: () -> Unit) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = pageH).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(slides[i].art), slides[i].alt, Modifier.height(artH).fillMaxWidth(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     Spacer(Modifier.height(gap))
-                    Text(slides[i].title, color = ink, fontSize = 36.sp, lineHeight = 41.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, letterSpacing = (-0.4).sp, modifier = Modifier.fillMaxWidth())
-                    Text(slides[i].text, color = grey, fontSize = 17.sp, lineHeight = 25.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp).padding(top = 14.dp, bottom = 8.dp))
+                    Text(slides[i].title, color = ink, fontSize = 36.sp, lineHeight = 41.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, letterSpacing = (-0.4).sp, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    Text(slides[i].text, color = grey, fontSize = 17.sp, lineHeight = 25.sp, textAlign = TextAlign.Center, minLines = 4, modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp).padding(top = 14.dp, bottom = 8.dp))
                 }
               }
             }
