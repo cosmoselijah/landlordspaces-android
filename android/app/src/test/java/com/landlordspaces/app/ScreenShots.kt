@@ -76,4 +76,74 @@ class ScreenShots {
         settle(6000)
         rule.onRoot().captureRoboImage("build/shots/wallet_signed_out.png")
     }
+
+    // ---- v3.18.0 catalogue samples (design check only): real published listings from landlordspaces.com, arranged the
+    // way the catalogue API returns them, put in the phone's saved copy so the screens draw them while signed out.
+    private fun sample(accent: String, layout: String, title: String, client: String, take: Int): Pair<org.json.JSONObject, Int> {
+        val all = Api.request("GET", "/listings?per=30&market=rent", null).optJSONArray("listings").objects() + Api.request("GET", "/listings?per=30&market=sell", null).optJSONArray("listings").objects()
+        val withPic = all.filter { it.str("cover").isNotEmpty() }
+        val owner = withPic.groupBy { it.optJSONObject("owner")?.optInt("id") ?: 0 }.maxByOrNull { it.value.size }!!
+        val mine = owner.value.take(take)
+        val out = org.json.JSONArray()
+        mine.forEach { l ->
+            val d = try { Api.request("GET", "/listings/" + l.optInt("id"), null) } catch (e: Exception) { org.json.JSONObject() }
+            val det = d.optJSONObject("listing") ?: d
+            val imgs = det.optJSONArray("images") ?: det.optJSONArray("photos") ?: org.json.JSONArray().put(l.str("cover"))
+            val facts = org.json.JSONArray()
+            if (l.optInt("bedrooms") > 0) facts.put("${l.optInt("bedrooms")} beds"); if (l.optInt("bathrooms") > 0) facts.put("${l.optInt("bathrooms")} baths")
+            if (l.optDouble("size", 0.0) > 0) facts.put("${l.optDouble("size").toLong()} ${l.str("size_unit")}")
+            val per = when (l.str("period").lowercase()) { "year", "yearly", "annum" -> "per year"; "month", "monthly" -> "per month"; "night" -> "per night"; else -> "" }
+            out.put(org.json.JSONObject().put("id", l.optInt("id")).put("slug", l.str("slug")).put("title", l.str("title")).put("market", l.str("market")).put("cover", l.str("cover"))
+                .put("price_text", if (l.optDouble("price", 0.0) > 0) money(l.optDouble("price"), l.str("currency")) else "Price on request").put("period_text", if (l.str("market") == "rent") per else "")
+                .put("market_text", if (l.str("market") == "rent") "For rent" else "For sale").put("type_text", l.str("type").replaceFirstChar { it.uppercase() }).put("place", l.str("area"))
+                .put("facts", facts).put("excerpt", det.str("description").replace(Regex("\\s+"), " ").take(300)).put("gallery", imgs).put("negotiable", l.optBoolean("negotiable")).put("verified", l.optBoolean("verified")))
+        }
+        val o = mine.first().optJSONObject("owner") ?: org.json.JSONObject()
+        val agent = org.json.JSONObject().put("name", o.str("name")).put("avatar", o.str("avatar")).put("verified", o.optBoolean("verified")).put("type", "Real Estate Agent").put("city", mine.first().str("area"))
+        val c = org.json.JSONObject().put("id", 1).put("title", title).put("client", client).put("intro", "As we discussed, here are the homes that fit your budget and preferred areas. Tap any property for full details, or message me to book viewings this week.")
+            .put("layout", layout).put("accent", accent).put("show_prices", true).put("count", out.length()).put("gone", 0).put("views", 7).put("pdfs", 2).put("last_viewed_at", "2026-12-16 18:40:00")
+            .put("url", "https://landlordspaces.com/catalogue/sample").put("covers", org.json.JSONArray(mine.take(4).map { it.str("cover") })).put("agent", agent).put("listings", out)
+        return c to (owner.key)
+    }
+    private fun shootCatalogue(name: String, accent: String, layout: String, title: String, client: String) {
+        val r = repo(); val (c, _) = sample(accent, layout, title, client, 6)
+        r.session.cachePut("g:/catalogues/1", org.json.JSONObject().put("ok", true).put("catalogue", c).toString())
+        rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { CatalogueScreen(r, 1, {}, {}, {}) } }
+        settle(9000)
+        rule.onRoot().captureRoboImage("build/shots/$name.png")
+    }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h3600dp-xxhdpi")
+    fun catalogueMagazine() = shootCatalogue("catalogue_magazine", "teal", "magazine", "Lekki homes for Mrs Okafor", "Mrs Adaeze Okafor")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h2400dp-xxhdpi")
+    fun catalogueGallery() = shootCatalogue("catalogue_gallery", "navy", "grid", "Family homes, Lagos", "The Bello family")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h2000dp-xxhdpi")
+    fun catalogueList() = shootCatalogue("catalogue_list", "gold", "list", "Shortlist for Mr Danjuma", "Mr Ibrahim Danjuma")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi")
+    fun catalogueFirstScreen() = shootCatalogue("catalogue_phone", "teal", "magazine", "Lekki homes for Mrs Okafor", "Mrs Adaeze Okafor")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1600dp-xxhdpi")
+    fun catalogueList2() {
+        val r = repo(); val (c, _) = sample("teal", "magazine", "Lekki homes for Mrs Okafor", "Mrs Adaeze Okafor", 6)
+        val c2 = org.json.JSONObject(c.toString()).put("id", 2).put("title", "Family homes, Lagos").put("client", "The Bello family").put("accent", "navy").put("views", 3).put("count", 4)
+        val c3 = org.json.JSONObject(c.toString()).put("id", 3).put("title", "Shortlist for Mr Danjuma").put("client", "Mr Ibrahim Danjuma").put("accent", "gold").put("views", 0).put("count", 3)
+        r.session.cachePut("g:/catalogues", org.json.JSONObject().put("ok", true).put("catalogues", org.json.JSONArray().put(c).put(c2).put(c3)).toString())
+        rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { CataloguesScreen(r, {}, {}, {}, {}) } }
+        settle(9000)
+        rule.onRoot().captureRoboImage("build/shots/catalogue_my_list.png")
+    }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h2600dp-xxhdpi")
+    fun showroom() {
+        val r = repo(); val (c, owner) = sample("teal", "magazine", "x", "", 10)
+        val ls = c.optJSONArray("listings").objects()
+        val secs = org.json.JSONArray()
+        listOf("rent" to "For rent", "sell" to "For sale").forEach { (m, t) -> val x = ls.filter { it.str("market") == m }; if (x.isNotEmpty()) secs.put(org.json.JSONObject().put("key", m).put("title", t).put("count", x.size).put("listings", org.json.JSONArray(x))) }
+        val j = org.json.JSONObject().put("ok", true).put("agent", c.optJSONObject("agent")).put("self", false).put("stats", org.json.JSONObject().put("active", ls.size).put("closed", 0).put("cities", ls.map { it.str("place") }.toSet().size))
+            .put("spotlight", ls.first()).put("sections", secs).put("closed", org.json.JSONArray()).put("web", "")
+        r.session.cachePut("g:/showroom/$owner", j.toString())
+        rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { ShowroomScreen(r, owner, {}, {}, {}) } }
+        settle(9000)
+        rule.onRoot().captureRoboImage("build/shots/showroom.png")
+    }
 }
