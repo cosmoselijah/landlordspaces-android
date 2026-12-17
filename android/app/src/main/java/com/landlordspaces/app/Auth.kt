@@ -88,47 +88,62 @@ fun Splash(onDone: () -> Unit) {
     }
 }
 
-private class Slide(val title: String, val text: String)
+private class Slide(val art: Int, val title: String, val text: String, val alt: String)
+
+/** v3.19.0: the approved three-screen onboarding (white, mint illustrations, emerald actions). Seen once; Profile can replay it. */
+object OnboardingSeen {
+    private const val KEY = "onboarding_done_v3"
+    fun done(ctx: android.content.Context) = ctx.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).getBoolean(KEY, false)
+    fun mark(ctx: android.content.Context) { ctx.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).edit().putBoolean(KEY, true).apply() }
+}
 
 @Composable
-fun Onboarding(onFinish: () -> Unit) {
-    // v3.8.0: dark emerald welcome slides, official logo, drawn street of homes (no stock photos).
-    StatusBar(darkBackground = true)
+fun Onboarding(start: Int = 0, onFinish: () -> Unit) {
+    StatusBar(darkBackground = false)
+    val ctx = LocalContext.current
+    val ink = Color(0xFF17211D); val grey = Color(0xFF555F59); val emerald = Color(0xFF087D59); val off = Color(0xFFD7DDD9)
     val slides = listOf(
-        Slide("Find verified properties you can trust", "Search, rent or buy with confidence, wherever you are."),
-        Slide("List, manage and get paid", "List properties, answer messages and viewings, manage tenants and keep deposits safe with Deal Guard."),
-        Slide("Your wallet and services together", "Pay, save towards rent and book inspectors, agents and professionals in one app."),
+        Slide(R.drawable.onb_property, "Find Your Dream Home", "Browse apartments and properties, connect with trusted agents and get your dream home from the comfort of your home.", "An apartment building with a map pin and a search box"),
+        Slide(R.drawable.onb_tenants, "Tenant Management", "Manage tenants, rental activities and property operations in one place, seamlessly connecting landlords, property owners and tenants.", "A property card beside a panel listing tenants, rent and payments, activities and properties"),
+        Slide(R.drawable.onb_studio, "LandlordSpaces Studio", "Design, customise and visualise your property floor plans with easy and intelligent tools.", "A laptop showing a floor plan, with a design tool icon"),
     )
-    val pager = rememberPagerState(pageCount = { slides.size })
+    val pager = rememberPagerState(initialPage = start, pageCount = { slides.size })
     val scope = rememberCoroutineScope()
-    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF0B3D2E), Color(0xFF07261D), Color(0xFF041510))))) {
+    val finish = { OnboardingSeen.mark(ctx); onFinish() }
+    androidx.activity.compose.BackHandler(enabled = pager.currentPage > 0) { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
+        val artH = (maxHeight * 0.30f).coerceIn(170.dp, 330.dp)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
-                Text("Skip", color = Color.White.copy(alpha = 0.75f), modifier = Modifier.clickable { onFinish() }.padding(8.dp))
+            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 4.dp), horizontalArrangement = Arrangement.End) {
+                Text("Skip", color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Skip the introduction") { finish() }.padding(horizontal = 12.dp, vertical = 10.dp))
             }
-            Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(verticalAlignment = Alignment.CenterVertically) { LogoMark(52); LsWordmark(30.sp, Color.White, Modifier.padding(start = 12.dp)) }
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                LsLogo(46.dp); LsWordmark(27.sp, Color(0xFF0B4D3B), Modifier.padding(start = 10.dp))
             }
-            HorizontalPager(pager, Modifier.weight(1f)) { i ->
-                Column(Modifier.fillMaxSize().padding(horizontal = 26.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                    Street(i, Modifier.fillMaxWidth().weight(1f).padding(vertical = 18.dp))
-                    Text(slides[i].title, color = Color.White, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-                    Text(slides[i].text, color = Color.White.copy(alpha = 0.78f), fontSize = 16.sp, textAlign = TextAlign.Center, lineHeight = 23.sp, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { i ->
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(Modifier.height((maxHeight * 0.035f).coerceIn(10.dp, 34.dp)))
+                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(slides[i].art), slides[i].alt, Modifier.height(artH).fillMaxWidth(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    Spacer(Modifier.height((maxHeight * 0.035f).coerceIn(12.dp, 34.dp)))
+                    Text(slides[i].title, color = ink, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, letterSpacing = (-0.4).sp, modifier = Modifier.fillMaxWidth())
+                    Text(slides[i].text, color = grey, fontSize = 16.5.sp, lineHeight = 24.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp))
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.Center) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.Center) {
                 repeat(slides.size) { i ->
-                    Box(Modifier.padding(5.dp).size(11.dp).clip(CircleShape).background(if (pager.currentPage == i) Color(0xFF4ADE80) else Color.White.copy(alpha = 0.28f))
-                        .clickable(onClickLabel = "Slide ${i + 1}") { scope.launch { pager.animateScrollToPage(i) } })
+                    val on = pager.currentPage == i
+                    val col by androidx.compose.animation.animateColorAsState(if (on) emerald else off, label = "dot")
+                    Box(Modifier.padding(horizontal = 6.dp).size(11.dp).clip(CircleShape).background(col).clickable(onClickLabel = "Screen ${i + 1} of ${slides.size}") { scope.launch { pager.animateScrollToPage(i) } })
                 }
             }
-            Button({ if (pager.currentPage == slides.size - 1) onFinish() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(58.dp), shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34A853), contentColor = Color.White)) {
-                Text(if (pager.currentPage == slides.size - 1) "Get started" else "Next", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.padding(start = 10.dp))
+            val last = pager.currentPage == slides.size - 1
+            Button({ if (last) finish() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(58.dp), shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = emerald, contentColor = Color.White)) {
+                Text(if (last) "Get Started" else "Next", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.padding(start = 12.dp).size(22.dp))
             }
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(18.dp))
         }
     }
 }

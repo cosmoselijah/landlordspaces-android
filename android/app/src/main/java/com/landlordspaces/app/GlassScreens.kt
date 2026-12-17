@@ -516,6 +516,7 @@ fun ProfileGlass(
     val support: @Composable () -> Unit = {
         SolidPanel(Modifier.fillMaxWidth(), 10.dp) {
             ProfileRow(Icons.Outlined.HelpOutline, "Help and support", openHelp)
+            ProfileRow(Icons.Outlined.PlayCircleOutline, "Replay the introduction", { openWeb("Introduction", "app:intro") })
             ProfileRow(Icons.Outlined.SmartToy, "Ask the Landlordspaces assistant", openAi)
             ProfileRow(Icons.Outlined.Logout, "Sign out", { signingOut = true }, tint = Brand.Ink)
             ProfileRow(Icons.Outlined.DeleteOutline, "Delete my account", { deleting = true }, tint = Brand.Danger)

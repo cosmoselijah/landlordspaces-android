@@ -146,4 +146,12 @@ class ScreenShots {
         settle(9000)
         rule.onRoot().captureRoboImage("build/shots/showroom.png")
     }
+
+    // ---- v3.19.0 onboarding: each screen, a small phone and large text
+    private fun onb(name: String, page: Int) { rule.setContent { LsTheme { Onboarding(page) {} } }; rule.waitForIdle(); rule.onRoot().captureRoboImage("build/shots/$name.png") }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi") fun onb1() = onb("onb_1", 0)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi") fun onb2() = onb("onb_2", 1)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi") fun onb3() = onb("onb_3", 2)
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi") fun onbSmall() = onb("onb_small", 1)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi") fun onbBigText() { org.robolectric.RuntimeEnvironment.setFontScale(1.3f); onb("onb_bigtext", 1) }
 }

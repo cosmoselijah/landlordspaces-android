@@ -142,7 +142,7 @@ fun App(session: Session, link: MutableState<String?>) {
         0
     }
     var phase by remember {
-        mutableStateOf(if (session.signedIn()) (if (session.bio && !Launch.signedIn && Bio.available(context)) "bio" else "main") else "intro")
+        mutableStateOf(if (session.signedIn()) (if (session.bio && !Launch.signedIn && Bio.available(context)) "bio" else "main") else if (OnboardingSeen.done(context)) "auth" else "intro") // v3.19.0: the introduction is shown once
     }
     // The opening film plays once, on the first start after installing. Every later start opens straight away.
     var film by remember { mutableStateOf(!Launch.played && !reducedMotion(context) && !context.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).getBoolean("film_seen_v2", false)) }
@@ -210,6 +210,7 @@ fun openInBrowser(context: android.content.Context, url: String) {
 
 sealed interface Screen
 data class ListingScreen(val key: String) : Screen
+data object IntroRoute : Screen
 data class ChatRoute(val id: Int) : Screen
 data class WebRoute(val title: String, val path: String) : Screen
 data object SavedRoute : Screen
@@ -294,6 +295,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             p == "app:referral" || p == "/referral" || p.startsWith("/referral/") -> push(ReferralRoute)
             p == "app:storage" -> push(StorageRoute)
             p == "app:viewings" -> push(ViewingsRoute)
+            p == "app:intro" -> push(IntroRoute)
             native603(p) != null -> push(native603(p)!!) // v3.18.0: business, verification, community, valuation, catalogues
             p == "app:verify-email" || p.startsWith("/verify-email") && !p.startsWith("/verify-email/") -> push(EmailVerifyRoute)
             p == "app:locations" -> push(MyLocationsRoute)
@@ -491,6 +493,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 ReferralRoute -> ReferralScreen(repo, { pop() })
                 StorageRoute -> StorageScreen(repo, { pop() })
                 EmailVerifyRoute -> EmailVerifyScreen(repo.session, { pop() }, { pop() })
+                IntroRoute -> Onboarding { pop() } // v3.19.0: replay from Profile
                 // v3.18.0
                 CataloguesRoute -> CataloguesScreen(repo, { pop() }, { push(CatalogueRoute(it)) }, { push(CatalogueEditRoute(0)) }, { push(ShowroomRoute(0)) })
                 is CatalogueEditRoute -> CatalogueEditScreen(repo, s.id, { pop() }) { nid -> pop(); if (s.id > 0 && stack.lastOrNull() == CatalogueRoute(s.id)) pop(); push(CatalogueRoute(nid)) }
