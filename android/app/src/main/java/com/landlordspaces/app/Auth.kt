@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -103,32 +104,35 @@ fun Onboarding(start: Int = 0, onFinish: () -> Unit) {
     val ctx = LocalContext.current
     val ink = Color(0xFF17211D); val grey = Color(0xFF555F59); val emerald = Color(0xFF087D59); val off = Color(0xFFD7DDD9)
     val slides = listOf(
-        Slide(R.drawable.onb_property, "Find Your Dream Home", "Browse apartments and properties, connect with trusted agents and get your dream home from the comfort of your home.", "An apartment building with a map pin and a search box"),
-        Slide(R.drawable.onb_tenants, "Tenant Management", "Manage tenants, rental activities and property operations in one place, seamlessly connecting landlords, property owners and tenants.", "A property card beside a panel listing tenants, rent and payments, activities and properties"),
-        Slide(R.drawable.onb_studio, "LandlordSpaces Studio", "Design, customise and visualise your property floor plans with easy and intelligent tools.", "A laptop showing a floor plan, with a design tool icon"),
+        Slide(R.drawable.onb_property, "Find Your\nDream Home", "Browse apartments and properties, connect with trusted agents and get your dream home from the comfort of your home.", "An apartment building with a map pin and a search box"),
+        Slide(R.drawable.onb_tenants, "Tenant\nManagement", "Manage tenants, rental activities and property operations in one place, seamlessly connecting landlords, property owners and tenants.", "A property card beside a panel listing tenants, rent and payments, activities and properties"),
+        Slide(R.drawable.onb_studio, "LandlordSpaces\nStudio", "Design, customise and visualise your property floor plans with easy and intelligent tools.", "A laptop showing a floor plan, with a design tool icon"),
     )
     val pager = rememberPagerState(initialPage = start, pageCount = { slides.size })
     val scope = rememberCoroutineScope()
     val finish = { OnboardingSeen.mark(ctx); onFinish() }
     androidx.activity.compose.BackHandler(enabled = pager.currentPage > 0) { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
-        val artH = (maxHeight * 0.30f).coerceIn(170.dp, 330.dp)
+        val artH = (maxHeight * 0.31f).coerceIn(160.dp, 340.dp)
         val gap = (maxHeight * 0.035f).coerceIn(12.dp, 34.dp)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 4.dp), horizontalArrangement = Arrangement.End) {
                 Text("Skip", color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Skip the introduction") { finish() }.padding(horizontal = 12.dp, vertical = 10.dp))
             }
             Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                LsLogo(46.dp); LsWordmark(27.sp, Color(0xFF0B4D3B), Modifier.padding(start = 10.dp))
+                LsLogo(52.dp); LsWordmark(29.sp, Color(0xFF0B4D3B), Modifier.padding(start = 10.dp))
             }
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { i ->
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(Modifier.height(gap))
+              androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                val pageH = maxHeight
+                // centred on the page; scrolls only when very large text needs more room than the screen has
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = pageH).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(slides[i].art), slides[i].alt, Modifier.height(artH).fillMaxWidth(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     Spacer(Modifier.height(gap))
-                    Text(slides[i].title, color = ink, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, letterSpacing = (-0.4).sp, modifier = Modifier.fillMaxWidth())
-                    Text(slides[i].text, color = grey, fontSize = 16.5.sp, lineHeight = 24.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp))
+                    Text(slides[i].title, color = ink, fontSize = 36.sp, lineHeight = 41.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, letterSpacing = (-0.4).sp, modifier = Modifier.fillMaxWidth())
+                    Text(slides[i].text, color = grey, fontSize = 17.sp, lineHeight = 25.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp).padding(top = 14.dp, bottom = 8.dp))
                 }
+              }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.Center) {
                 repeat(slides.size) { i ->
