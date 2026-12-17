@@ -80,7 +80,7 @@ class ScreenShots {
     // ---- v3.18.0 catalogue samples (design check only): real published listings from landlordspaces.com, arranged the
     // way the catalogue API returns them, put in the phone's saved copy so the screens draw them while signed out.
     private fun sample(accent: String, layout: String, title: String, client: String, take: Int): Pair<org.json.JSONObject, Int> {
-        val all = Api.request("GET", "/listings?per=30&market=rent", null).optJSONArray("listings").objects() + Api.request("GET", "/listings?per=30&market=sell", null).optJSONArray("listings").objects()
+        val all = Api.request("GET", "/listings?per=30&market=rent&country=Nigeria", null).optJSONArray("listings").objects() + Api.request("GET", "/listings?per=30&market=sell&country=Nigeria", null).optJSONArray("listings").objects()
         val withPic = all.filter { it.str("cover").isNotEmpty() }
         val owner = withPic.groupBy { it.optJSONObject("owner")?.optInt("id") ?: 0 }.maxByOrNull { it.value.size }!!
         val mine = owner.value.take(take)
