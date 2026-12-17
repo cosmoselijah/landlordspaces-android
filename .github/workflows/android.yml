@@ -53,6 +53,10 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ls-release.jks"
             echo "LS_KEYSTORE=$RUNNER_TEMP/ls-release.jks" >> "$GITHUB_ENV"
+            echo "Signed with the permanent Landlordspaces release key." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::No LS_KEYSTORE_B64 secret: this APK is signed with a throwaway key. It cannot update an installed app and its links will not open the app. Add the four LS_ secrets."
+            echo "WARNING: signed with a throwaway key (signing secrets missing)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Build release APK and Play Store bundle
