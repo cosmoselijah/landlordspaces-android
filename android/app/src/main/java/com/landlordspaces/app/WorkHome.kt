@@ -39,6 +39,28 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.LocalAtm
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Handshake
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.ListAlt
+import androidx.compose.material.icons.outlined.PowerSettingsNew
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Apartment
@@ -98,7 +120,11 @@ private fun statusOf(s: String): Triple<String, Color, Color> = when (s) {
     else -> Triple(s.replaceFirstChar { it.uppercase() }, Color(0xFFEEF2F2), Brand.Muted)
 }
 
-/** My Workspace overview in the Glass UI. Every number comes from the platform (workspace, wallet ledger, verification); nothing is estimated. */
+/** My Workspace in the Glass UI (v3.25.0: by role). Every number comes from the platform (website phase 616 brief, wallet ledger); nothing is estimated.
+ *  - The switcher at the top: Buyer, Landlord/Agent, Service Pro. Figures and quick tools follow it.
+ *  - "Action required" shows only when something needs the member now (a failed payout, escrow to confirm, documents, unread replies).
+ *  - Six role-matched tools (five for Service Pro) and a "More tools" sheet with the rest. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkHome(
     repo: Repo, wide: Boolean, hinge: Hinge?, env: String, onEnv: (String) -> Unit,
@@ -107,21 +133,23 @@ fun WorkHome(
     StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<JSONObject?>(repo.session.cacheGet("wh:workspace")?.let { try { JSONObject(it) } catch (e: Exception) { null } }) }
-    var roles by remember { mutableStateOf<JSONObject?>(null) }
+    var brief by remember { mutableStateOf<JSONObject?>(repo.session.cacheGet("wh:brief616")?.let { try { JSONObject(it) } catch (e: Exception) { null } }) }
     var balance by remember { mutableStateOf<String?>(null) }
     var held by remember { mutableStateOf<String?>(null) }
-    var w11 by remember { mutableStateOf<JSONObject?>(null) }          // v3.24.0: /wallet/summary (website phase 611+), local currency
+    var w11 by remember { mutableStateOf<JSONObject?>(null) }          // /wallet/summary (website phase 611+), local currency
     var recent by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var unread by remember { mutableIntStateOf(0) }
     var msgs by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf("") }
-    var picking by remember { mutableStateOf(false) }
     var switching by remember { mutableStateOf(false) }
+    var moreOpen by remember { mutableStateOf(false) }
+    var onlineBusy by remember { mutableStateOf(false) }
+    var onlineNote by remember { mutableStateOf("") }
 
     fun load() {
         error = ""
-        scope.launch { online { repo.workspace() }.onSuccess { data = it; repo.session.cachePut("wh:workspace", it.toString()) }.onFailure { if (data == null) error = friendly(it) } }
-        scope.launch { online { repo.session.fresh("GET", "/workspaces") }.onSuccess { roles = it } }
+        scope.launch { online { repo.session.fresh("GET", "/workspace616") }.onSuccess { brief = it; repo.session.cachePut("wh:brief616", it.toString()) }.onFailure { if (brief == null && data == null) error = friendly(it) } }
+        scope.launch { online { repo.workspace() }.onSuccess { data = it; repo.session.cachePut("wh:workspace", it.toString()) } }
         scope.launch {
             online { repo.wallet() }.onSuccess { w ->
                 val b = w.optJSONArray("balances").objects().let { l -> l.firstOrNull { it.str("currency") == "NGN" } ?: l.firstOrNull() }
@@ -137,51 +165,118 @@ fun WorkHome(
         scope.launch { online { repo.home() }.onSuccess { h -> unread = h.optJSONObject("kpi")?.optInt("unread_notifications") ?: 0; msgs = h.optJSONObject("kpi")?.optInt("unread_messages") ?: 0 } }
     }
     LaunchedEffect(Unit) { load() }
+    fun setMode(m: String) {
+        if (switching || brief?.str("mode") == m) return
+        switching = true
+        scope.launch { online { repo.session.fresh("POST", "/workspace616/mode", JSONObject().put("mode", m)) }.onSuccess { brief = it; repo.session.cachePut("wh:brief616", it.toString()) }.onFailure { error = friendly(it) }; switching = false }
+    }
+    // a tool or an action: the app's own screen where it has one, otherwise the page inside the app
+    fun open(label: String, app: String, href: String) {
+        when (app) {
+            "app:wallet" -> openWallet()
+            "app:messages" -> openMessages()
+            "app:properties", "app:list" -> openProperties()
+            "app:saved" -> openWeb(label, "/account/saved")
+            "app:escrow" -> openWeb(label, href.ifEmpty { "/account/escrow" })
+            "" -> if (href.isNotEmpty()) openWeb(label, href)
+            else -> openWeb(label, app)
+        }
+    }
 
-    val st = data?.optJSONObject("stats")
+    val B = brief
+    val mode = B?.str("mode") ?: ""
     val listings = data?.optJSONArray("listings").objects()
-    val list = roles?.optJSONArray("list").objects()
-    val selectedKey = roles?.str("selected") ?: ""
-    val sel = list.firstOrNull { it.str("key") == selectedKey }
     val nf = NumberFormat.getIntegerInstance(Locale.US)
 
     val header: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("My Workspace", fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, color = Glass.Text)
-                Row(Modifier.padding(top = 6.dp).glass(RoundedCornerShape(12.dp)).clickable(enabled = list.isNotEmpty()) { picking = true }.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(if (sel?.optBoolean("locked") == true) Icons.Outlined.Lock else Icons.Outlined.Apartment, null, Modifier.size(15.dp), tint = Glass.Mint)
-                    Text(sel?.str("label")?.ifEmpty { null } ?: "Workspace", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Glass.Text)
-                    if (sel?.optBoolean("locked") == true) Text("· verify to open", fontSize = 12.sp, color = Brand.Gold)
-                    Icon(Icons.Outlined.ExpandMore, "Switch workspace", Modifier.size(16.dp), tint = Glass.Text2)
-                }
-            }
+            Text("My Workspace", fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, color = Glass.Text, modifier = Modifier.weight(1f))
             GlassIconButton(Icons.Outlined.ChatBubbleOutline, "Messages", openMessages, msgs)
             Spacer(Modifier.width(8.dp))
             GlassIconButton(Icons.Outlined.Notifications, "Notifications", openNotifications, unread)
         }
     }
-    val kpis: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Kpi(Icons.Outlined.Apartment, st?.let { nf.format(it.optInt("active")) } ?: "–", "Live properties", Modifier.weight(1f))
-                Kpi(Icons.Outlined.Groups, st?.let { nf.format(it.optInt("tenants")) } ?: "–", "Tenants", Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Kpi(Icons.Outlined.ChatBubbleOutline, st?.let { nf.format(it.optInt("enquiries")) } ?: "–", "Enquiries", Modifier.weight(1f))
-                Kpi(Icons.Outlined.Visibility, st?.let { nf.format(it.optInt("views")) } ?: "–", "Property views", Modifier.weight(1f))
+    // the role switcher: Buyer, Landlord/Agent, Service Pro
+    val modes: @Composable () -> Unit = {
+        val list = B?.optJSONArray("modes").objects().ifEmpty { listOf(JSONObject().put("key", "buyer").put("label", "Buyer"), JSONObject().put("key", "landlord").put("label", "Landlord/Agent"), JSONObject().put("key", "pro").put("label", "Service Pro")) }
+        Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(99.dp)).padding(4.dp).semantics { contentDescription = "Workspace mode" }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            list.forEach { m ->
+                val on = m.str("key") == mode
+                Box(Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(99.dp)).background(if (on) Brand.Primary else Color.Transparent)
+                    .selectable(selected = on, role = Role.Tab, enabled = !switching) { setMode(m.str("key")) }, contentAlignment = Alignment.Center) {
+                    Text(m.str("label"), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else Glass.Text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
-    // v3.24.0: a richer wallet card: balance in the member's own currency, held in escrow and on the way, and the two latest entries
+    // Action required: only when something needs the member now
+    val actions: @Composable () -> Unit = {
+        val acts = B?.optJSONArray("actions").objects()
+        if (acts.isNotEmpty()) SolidPanel(Modifier.fillMaxWidth(), 12.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Outlined.WarningAmber, null, Modifier.size(16.dp), tint = Brand.Danger)
+                Text("ACTION REQUIRED", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Danger, letterSpacing = 0.6.sp)
+            }
+            acts.forEach { a ->
+                val (bg, fg) = when (a.str("tone")) { "bad" -> Color(0xFFFEE2E2) to Brand.Danger; "wait" -> Brand.WarnSoft to Brand.Warn; else -> Color(0xFFDBEAFE) to Color(0xFF1D4ED8) }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(bg).clickable(onClickLabel = a.str("cta")) { open(a.str("title"), a.str("app"), a.str("href")) }.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(a.str("title"), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Brand.Ink)
+                        Text(a.str("text"), fontSize = 12.5.sp, color = Brand.Muted)
+                        Text(a.str("cta") + " ›", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = fg)
+                    }
+                }
+            }
+        }
+    }
+    val kpis: @Composable () -> Unit = {
+        val ks = B?.optJSONArray("kpis").objects()
+        val join = ks.firstOrNull { it.optBoolean("join") }
+        if (join != null) GlassPanel(Modifier.fillMaxWidth().clickable { openWeb("Pro Console", join.str("href").ifEmpty { "/services/pro" }) }) {
+            Icon(Icons.Outlined.Build, null, Modifier.size(20.dp), tint = Glass.Mint)
+            Text("Become a Service Pro", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Glass.Text)
+            Text("Offer cleaning, repairs, inspections and more. You are paid through escrow.", fontSize = 12.5.sp, color = Glass.Text2)
+        } else if (ks.isEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { repeat(2) { Kpi(Icons.Outlined.Apartment, "–", "Loading", Modifier.weight(1f)) } }
+        else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ks.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { k ->
+                        if (k.optBoolean("toggle")) {
+                            val on = k.optBoolean("value"); val verified = k.optBoolean("verified")
+                            Column(Modifier.weight(1f).glass().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Outlined.PowerSettingsNew, null, Modifier.size(18.dp), tint = if (on) Color(0xFF16A34A) else Glass.Text2)
+                                    Spacer(Modifier.weight(1f))
+                                    Switch(on, { want ->
+                                        onlineBusy = true; onlineNote = ""
+                                        scope.launch { online { repo.session.fresh("POST", "/workspace616/online", JSONObject().put("online", want)) }
+                                            .onSuccess { r -> onlineNote = r.str("note"); online { repo.session.fresh("GET", "/workspace616?mode=pro") }.onSuccess { brief = it } }
+                                            .onFailure { e -> onlineNote = friendly(e) }; onlineBusy = false }
+                                    }, enabled = verified && !onlineBusy, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A)))
+                                }
+                                Text(if (on) k.str("text").ifEmpty { "Online" } else "Offline", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Glass.Text)
+                                Text(if (!verified) "Verify your identity to go online" else if (onlineNote.isNotEmpty()) onlineNote else if (on) "Getting job offers" else "Not getting offers", fontSize = 11.sp, color = Glass.Text2, maxLines = 2)
+                            }
+                        } else {
+                            val v = if (k.isNull("value")) k.str("empty").ifEmpty { "–" } else if (k.optBoolean("money")) money2(k.optDouble("value", 0.0), k.str("currency").ifEmpty { "NGN" })
+                                else nf.format(k.optDouble("value", 0.0)) + k.str("suffix")
+                            Kpi(kpiIcon(k.str("key")), v, k.str("label"), Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable(onClickLabel = k.str("label")) { open(k.str("label"), k.str("app"), k.str("href")) })
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+    // the wallet card: balance in the member's own currency, held in escrow and on the way, and the two latest entries with their full titles
     val walletCard: @Composable () -> Unit = {
         val sm = w11; val bal = sm?.optJSONObject("balances"); val cur = sm?.str("currency")?.ifEmpty { null } ?: "NGN"
         val avail = bal?.let { money2(it.optDouble("available", 0.0), cur) } ?: balance
         if (avail != null) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF052E2A), Color(0xFF0B5953), Brand.Primary)))
             .border(1.dp, Color(0x80F5C74A), RoundedCornerShape(22.dp)).clickable { openWallet() }) {
-            Box(Modifier.align(Alignment.TopEnd).padding(top = 0.dp).size(150.dp).clip(RoundedCornerShape(75.dp)).background(Brush.radialGradient(listOf(Color(0x40F5C74A), Color(0x00F5C74A)))))
+            Box(Modifier.align(Alignment.TopEnd).size(150.dp).clip(RoundedCornerShape(75.dp)).background(Brush.radialGradient(listOf(Color(0x40F5C74A), Color(0x00F5C74A)))))
             Box(Modifier.align(Alignment.BottomStart).size(110.dp).clip(RoundedCornerShape(55.dp)).background(Brush.radialGradient(listOf(Color(0x335EEAD4), Color(0x005EEAD4)))))
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -190,7 +285,7 @@ fun WorkHome(
                     Text(cur, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B1D00), modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color(0xFFF5C74A)).padding(horizontal = 9.dp, vertical = 3.dp))
                 }
                 Text("Available balance", fontSize = 12.sp, color = Color(0xFFBFF0E2))
-                Text(avail, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"), maxLines = 1)
+                Text(avail, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, style = TextStyle(fontFeatureSettings = "tnum"), maxLines = 1)
                 if (bal != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("In escrow" to bal.optDouble("held", 0.0), "On the way" to bal.optDouble("on_the_way", 0.0)).forEach { (l, v) ->
                         Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0x1FFFFFFF)).padding(horizontal = 10.dp, vertical = 8.dp)) {
@@ -200,19 +295,22 @@ fun WorkHome(
                 } else held?.let { Text("Held in escrow: $it", fontSize = 12.sp, color = Color(0xFFB9DCD6)) }
                 if (recent.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 12.dp, vertical = 6.dp)) {
                     Text("Recent activity", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF5C74A), modifier = Modifier.padding(vertical = 4.dp))
-                    recent.forEach { t -> val a = t.optDouble("amount", 0.0)
-                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    recent.forEach { t -> val a = t.optDouble("amount", 0.0); val void = t.optJSONObject("outcome")?.optBoolean("void") == true; val tc = t.str("currency").ifEmpty { cur }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Column(Modifier.weight(1f)) {
-                                Text(t.str("label").ifEmpty { t.str("title") }, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(t.str("at").take(10) + " · " + t.str("channel"), fontSize = 10.5.sp, color = Color(0xFFB9DCD6), maxLines = 1)
+                                // v3.25.0: the exact title from the ledger ("Rent Savings returned", never shortened to "Rent")
+                                Text(t.str("title").ifEmpty { t.str("label") }, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = if (void) Color(0xFFB9DCD6) else Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(t.str("at").take(10) + " · " + t.str("channel") + (if (void) " · " + (t.optJSONObject("outcome")?.str("impact_text")?.let { if (t.optJSONObject("outcome")?.optBoolean("returning") == true) it else money2Fixed(0.0, tc) + " impact" } ?: "") else ""), fontSize = 10.5.sp, color = Color(0xFFB9DCD6), maxLines = 1)
                             }
-                            Text((if (a > 0) "+" else if (a < 0) "−" else "") + money2(kotlin.math.abs(a), t.str("currency").ifEmpty { cur }), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (a > 0) Color(0xFF86EFAC) else Color.White)
+                            Text((if (a > 0) "+" else if (a < 0) "−" else "") + money2(kotlin.math.abs(a), tc), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                color = if (void) Color(0xFF9CC9C1) else if (a > 0) Color(0xFF86EFAC) else Color.White,
+                                style = if (void) TextStyle(textDecoration = TextDecoration.LineThrough) else TextStyle.Default)
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(Triple(Icons.Outlined.Add, "Add money", true), Triple(Icons.Outlined.ArrowUpward, "Withdraw", false), Triple(Icons.Outlined.Shield, "Escrow", false)).forEach { (ic, l, gold) ->
-                        Row(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(99.dp)).background(if (gold) Color(0xFFF5C74A) else Color(0x26FFFFFF))
+                        Row(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(99.dp)).background(if (gold) Color(0xFFF5C74A) else Color(0x26FFFFFF))
                             .clickable { if (l == "Escrow") openWeb("Escrow & Holds", "/account/escrow") else openWallet() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             Icon(ic, null, Modifier.size(16.dp), tint = if (gold) Color(0xFF2B1D00) else Color.White); Spacer(Modifier.width(5.dp))
                             Text(l, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (gold) Color(0xFF2B1D00) else Color.White, maxLines = 1)
@@ -222,34 +320,15 @@ fun WorkHome(
             }
         }
     }
-    // v3.24.0: every workspace tool as a square tile, four to a row, below the wallet
-    val tools = listOf<Triple<ImageVector, String, () -> Unit>>(
-        Triple(Icons.Outlined.AddCircleOutline, "List Property", openProperties),
-        Triple(Icons.Outlined.Groups, "Tenants", { openWeb("Tenant Manager", "/pro/tenants") }),
-        Triple(Icons.Outlined.Shield, "Deals", { openWeb("Deals & deposits", "/account/deals") }),
-        Triple(Icons.Outlined.Verified, "Verify", { openWeb("Verification", "app:verification") }),
-        Triple(Icons.Outlined.LocalAtm, "Escrow", { openWeb("Escrow & Holds", "/account/escrow") }),
-        Triple(Icons.Outlined.Savings, "Rent Vault", { openWeb("Rent Vault", "/account/rent-vault") }),
-        Triple(Icons.Outlined.Star, "Earnings", { openWeb("Rewards & Earnings", "/account/earnings") }),
-        Triple(Icons.Outlined.PersonSearch, "Requests", { openWeb("Property Requests", "/requests") }),
-        Triple(Icons.Outlined.Event, "Viewings", { openWeb("Viewings", "app:viewings") }),
-        Triple(Icons.Outlined.AutoStories, "Catalogues", { openWeb("Catalogues", "app:catalogues") }),
-        Triple(Icons.Outlined.Storefront, "Showroom", { openWeb("Showroom", "app:showroom:me") }),
-        Triple(Icons.Outlined.Insights, "Valuation", { openWeb("Valuations", "app:valuations") }),
-        Triple(Icons.Outlined.Calculate, "Mortgage", { openWeb("Mortgage calculator", "/tools/mortgage-calculator") }),
-        Triple(Icons.Outlined.BusinessCenter, "Business", { openWeb("Business suite", "app:business") }),
-        Triple(Icons.Outlined.Forum, "Community", { openWeb("Community", "app:community") }),
-        Triple(Icons.Outlined.CardGiftcard, "Referral", { openWeb("Referral", "app:referral") }),
-        Triple(Icons.Outlined.FavoriteBorder, "Saved", { openWeb("Saved properties", "/account/saved") }),
-        Triple(Icons.Outlined.PinDrop, "Map pins", { openWeb("Map pins", "app:locations") }),
-        Triple(Icons.Outlined.Translate, "Currency", { openWeb("Language & currency", "app:prefs") }),
-        Triple(Icons.Outlined.Storage, "Storage", { openWeb("Storage and data", "app:storage") }),
-    )
-    val actions: @Composable () -> Unit = {
+    // six role-matched tools (five for Service Pro), then "More tools"
+    val quick: @Composable () -> Unit = {
+        val qs = B?.optJSONArray("quick").objects()
+        val tiles: List<Triple<ImageVector, String, () -> Unit>> = qs.map { t -> Triple(toolIcon(t.str("key")), t.str("label")) { open(t.str("label"), t.str("app"), t.str("href")) } } +
+            listOf(Triple(Icons.Outlined.Apps, "More tools") { moreOpen = true })
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            tools.chunked(4).forEach { row ->
+            tiles.chunked(4).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { (ic, l, go) -> SquareTile(ic, l, go, Modifier.weight(1f)) }
+                    row.forEach { (ic, l, go) -> SquareTile(ic, l, go, Modifier.weight(1f), accent = l == "More tools") }
                     repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -280,60 +359,64 @@ fun WorkHome(
 
     Box(Modifier.fillMaxSize().glassBackground()) {
         if (!wide) {
-            RefreshBox(false, { load() }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // bottom padding keeps the last tiles and portfolio rows clear of the + button and the tab bar
+            RefreshBox(false, { load() }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item { Box(Modifier.statusBarsPadding()) { header() } }
                 item { GlassEnvSwitch(env, onEnv, Modifier.fillMaxWidth()) }
+                item { modes() }
                 item { errorBox() }
+                item { actions() }
                 item { kpis() }
                 item { walletCard() }
-                item { GlassSectionHead("Tools") }
-                item { actions() }
-                item { portfolio() }
+                item { GlassSectionHead("Quick tools") }
+                item { quick() }
+                if (mode == "landlord") item { portfolio() }
             } }
         } else {
             TwoPane(hinge, 0.5f, Modifier.statusBarsPadding().navigationBarsPadding().padding(14.dp),
-                start = { LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { header() }; item { errorBox() }; item { kpis() }; item { portfolio() } } },
-                end = { LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { walletCard() }; item { GlassSectionHead("Tools") }; item { actions() } } },
+                start = { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { header() }; item { modes() }; item { errorBox() }; item { actions() }; item { kpis() }; if (mode == "landlord") item { portfolio() } } },
+                end = { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { walletCard() }; item { GlassSectionHead("Quick tools") }; item { quick() } } },
             )
         }
     }
 
-    if (picking) AlertDialog(
-        onDismissRequest = { if (!switching) picking = false },
-        title = { Text("Switch workspace", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                list.filter { it.optBoolean("held") || it.optBoolean("locked") }.forEach { w ->
-                    val on = w.str("key") == selectedKey
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (on) Brand.MintSoft else Color.Transparent)
-                        .clickable(enabled = !switching && !on) {
-                            switching = true
-                            scope.launch {
-                                online { repo.session.fresh("POST", "/workspaces/select", JSONObject().put("key", w.str("key"))) }.onSuccess { roles = it; load() }.onFailure { error = friendly(it) }
-                                switching = false; picking = false
-                            }
-                        }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(w.str("label"), fontWeight = FontWeight.SemiBold)
-                            Text(if (w.optBoolean("locked")) "Locked until verified" else w.str("sub"), fontSize = 12.sp, color = Brand.Muted)
-                        }
-                        if (on) Icon(Icons.Outlined.ChevronRight, null, tint = Brand.Primary)
-                    }
+    if (moreOpen) ModalBottomSheet(onDismissRequest = { moreOpen = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("More tools", fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, color = Brand.Ink)
+            val more = B?.optJSONArray("more").objects()
+            more.chunked(4).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { t -> SquareTile(toolIcon(t.str("key")), t.str("label"), { moreOpen = false; open(t.str("label"), t.str("app"), t.str("href")) }, Modifier.weight(1f), solid = true) }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-        },
-        confirmButton = { TextButton({ picking = false }, enabled = !switching) { Text("Close", color = Brand.Primary) } },
-    )
+        }
+    }
 }
 
+private fun kpiIcon(k: String): ImageVector = when (k) {
+    "saved" -> Icons.Outlined.FavoriteBorder; "viewings" -> Icons.Outlined.Event; "requests" -> Icons.Outlined.PersonSearch; "escrow" -> Icons.Outlined.Shield
+    "live" -> Icons.Outlined.Apartment; "tenants" -> Icons.Outlined.Groups; "enquiries" -> Icons.Outlined.ChatBubbleOutline; "views" -> Icons.Outlined.Visibility
+    "jobs" -> Icons.Outlined.Build; "completion" -> Icons.Outlined.CheckCircle; "month" -> Icons.Outlined.AccountBalanceWallet; else -> Icons.Outlined.Apartment
+}
+private fun toolIcon(k: String): ImageVector = when (k) {
+    "saved" -> Icons.Outlined.FavoriteBorder; "viewings" -> Icons.Outlined.Event; "requests" -> Icons.Outlined.PersonSearch; "escrow" -> Icons.Outlined.Shield
+    "vault" -> Icons.Outlined.Savings; "mortgage" -> Icons.Outlined.Calculate; "list" -> Icons.Outlined.AddCircleOutline; "tenants" -> Icons.Outlined.Groups
+    "enquiries" -> Icons.Outlined.ChatBubbleOutline; "deals" -> Icons.Outlined.Handshake; "agency" -> Icons.Outlined.BusinessCenter; "verify" -> Icons.Outlined.Verified
+    "console" -> Icons.Outlined.Build; "jobs" -> Icons.Outlined.ListAlt; "earnings" -> Icons.Outlined.Star; "wallet" -> Icons.Outlined.AccountBalanceWallet
+    "catalogues" -> Icons.Outlined.AutoStories; "showroom" -> Icons.Outlined.Storefront; "valuation" -> Icons.Outlined.Insights; "business" -> Icons.Outlined.Apartment
+    "community" -> Icons.Outlined.Forum; "referral" -> Icons.Outlined.CardGiftcard; "pins" -> Icons.Outlined.PinDrop; "studio" -> Icons.Outlined.Layers
+    "services" -> Icons.Outlined.Build; else -> Icons.Outlined.Apps
+}
 
-/** A square tool tile (v3.24.0): icon in a soft tile, one-line label. */
+/** A square tool tile (v3.24.0): icon in a soft tile, one-line label. v3.25.0: "More tools" is accented; tiles in the sheet are solid. */
 @Composable
-private fun SquareTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.aspectRatio(1f).glass(RoundedCornerShape(16.dp)).clickable(onClickLabel = label) { onClick() }.padding(6.dp),
+private fun SquareTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, accent: Boolean = false, solid: Boolean = false) {
+    Column((if (solid) modifier.aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Brand.Bg) else modifier.aspectRatio(1f).glass(RoundedCornerShape(16.dp)))
+        .clickable(onClickLabel = label) { onClick() }.padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x1F14B8A6)), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(21.dp), tint = Glass.Mint) }
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(if (accent) Brand.Primary else Color(0x1F14B8A6)), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(21.dp), tint = if (accent) Color.White else if (solid) Brand.Primary else Glass.Mint) }
         Spacer(Modifier.height(6.dp))
-        Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Glass.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (solid) Brand.Ink else Glass.Text, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 13.sp, overflow = TextOverflow.Ellipsis)
     }
 }

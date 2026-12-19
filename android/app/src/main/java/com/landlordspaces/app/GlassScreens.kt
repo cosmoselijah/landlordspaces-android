@@ -269,7 +269,7 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
         }
     }
     val results: @Composable (Modifier, Int) -> Unit = { m, minCell ->
-        LazyVerticalGrid(GridCells.Adaptive(minCell.dp), m, contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyVerticalGrid(GridCells.Adaptive(minCell.dp), m, contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (loading && rows.isEmpty()) "Searching…" else "$total properties", color = Glass.Text2, fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -358,7 +358,7 @@ fun SavedGlass(repo: Repo, wide: Boolean, openListing: (Int) -> Unit, openSearch
     LaunchedEffect(Unit) { load() }
     fun unsave(l: Listing) { rows = rows.filter { it.id != l.id }; scope.launch { online { repo.toggleSave(l.id) } } }
     Box(Modifier.fillMaxSize().glassBackground()) {
-        RefreshBox(loading, { load() }) { LazyVerticalGrid(GridCells.Adaptive(if (wide) 230.dp else 300.dp), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp),
+        RefreshBox(loading, { load() }) { LazyVerticalGrid(GridCells.Adaptive(if (wide) 230.dp else 300.dp), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) { GlassTitle("Saved properties", if (loading) "Loading…" else "${rows.size} saved") }
             if (offlineCopy && rows.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -486,48 +486,35 @@ fun ProfileGlass(
                     Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Glass.Fill2)) { Box(Modifier.fillMaxWidth(completion / 100f).height(6.dp).background(Glass.Mint)) }
                 }
             }
-            if (sum != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(sum.optInt("active_listings") to "Live properties", sum.optInt("saved") to "Saved", sum.optInt("listing_views") to "Views").forEach { (v, l) ->
-                    Column(Modifier.weight(1f).glass(RoundedCornerShape(12.dp)).padding(10.dp)) { Text("$v", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Glass.Text); Text(l, fontSize = 11.sp, color = Glass.Text2) }
-                }
-            }
         }
     }
+    // v3.25.0: Profile holds account matters only. Property and money tools live in My Workspace and the Wallet.
     val account: @Composable () -> Unit = {
         SolidPanel(Modifier.fillMaxWidth(), 10.dp) {
             ProfileRow(Icons.Outlined.Person, "My profile", openProfile)
-            ProfileRow(Icons.Outlined.Verified, "Verification", { openWeb("Verification", "/account/verify") })
-            ProfileRow(Icons.Outlined.Security, "Security and sign-in", openSecurity)
-            FingerprintRow(repo.session)
+            ProfileRow(Icons.Outlined.Verified, "Verification", { openWeb("Verification", "app:verification") })
             ProfileRow(Icons.Outlined.Notifications, "Notifications", openNotifications, badge = sum?.optInt("unread_notifications") ?: 0)
+        }
+    }
+    val security: @Composable () -> Unit = {
+        SolidPanel(Modifier.fillMaxWidth(), 10.dp) {
+            ProfileRow(Icons.Outlined.Security, "Security and sign-in", openSecurity)
+            ProfileRow(Icons.Outlined.Pin, "Wallet PIN", openWallet)
+            FingerprintRow(repo.session)
+            ProfileRow(Icons.Outlined.AccountBalance, "Bank accounts", { openWeb("Bank accounts", "/account/wallet/banks") })
         }
     }
     val money: @Composable () -> Unit = {
         SolidPanel(Modifier.fillMaxWidth(), 10.dp) {
-            ProfileRow(Icons.Outlined.AccountBalanceWallet, "Wallet", openWallet)
-            ProfileRow(Icons.Outlined.Shield, "Deals and protected deposits", { openWeb("Deals & deposits", "/account/deals") })
-            ProfileRow(Icons.Outlined.Savings, "Rent Savings & loans", { openWeb("Rent Finance", "/account/rent-savings") })
-            ProfileRow(Icons.Outlined.PersonSearch, "Property Requests", { openWeb("Property Requests", "/requests") })
-            ProfileRow(Icons.Outlined.Calculate, "Mortgage calculator", { openWeb("Mortgage calculator", "/tools/mortgage-calculator") })
-            ProfileRow(Icons.Outlined.Translate, "Country, language & currency", { openWeb("Language & currency", "app:prefs") })
-            ProfileRow(Icons.Outlined.PinDrop, "Map pins & location checks", { openWeb("Map pins", "app:locations") })
-            ProfileRow(Icons.Outlined.CardGiftcard, "Referral", { openWeb("Referral", "app:referral") })
+            ProfileRow(Icons.Outlined.Translate, "Region, currency & language", { openWeb("Language & currency", "app:prefs") })
             ProfileRow(Icons.Outlined.Storage, "Storage and data", { openWeb("Storage and data", "app:storage") })
-            ProfileRow(Icons.Outlined.Event, "Viewings", { openWeb("Viewings", "app:viewings") })
-            ProfileRow(Icons.Outlined.AutoStories, "Catalogues", { openWeb("Catalogues", "app:catalogues") })
-            ProfileRow(Icons.Outlined.Storefront, "My showroom", { openWeb("Showroom", "app:showroom:me") })
-            ProfileRow(Icons.Outlined.Verified, "Verification and badge", { openWeb("Verification", "app:verification") })
-            ProfileRow(Icons.Outlined.Insights, "Property valuation", { openWeb("Valuations", "app:valuations") })
-            ProfileRow(Icons.Outlined.Forum, "Community", { openWeb("Community", "app:community") })
-            ProfileRow(Icons.Outlined.BusinessCenter, "Business suite", { openWeb("Business suite", "app:business") })
-            ProfileRow(Icons.Outlined.FavoriteBorder, "Saved properties", openSaved)
         }
     }
     val support: @Composable () -> Unit = {
         SolidPanel(Modifier.fillMaxWidth(), 10.dp) {
             ProfileRow(Icons.Outlined.HelpOutline, "Help and support", openHelp)
-            ProfileRow(Icons.Outlined.PlayCircleOutline, "Replay the introduction", { openWeb("Introduction", "app:intro") })
             ProfileRow(Icons.Outlined.SmartToy, "Ask the Landlordspaces assistant", openAi)
+            ProfileRow(Icons.Outlined.PlayCircleOutline, "Replay the introduction", { openWeb("Introduction", "app:intro") })
             ProfileRow(Icons.Outlined.Logout, "Sign out", { signingOut = true }, tint = Brand.Ink)
             ProfileRow(Icons.Outlined.DeleteOutline, "Delete my account", { deleting = true }, tint = Brand.Danger)
         }
@@ -536,10 +523,10 @@ fun ProfileGlass(
         if (!wide) LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { GlassTitle("Profile") }
             if (error.isNotEmpty()) item { GlassMessage("Your profile did not load", error, "Try again") { load() } }
-            item { head() }; item { account() }; item { money() }; item { support() }
+            item { head() }; item { account() }; item { security() }; item { money() }; item { support() }
             item { Text("Landlordspaces " + BuildConfig.VERSION_NAME, fontSize = 11.5.sp, color = Glass.Text2, modifier = Modifier.padding(4.dp)) }
         } else TwoPane(hinge, 0.5f, Modifier.statusBarsPadding().navigationBarsPadding().padding(14.dp),
-            start = { LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { GlassTitle("Profile") }; if (error.isNotEmpty()) item { GlassMessage("Your profile did not load", error, "Try again") { load() } }; item { head() }; item { account() } } },
+            start = { LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { GlassTitle("Profile") }; if (error.isNotEmpty()) item { GlassMessage("Your profile did not load", error, "Try again") { load() } }; item { head() }; item { account() }; item { security() } } },
             end = { LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { money() }; item { support() }; item { Text("Landlordspaces " + BuildConfig.VERSION_NAME, fontSize = 11.5.sp, color = Glass.Text2) } } })
     }
     if (signingOut) AlertDialog(onDismissRequest = { signingOut = false }, title = { Text("Sign out?", fontWeight = FontWeight.Bold) }, text = { Text("You can sign in again at any time.") },

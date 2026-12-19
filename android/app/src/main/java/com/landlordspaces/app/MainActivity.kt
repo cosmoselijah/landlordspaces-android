@@ -463,7 +463,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                         { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() }, { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() })
                 }
                 if (compare.size >= 2 && stack.isEmpty()) CompareBar(compare.size, { push(CompareRoute) }, { compare.clear() }, Modifier.align(Alignment.BottomCenter))
-                if (stack.isEmpty() && dest != "messages" && dest != "properties") CreateFabs(dest == "home" || dest == "search" || dest == "map", compare.size >= 2, { creatingHub = true }, { push(AiRoute) }, Modifier.align(Alignment.BottomEnd))
+                if (stack.isEmpty() && dest in listOf("home", "search", "map", "saved", "overview")) CreateFabs( // v3.25.0: no + on Money, Messages, Profile or Propertiesdest == "home" || dest == "search" || dest == "map", compare.size >= 2, { creatingHub = true }, { push(AiRoute) }, Modifier.align(Alignment.BottomEnd))
             }
         }
     }

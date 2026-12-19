@@ -108,30 +108,50 @@ fun NotificationsScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String
     var rows by remember { mutableStateOf(repo.notificationsCopy()) }
     var loading by remember { mutableStateOf(rows.isEmpty()) }
     var error by remember { mutableStateOf("") }
+    var routineOpen by remember { mutableStateOf(false) }
     fun load() { scope.launch { loading = rows.isEmpty(); error = ""; online { repo.notifications() }.onSuccess { rows = it }.onFailure { error = friendly(it) }; loading = false } }
     LaunchedEffect(Unit) { load() }
     Column(Modifier.fillMaxSize().background(Brand.Bg)) {
         TopBar("Notifications", onBack, action = {
-            TextButton({ scope.launch { online { repo.markAllRead() }.onSuccess { rows = rows.map { n -> Notice(n.id, n.type, n.title, n.body, n.url, true, n.createdAt) } } } }) { Text("Mark all read", color = Brand.Primary) }
+            TextButton({ scope.launch { online { repo.markAllRead() }.onSuccess { rows = rows.map { n -> Notice(n.id, n.type, n.title, n.body, n.url, true, n.createdAt, n.priority) } } } }) { Text("Mark all read", color = Brand.Primary) }
         })
         Loadable(loading, error, { load() }) {
             if (rows.isEmpty()) EmptyState("You're all caught up", "New alerts about enquiries, messages and properties show up here.")
+            // v3.25.0: what needs action first; routine updates (paid, published, tips, news) grouped below, folded, and left out of the badge
             else RefreshBox(loading, { load() }) { LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(rows, key = { it.id }) { n ->
-                    Surface(
-                        onClick = { if (n.url.startsWith("/")) openWeb(n.title, n.url) }, shape = RoundedCornerShape(16.dp), color = Color.White, shadowElevation = 1.dp,
-                    ) {
-                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.padding(top = 6.dp).size(9.dp).clip(CircleShape).background(if (n.read) Color.Transparent else Brand.Primary))
-                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                                Text(n.title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                if (n.body.isNotEmpty()) Text(n.body, color = Brand.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
-                                Text(shortTime(n.createdAt), color = Brand.Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                val pri = rows.filter { it.priority }; val rou = rows.filter { !it.priority }
+                if (pri.isNotEmpty() && rou.isNotEmpty()) item(key = "h:pri") { Text("Needs action", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Brand.Danger) }
+                items(pri, key = { it.id }) { n -> NoticeCard(n, openWeb) }
+                if (rou.isNotEmpty()) item(key = "h:rou") {
+                    val un = rou.count { !it.read }
+                    Surface(onClick = { routineOpen = !routineOpen }, shape = RoundedCornerShape(16.dp), color = Brand.MintSoft) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Routine updates · ${rou.size}" + (if (un > 0) " ($un unread)" else ""), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Brand.Ink)
+                                Text("Payments made, listings published, tips and news. They do not count on the bell.", color = Brand.Muted, fontSize = 12.sp)
                             }
+                            Text(if (routineOpen) "Hide" else "Show", color = Brand.Primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
                 }
+                if (routineOpen || pri.isEmpty()) items(rou, key = { it.id }) { n -> NoticeCard(n, openWeb) }
             } }
+        }
+    }
+}
+
+@Composable
+private fun NoticeCard(n: Notice, openWeb: (String, String) -> Unit) {
+    Surface(
+        onClick = { if (n.url.startsWith("/")) openWeb(n.title, n.url) }, shape = RoundedCornerShape(16.dp), color = Color.White, shadowElevation = 1.dp,
+    ) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.padding(top = 6.dp).size(9.dp).clip(CircleShape).background(if (n.read) Color.Transparent else Brand.Primary))
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(n.title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                if (n.body.isNotEmpty()) Text(n.body, color = Brand.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+                Text(shortTime(n.createdAt), color = Brand.Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+            }
         }
     }
 }

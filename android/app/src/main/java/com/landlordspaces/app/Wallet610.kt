@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -73,16 +74,20 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import java.util.Locale
 import java.util.UUID
 
 /** Light and dark palettes for the wallet, from the website's tokens (teal #0f766e, gold). */
@@ -119,9 +124,10 @@ fun Wallet610Screen(repo: Repo, openWeb: (String, String) -> Unit, openSavings: 
     var receiptRef by rememberSaveable { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
-    var splitOpen by remember { mutableStateOf(false) }
     var vaultOpen by remember { mutableStateOf(false) }
     var claiming by remember { mutableStateOf(false) }
+    var retryAmount by remember { mutableStateOf(0.0) }   // v3.25.0: Retry on a failed withdrawal opens the sheet with the same amount and bank
+    var retryBank by remember { mutableIntStateOf(0) }
 
     fun load() { scope.launch { online { repo.session.fresh("GET", "/wallet/summary" + (if (cur.isNotEmpty()) "?currency=$cur" else "")) }
         .onSuccess { s = it; error = ""; if (cur.isEmpty()) cur = it.str("currency") }
@@ -168,7 +174,7 @@ fun Wallet610Screen(repo: Repo, openWeb: (String, String) -> Unit, openSavings: 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     W10Act(Icons.Outlined.Add, "Add Money", true, Modifier.weight(1f), !frozen) { adding = true }
                     W10Act(Icons.Outlined.ArrowUpward, "Withdraw", false, Modifier.weight(1f), !frozen) { withdrawing = true }
-                    W10Act(Icons.Outlined.Shield, "Split-Pay Preview", false, Modifier.weight(1f), true) { splitOpen = true }
+                    W10Act(Icons.Outlined.Shield, "Escrow", false, Modifier.weight(1f), true) { openEscrow() } // v3.25.0: Split-Pay now happens by itself at checkout when the order is more than Available
                 }
                 val pay = sum.optJSONObject("pay")
                 val ch = pay?.optJSONArray("choices")?.let { a -> (0 until a.length()).map { a.optString(it).replaceFirstChar { x -> x.uppercase() } } } ?: emptyList()
@@ -206,33 +212,48 @@ fun Wallet610Screen(repo: Repo, openWeb: (String, String) -> Unit, openSavings: 
                     }
                 }
             }
-            // ---------------------------------------------------------------- earnings
+            // ---------------------------------------------------------------- earnings (v3.25.0: cleared earnings are credited automatically; zero rows collapse)
             val E = sum.optJSONObject("earnings")
             W10Card(P) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Platform Earnings", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = P.ink, modifier = Modifier.weight(1f))
+                    Text("Rewards & Earnings", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = P.ink, modifier = Modifier.weight(1f))
                     Text("This month " + m(E?.optDouble("month", 0.0) ?: 0.0), color = P.muted, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(P.soft).padding(horizontal = 10.dp, vertical = 4.dp))
                 }
+                val auto = sum.optBoolean("auto_earnings", false)
                 val ready = sum.optDouble("ready_total", 0.0)
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(P.soft).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (auto) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Outlined.CheckCircle, null, Modifier.size(15.dp), tint = P.ok)
+                    Text("Cleared earnings are added to your Available balance automatically.", color = P.muted, fontSize = 12.5.sp)
+                }
+                if (!auto && ready > 0) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(P.soft).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Ready to move", color = P.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Text(m(ready), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = P.ink, style = Tnum)
-                        Text(sum.optJSONArray("ready").objects().joinToString(" · ") { it.str("label") }.ifEmpty { "Nothing waiting right now" }, color = P.muted, fontSize = 11.5.sp)
+                        Text(sum.optJSONArray("ready").objects().joinToString(" · ") { it.str("label") }, color = P.muted, fontSize = 11.5.sp)
                     }
                     Button({ claiming = true; scope.launch { online { repo.session.fresh("POST", "/wallet/earnings/claim", JSONObject()) }.onSuccess { notice = it.str("message"); load(); loadRows(false) }.onFailure { notice = friendly(it) }; claiming = false } },
-                        enabled = ready > 0 && !claiming, shape = RoundedCornerShape(99.dp), colors = ButtonDefaults.buttonColors(containerColor = Gold2, contentColor = Color(0xFF2B1D00))) { Text("Move to Available", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                        enabled = !claiming, shape = RoundedCornerShape(99.dp), colors = ButtonDefaults.buttonColors(containerColor = Gold2, contentColor = Color(0xFF2B1D00))) { Text("Move to Available", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
                 }
-                Text("Earned into this wallet: " + m(E?.optDouble("total", 0.0) ?: 0.0), fontSize = 13.sp, color = P.muted, style = Tnum)
-                val parts = E?.optJSONArray("parts").objects()
-                val mx = (parts.maxOfOrNull { it.optDouble("total", 0.0) } ?: 0.0).coerceAtLeast(1.0)
-                parts.forEach { p ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(p.str("label"), color = P.ink, fontSize = 13.sp, modifier = Modifier.width(118.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(9.dp)).background(P.soft)) {
-                            Box(Modifier.fillMaxWidth((p.optDouble("total", 0.0) / mx).toFloat().coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(9.dp)).background(Brush.horizontalGradient(listOf(P.teal, Gold2))))
+                // only what is still inside a check window is held, each with its release date
+                E?.optJSONArray("holding").objects().forEach { h ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.waitBg).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) { Text(h.str("label"), color = P.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp); Text(h.str("why"), color = P.wait, fontSize = 11.5.sp) }
+                        Text(m(h.optDouble("amount", 0.0)), color = P.ink, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, style = Tnum)
+                    }
+                }
+                val parts = E?.optJSONArray("parts").objects().filter { it.optDouble("total", 0.0) > 0.0 }
+                if (E?.optBoolean("zero") == true || parts.isEmpty()) Text("No earnings yet. Commissions, Quick Earn, referral rewards and service income will show here.", color = P.muted, fontSize = 13.sp)
+                else {
+                    Text("Earned into this wallet: " + m(E?.optDouble("total", 0.0) ?: 0.0), fontSize = 13.sp, color = P.muted, style = Tnum)
+                    val mx = (parts.maxOfOrNull { it.optDouble("total", 0.0) } ?: 0.0).coerceAtLeast(1.0)
+                    parts.forEach { p ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(p.str("label"), color = P.ink, fontSize = 13.sp, modifier = Modifier.width(118.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(9.dp)).background(P.soft)) {
+                                Box(Modifier.fillMaxWidth((p.optDouble("total", 0.0) / mx).toFloat().coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(9.dp)).background(Brush.horizontalGradient(listOf(P.teal, Gold2))))
+                            }
+                            Text(m(p.optDouble("total", 0.0)), color = P.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, style = Tnum)
                         }
-                        Text(m(p.optDouble("total", 0.0)), color = P.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, style = Tnum)
                     }
                 }
                 TextButton({ openReferral() }) { Text("Referral rewards →", color = P.teal) }
@@ -282,7 +303,8 @@ fun Wallet610Screen(repo: Repo, openWeb: (String, String) -> Unit, openSavings: 
                     }
                 }
                 if (rows.isEmpty()) Text(if (query.isNotEmpty()) "Nothing matches “$query”." else "Nothing here yet.", color = P.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
-                rows.forEach { t -> W10Row(P, t, hidden) { receiptRef = t.str("ref") } }
+                rows.forEach { t -> W10Row(P, t, hidden, { receiptRef = t.str("ref") }, { openWeb("Bank accounts", "/account/wallet/banks") },
+                    { amt, bank -> if (t.str("type") == "withdrawal") { retryAmount = amt; retryBank = bank; withdrawing = true } else adding = true }) }
                 if (page < pages) TextButton({ loadRows(true) }, Modifier.fillMaxWidth()) { Text("Show more", color = P.teal) }
             }
             // ---------------------------------------------------------------- security
@@ -310,12 +332,11 @@ fun Wallet610Screen(repo: Repo, openWeb: (String, String) -> Unit, openSavings: 
                     TextButton({ openNotifications() }) { Text("Alerts", color = P.teal) }
                 }
             }
-            if (withdrawing) W10Withdraw(P, repo, sum, { msg -> withdrawing = false; if (msg.isNotEmpty()) { notice = msg; drawer = "way"; load(); loadRows(false) } }, { withdrawing = false; pinOpen = true })
+            if (withdrawing) W10Withdraw(P, repo, sum, { msg -> withdrawing = false; retryAmount = 0.0; retryBank = 0; if (msg.isNotEmpty()) { notice = msg; drawer = "way"; load(); loadRows(false) } }, { withdrawing = false; pinOpen = true }, retryAmount, retryBank, { withdrawing = false; openWeb("Bank accounts", "/account/wallet/banks") })
         }
     }
     if (adding) AddMoneyFlow(repo, c) { msg -> adding = false; if (msg.isNotEmpty()) notice = msg; load(); loadRows(false) }
     receiptRef?.let { ref -> W10Receipt(P, repo, ref, hidden) { receiptRef = null } }
-    if (splitOpen) W10Split(P, s?.optJSONObject("balances")?.optDouble("available", 0.0) ?: 0.0, s?.str("currency")?.ifEmpty { "NGN" } ?: "NGN") { splitOpen = false }
     if (vaultOpen) s?.let { sm -> W10Vault(P, repo, sm) { msg -> vaultOpen = false; if (msg.isNotEmpty()) { notice = msg; load(); loadRows(false) } } }
     if (pinOpen) W10Pin(P, repo) { msg -> pinOpen = false; if (msg.isNotEmpty()) { notice = msg; w10Prefs(ctx).edit().remove("pin_enc").apply(); load() } }
 }
@@ -362,10 +383,42 @@ private fun w10Tone(st: String) = when (st) { "successful" -> "ok"; "failed", "f
 private fun w10Glyph(type: String) = when (type) { "deposit" -> "+"; "withdrawal" -> "↑"; "earnings" -> "★"; "escrow_refund" -> "↺"; "escrow_lock" -> "⊝"; "escrow_release" -> "→"; "rent" -> "⌂"; "adjustment" -> "±"; else -> "•" }
 private fun w10Signed(a: Double, cur: String) = (if (a > 0) "+" else if (a < 0) "−" else "") + money2(kotlin.math.abs(a), cur)
 
-/** One financial entry (phase 611): type, title, signed amount, channel, reference. A release from escrow is shown but does not change Available. */
+/** One financial entry (phase 611): type, title, signed amount, channel, reference. A release from escrow is shown but does not change Available.
+ *  v3.25.0: a failed, returned or cancelled entry is void: muted, amount struck through, its real effect (0.00), the gateway's reason and
+ *  the action that helps (Change bank, Retry), never in the normal credit or debit colours. */
 @Composable
-private fun W10Row(P: W10P, t: JSONObject, hidden: Boolean, onClick: () -> Unit) {
+private fun W10Row(P: W10P, t: JSONObject, hidden: Boolean, onClick: () -> Unit, changeBank: () -> Unit = {}, retry: (Double, Int) -> Unit = { _, _ -> }) {
     val st = t.str("status"); val type = t.str("type"); val a = t.optDouble("amount", 0.0); val affects = t.optBoolean("affects_available", true)
+    val o = t.optJSONObject("outcome"); val cur = t.str("currency").ifEmpty { "NGN" }
+    if (o != null && o.optBoolean("void")) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(P.soft).clickable { onClick() }.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(P.line), contentAlignment = Alignment.Center) { Text("×", color = P.muted, fontWeight = FontWeight.ExtraBold) }
+                Column(Modifier.weight(1f)) {
+                    Text(t.str("label") + " · " + t.str("title"), color = P.muted, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(t.str("at").take(16).replace("T", " ") + " · " + t.str("channel") + " · " + t.str("ref"), color = P.muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(if (hidden) "••••" else w10Signed(a, cur), color = P.muted, fontWeight = FontWeight.Bold, fontSize = 14.sp, style = Tnum.copy(textDecoration = TextDecoration.LineThrough),
+                        modifier = Modifier.semantics { contentDescription = "Not applied: " + w10Signed(a, cur) })
+                    Text(if (o.optBoolean("returning")) o.str("impact_text") else money2Fixed(0.0, cur) + " impact", color = P.muted, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                    W10Badge(P, W10St[st] ?: st, w10Tone(st))
+                }
+            }
+            Text("Why: " + o.str("reason"), color = P.muted, fontSize = 12.5.sp)
+            if (o.str("gateway").isNotEmpty()) Text("Gateway said: “" + o.str("gateway") + "”", color = P.muted, fontSize = 11.5.sp)
+            val acts = o.optJSONArray("actions").objects()
+            if (acts.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                acts.forEach { x ->
+                    Text(x.str("label"), color = P.teal, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(99.dp)).border(1.5.dp, P.teal, RoundedCornerShape(99.dp))
+                            .clickable(onClickLabel = x.str("label")) { if (x.str("k") == "bank") changeBank() else retry(x.optDouble("amount", 0.0), x.optInt("bank_id", 0)) }
+                            .padding(horizontal = 14.dp, vertical = 9.dp))
+                }
+            }
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val good = type in listOf("deposit", "earnings", "escrow_refund")
         val lockish = type in listOf("escrow_lock", "escrow_release")
@@ -377,12 +430,17 @@ private fun W10Row(P: W10P, t: JSONObject, hidden: Boolean, onClick: () -> Unit)
             Text(t.str("at").take(16).replace("T", " ") + " · " + t.str("channel") + " · " + t.str("ref"), color = P.muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(if (hidden) "••••" else w10Signed(a, t.str("currency").ifEmpty { "NGN" }), color = if (!affects) P.muted else if (a > 0) P.ok else P.ink, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, style = Tnum)
+            Text(if (hidden) "••••" else w10Signed(a, cur), color = if (!affects) P.muted else if (a > 0) P.ok else P.ink, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, style = Tnum)
             if (!affects) Text("from escrow", color = P.muted, fontSize = 10.5.sp)
             if (st != "successful") W10Badge(P, W10St[st] ?: st, w10Tone(st))
         }
     }
 }
+/** Always two decimals (v3.25.0: "₦0.00 impact"). */
+internal fun money2Fixed(v: Double, cur: String): String = try {
+    val f = java.text.NumberFormat.getCurrencyInstance(Locale.US).apply { currency = java.util.Currency.getInstance(cur); minimumFractionDigits = 2; maximumFractionDigits = 2 }
+    f.format(v).replace("NGN", "₦").replace("GHS", "GH₵").replace("KES", "KSh ")
+} catch (e: Exception) { cur + " " + String.format(Locale.US, "%.2f", v) }
 
 @Composable
 private fun W10Receipt(P: W10P, repo: Repo, ref: String, hidden: Boolean, onClose: () -> Unit) {
@@ -403,14 +461,17 @@ private fun W10Receipt(P: W10P, repo: Repo, ref: String, hidden: Boolean, onClos
             if (x == null) { if (err.isNotEmpty()) Text(err, color = P.bad) else CircularProgressIndicator(color = P.teal) }
             else Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val a = x.optDouble("amount", 0.0)
-                Text(if (hidden) "••••" else w10Signed(a, x.str("currency").ifEmpty { "NGN" }), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = if (a > 0) P.ok else P.ink, style = Tnum)
+                val xo = x.optJSONObject("outcome")
+                Text(if (hidden) "••••" else w10Signed(a, x.str("currency").ifEmpty { "NGN" }), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = if (xo != null) P.muted else if (a > 0) P.ok else P.ink,
+                    style = if (xo != null) Tnum.copy(textDecoration = TextDecoration.LineThrough) else Tnum)
+                if (xo != null) Text("Effect on your wallet: " + (if (xo.optBoolean("returning")) xo.str("impact_text") else money2Fixed(0.0, x.str("currency").ifEmpty { "NGN" }) + " (nothing was taken)"), color = P.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 W10Badge(P, W10St[x.str("status")] ?: x.str("status"), w10Tone(x.str("status")))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Reference ID", color = P.muted, fontSize = 13.sp, modifier = Modifier.width(100.dp)); Text(x.str("ref"), color = P.ink, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     TextButton({ (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)?.setPrimaryClip(android.content.ClipData.newPlainText("Reference", x.str("ref"))) }) { Text("Copy", color = P.teal, fontSize = 12.sp) }
                 }
                 listOf("Description" to x.str("title"), "Date" to x.str("at").take(16).replace("T", " "), "Channel" to x.str("channel"), "Linked to" to x.str("source"),
-                    "Why" to x.str("failure"), "Status" to x.str("status_text")).filter { it.second.isNotEmpty() }.forEach { (k, v) ->
+                    "Why" to x.str("failure"), "Gateway said" to (x.optJSONObject("outcome")?.str("gateway") ?: ""), "Status" to x.str("status_text")).filter { it.second.isNotEmpty() }.forEach { (k, v) ->
                     Row { Text(k, color = P.muted, fontSize = 13.sp, modifier = Modifier.width(100.dp)); Text(v, color = P.ink, fontSize = 13.sp) }
                 }
                 if (x.str("note").isNotEmpty()) Text(x.str("note"), color = P.muted, fontSize = 12.sp)
@@ -427,24 +488,6 @@ private fun W10Receipt(P: W10P, repo: Repo, ref: String, hidden: Boolean, onClos
         })
 }
 
-/** Split-Pay Preview: how a payment would be shared between Available and a card, bank transfer or USSD. Nothing is charged. */
-@Composable
-private fun W10Split(P: W10P, available: Double, cur: String, onClose: () -> Unit) {
-    var amount by remember { mutableStateOf("") }
-    val a = amount.replace(",", "").toDoubleOrNull() ?: 0.0
-    val w = minOf(available.coerceAtLeast(0.0), a)
-    AlertDialog(onDismissRequest = onClose, containerColor = P.card, confirmButton = { TextButton(onClose) { Text("Close", color = P.teal) } },
-        title = { Text("Split-Pay Preview", color = P.ink, fontWeight = FontWeight.ExtraBold) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("See how a payment would be split. Nothing is charged here.", color = P.muted, fontSize = 13.sp)
-            OutlinedTextField(amount, { amount = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Amount ($cur)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-            listOf("From wallet" to w, "Card, bank transfer or USSD" to (a - w).coerceAtLeast(0.0), "Total" to a).forEach { (k, v) ->
-                Row { Text(k, color = P.ink, fontSize = 13.5.sp, modifier = Modifier.weight(1f)); Text(money2(v, cur), color = if (k == "From wallet") P.teal else P.ink, fontWeight = FontWeight.Bold, style = Tnum) }
-            }
-        } })
-}
-
-/** Rent Vault top-up from Available: a Rent Savings goal or the next Rent Loan payment, through the Wallet Engine. */
 @Composable
 private fun W10Vault(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -> Unit) {
     val scope = rememberCoroutineScope()
@@ -475,7 +518,7 @@ private fun W10Vault(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -> U
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -> Unit, setPin: () -> Unit) {
+private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -> Unit, setPin: () -> Unit, startAmount: Double = 0.0, startBank: Int = 0, changeBank: () -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val c = sum.str("currency").ifEmpty { "NGN" }
@@ -484,8 +527,10 @@ private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -
     val pinSet = sum.optJSONObject("pin")?.optBoolean("set") == true
     val pinNeeded = sum.optJSONObject("pin")?.optBoolean("required", true) != false
     val avail = sum.optJSONObject("balances")?.optDouble("available", 0.0) ?: 0.0
-    var bankId by remember { mutableIntStateOf((banks.firstOrNull { it.optBoolean("is_default") } ?: banks.firstOrNull())?.optInt("id") ?: 0) }
-    var amount by remember { mutableStateOf("") }
+    var bankId by remember { mutableIntStateOf(banks.firstOrNull { it.optInt("id") == startBank }?.optInt("id") ?: (banks.firstOrNull { it.optBoolean("is_default") } ?: banks.firstOrNull())?.optInt("id") ?: 0) }
+    var amount by remember { mutableStateOf(if (startAmount > 0) (if (startAmount % 1.0 == 0.0) startAmount.toLong().toString() else startAmount.toString()) else "") }
+    var check by remember { mutableStateOf<JSONObject?>(null) }   // v3.25.0: pre-flight: the account checked with the payout gateway again
+    var checking by remember { mutableStateOf(false) }
     var pin by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf<JSONObject?>(null) }
     var perr by remember { mutableStateOf("") }
@@ -502,6 +547,12 @@ private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -
         delay(350)
         online { repo.session.fresh("POST", "/wallet/withdraw/preview", JSONObject().put("amount", amt).put("bank_id", bankId).put("currency", c)) }
             .onSuccess { preview = it }.onFailure { perr = friendly(it) }
+    }
+    LaunchedEffect(bankId) {
+        check = null; if (bankId == 0) return@LaunchedEffect
+        checking = true
+        online { repo.session.fresh("POST", "/wallet/withdraw/check", JSONObject().put("bank_id", bankId)) }.onSuccess { check = it }.onFailure { e -> check = JSONObject().put("valid", true).put("warnings", org.json.JSONArray().put(friendly(e))) }
+        checking = false
     }
     fun send(p: String) {
         busy = true; msg = ""
@@ -521,18 +572,34 @@ private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -
             if (banks.isEmpty()) Text("Add a bank account in your own name to withdraw.", color = P.muted)
             banks.forEach { b ->
                 val on = b.optInt("id") == bankId
+                val mono = b.optJSONObject("mono")
+                // v3.25.0: banks that end in the same digits are told apart by the bank's monogram, its full name and the account name
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.5.dp, if (on) P.teal else P.line, RoundedCornerShape(14.dp)).clickable { bankId = b.optInt("id") }.padding(10.dp),
-                    verticalAlignment = Alignment.Top) {
+                    verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RadioButton(on, { bankId = b.optInt("id") })
+                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(runCatching { Color(android.graphics.Color.parseColor(mono?.str("color") ?: "#0f766e")) }.getOrDefault(P.teal)), contentAlignment = Alignment.Center) {
+                        Text(mono?.str("text")?.ifEmpty { null } ?: b.str("bank").take(2).uppercase(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                    }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(b.str("bank") + " " + b.str("account"), color = P.ink, fontWeight = FontWeight.Bold)
-                        Text(b.str("name"), color = P.muted, fontSize = 12.5.sp)
+                        Text(b.str("bank_full").ifEmpty { b.str("bank") }, color = P.ink, fontWeight = FontWeight.Bold)
+                        Text(b.str("account") + " · " + b.str("name"), color = P.muted, fontSize = 12.5.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (b.optBoolean("fintech")) W10Badge(P, "Fintech wallet", "act")
                             if (b.optBoolean("name_matched")) W10Badge(P, "✓ Name Matched", "ok") else W10Badge(P, "Name differs · one check", "wait")
                             if (b.optBoolean("new")) W10Badge(P, "New · ${b.optInt("new_hours_left")}h wait", "wait")
                         }
+                        b.optJSONObject("last_fail")?.let { f -> Text("Last withdrawal failed: " + f.str("gateway").ifEmpty { f.str("reason") }, color = P.bad, fontSize = 12.sp) }
                     }
                 }
+            }
+            val ck = check
+            if (checking) Text("Checking the account with the bank…", color = P.muted, fontSize = 12.5.sp)
+            if (ck != null) {
+                if (!ck.optBoolean("valid", true)) W10Box(P.badBg, P.bad, "This account cannot receive money right now", ck.str("problem"))
+                else if (ck.has("resolved_name") || ck.optJSONObject("gateway") != null) W10Box(P.okBg, P.ok, "✓ Account confirmed with the bank" + (ck.str("resolved_name").let { if (it.isNotEmpty() && it != "null") ": $it" else "" }), "")
+                ck.optJSONArray("warnings")?.let { a -> (0 until a.length()).forEach { W10Box(P.waitBg, P.wait, a.optString(it), "") } }
+                ck.optJSONArray("notes")?.let { a -> (0 until a.length()).forEach { W10Box(P.soft, P.ink, a.optString(it), "") } }
+                if (!ck.optBoolean("valid", true)) TextButton({ changeBank() }) { Text("Change bank", color = P.teal, fontWeight = FontWeight.Bold) }
             }
             OutlinedTextField(amount, { amount = it.filter { ch -> ch.isDigit() || ch == '.' } }, Modifier.fillMaxWidth(), label = { Text("Amount ($c)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, textStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum", color = P.ink))
@@ -561,6 +628,7 @@ private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -
                     pv.optBoolean("instant") -> W10Box(P.okBg, P.ok, "⚡ Instant Payout", "Usually reaches your bank within minutes.")
                     else -> W10Box(P.waitBg, P.wait, "Manual Review: up to 1 working day", reasons.joinToString(". ") + ".")
                 }
+                pv.optJSONObject("gateway")?.let { g -> if (g.str("warning").isNotEmpty() && ck?.optJSONObject("gateway") == null) W10Box(if (g.optBoolean("outage")) P.waitBg else P.soft, if (g.optBoolean("outage")) P.wait else P.ink, g.str("warning"), "") }
             }
             if (pinNeeded && !pinSet) {
                 W10Box(P.waitBg, P.wait, "Set your Wallet PIN first", "You need it for every withdrawal.")
@@ -578,7 +646,7 @@ private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -
                 Text("Never share your PIN. Landlordspaces never charges a fee to release your money.", color = P.wait, fontSize = 12.sp)
             }
             if (msg.isNotEmpty()) Text(msg, color = P.bad, fontSize = 13.sp)
-            val can = pv?.optBoolean("can") == true && !busy && (!pinNeeded || pinSet)
+            val can = pv?.optBoolean("can") == true && !busy && (!pinNeeded || pinSet) && check?.optBoolean("valid", true) != false
             if (bioReady && pinNeeded) Button({
                 Bio.prompt(ctx, "Confirm withdrawal", money2(amt, c), "Use PIN", { SecureStore.decrypt(stored ?: "")?.let { send(it) } ?: run { msg = "Enter your PIN." } }, { _, e -> if (e.isNotEmpty()) msg = e })
             }, Modifier.fillMaxWidth().height(52.dp), enabled = can, shape = RoundedCornerShape(99.dp), colors = ButtonDefaults.buttonColors(containerColor = P.teal)) {

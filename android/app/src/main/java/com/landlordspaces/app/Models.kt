@@ -96,9 +96,10 @@ class Msg(val id: Int, val mine: Boolean, val body: String, val attachment: Stri
     }
 }
 
-class Notice(val id: Int, val type: String, val title: String, val body: String, val url: String, val read: Boolean, val createdAt: String) {
+/** v3.25.0: priority = the notification asks the member to act (website phase 616). Older servers send no flag: everything counts as priority. */
+class Notice(val id: Int, val type: String, val title: String, val body: String, val url: String, val read: Boolean, val createdAt: String, val priority: Boolean = true) {
     companion object {
-        fun from(o: JSONObject) = Notice(o.optInt("id"), o.str("type"), o.str("title"), o.str("body"), o.str("url"), o.optInt("read") == 1 || o.optBoolean("read"), o.str("created_at"))
+        fun from(o: JSONObject) = Notice(o.optInt("id"), o.str("type"), o.str("title"), o.str("body"), o.str("url"), o.optInt("read") == 1 || o.optBoolean("read"), o.str("created_at"), if (o.has("priority")) o.optBoolean("priority") else true)
     }
 }
 
