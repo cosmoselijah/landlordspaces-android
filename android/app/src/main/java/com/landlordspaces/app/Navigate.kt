@@ -102,7 +102,9 @@ private fun loadNavRoute(mode: String, from: Pair<Double, Double>, to: Pair<Doub
             val o = st.getJSONObject(si); val m = o.optJSONObject("maneuver") ?: continue
             val loc = m.optJSONArray("location") ?: continue
             val type = m.optString("type"); val mod = m.optString("modifier")
-            val text = stepText(type, mod, o.optString("name"), m.optInt("exit", 0), 0.0).substringBefore("  ·  ")
+            // v3.25.0: the road's name, or its number (A3, Expressway) when it has no name, so the banner never says a bare "Turn left"
+            val road = o.optString("name").ifBlank { o.optString("ref") }.ifBlank { if (type in listOf("on ramp", "off ramp", "fork")) o.optString("destinations") else "" }
+            val text = stepText(type, mod, road, m.optInt("exit", 0), 0.0).substringBefore("  ·  ")
             steps.add(NavStep(type, mod, text, loc.getDouble(1), loc.getDouble(0), o.optDouble("distance", 0.0)))
         }
     }
@@ -150,9 +152,10 @@ private fun spoken(m: Double): String = when {
 @SuppressLint("MissingPermission")
 @Composable
 fun TurnByTurn(dest: Pair<Double, Double>, title: String, mode: String, onClose: () -> Unit) {
-    StatusBar(darkBackground = true)
+    StatusBar(darkBackground = false) // v3.25.0: the map behind the status bar is light, so the clock, signal and battery are dark
     val ctx = LocalContext.current
     val view = LocalView.current
+    var bearing by remember { mutableStateOf<Float?>(null) }
     var web by remember { mutableStateOf<WebView?>(null) }
     var ready by remember { mutableStateOf(false) }
     var route by remember { mutableStateOf<NavRoute?>(null) }
@@ -200,7 +203,9 @@ fun TurnByTurn(dest: Pair<Double, Double>, title: String, mode: String, onClose:
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val l = LocationListener { loc ->
             val p = Pair(loc.latitude, loc.longitude); here = p
-            web?.evaluateJavascript("follow(" + p.first + "," + p.second + ")", null)
+            // heading arrow on the blue dot: the GPS bearing while moving, the last one kept while standing still
+            if (loc.hasBearing() && (!loc.hasSpeed() || loc.speed > 0.7f)) bearing = loc.bearing
+            web?.evaluateJavascript("followNav(" + p.first + "," + p.second + "," + (bearing?.toString() ?: "null") + ")", null)
             val r = route ?: return@LocationListener
             if (meters(p.first, p.second, dest.first, dest.second) < (if (mode == "drive") 35.0 else 20.0)) {
                 if (!arrived) { arrived = true; say("arrive", "You have arrived at " + title.ifBlank { "the property" } + ".") }
@@ -234,7 +239,7 @@ fun TurnByTurn(dest: Pair<Double, Double>, title: String, mode: String, onClose:
     val r = route
     val s = r?.steps?.getOrNull(next)
     Box(Modifier.fillMaxSize().background(Color(0xFF041F1C)).pointerInput(Unit) { detectTapGestures { } }) {
-        LeafletMap(dest.first, dest.second, true, Modifier.fillMaxSize(), onWeb = { web = it }, onReady = { ready = true; here?.let { p -> web?.evaluateJavascript("follow(" + p.first + "," + p.second + ",17)", null) } })
+        LeafletMap(dest.first, dest.second, true, Modifier.fillMaxSize(), onWeb = { web = it }, onReady = { ready = true; here?.let { p -> web?.evaluateJavascript("followNav(" + p.first + "," + p.second + "," + (bearing?.toString() ?: "null") + ",17)", null) } })
         // Next manoeuvre
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xF00B3B37)).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -260,9 +265,24 @@ fun TurnByTurn(dest: Pair<Double, Double>, title: String, mode: String, onClose:
                     Text(fmtDistance(left) + " · " + when (mode) { "walk" -> "walking"; "bike" -> "cycling"; else -> "driving" }, fontSize = 13.sp, color = Brand.Muted)
                 } else Text(if (arrived) "Trip complete" else "Getting ready…", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Brand.Ink)
             }
+            // v3.25.0: for anyone who prefers it, the same trip in the Google Maps app
+            Row(Modifier.clip(RoundedCornerShape(22.dp)).background(Brand.MintSoft).clickable(onClickLabel = "Open in Google Maps") { openGoogleMapsNav(ctx, dest, mode, title) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Icon(Icons.Outlined.Map, null, Modifier.size(18.dp), tint = Brand.Primary)
+                Text("Google Maps", color = Brand.Primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
             Box(Modifier.clip(RoundedCornerShape(22.dp)).background(if (arrived) Brand.Primary else Brand.Danger).clickable { onClose() }.padding(horizontal = 20.dp, vertical = 12.dp)) {
                 Text(if (arrived) "Done" else "End", color = Color.White, fontWeight = FontWeight.Bold)
             }
         }
     }
+}
+
+/** v3.25.0: hand the trip to the Google Maps app (turn-by-turn), or any maps app when Google Maps is not installed. */
+internal fun openGoogleMapsNav(ctx: Context, dest: Pair<Double, Double>, mode: String, title: String) {
+    val m = when (mode) { "walk" -> "w"; "bike" -> "b"; else -> "d" }
+    val nav = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("google.navigation:q=" + dest.first + "," + dest.second + "&mode=" + m)).setPackage("com.google.android.apps.maps")
+    val geo = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("geo:" + dest.first + "," + dest.second + "?q=" + dest.first + "," + dest.second + "(" + android.net.Uri.encode(title.ifBlank { "Property" }) + ")"))
+    for (i in listOf(nav, geo)) { try { ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (e: Exception) { /* next */ } }
+    try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + dest.first + "," + dest.second)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { /* no browser */ }
 }
