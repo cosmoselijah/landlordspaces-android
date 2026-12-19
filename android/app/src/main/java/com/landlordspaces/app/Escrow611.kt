@@ -90,7 +90,7 @@ fun EscrowScreen(repo: Repo, onBack: () -> Unit, openRoom: (String) -> Unit, ope
     LaunchedEffect(cur) { load() }
     LaunchedEffect(Unit) { while (true) { delay(20_000); load() } }
     Column(Modifier.fillMaxSize().background(P.bg).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        E11Head(P, "Escrow & Service Holds", onBack) { load() }
+        E11Head(P, "Escrow & Holds", onBack) { load() }
         Text("Money locked for P2P services, Inspect for Me and reservations. Released only when you confirm; returned to Available when a hold is cancelled.", color = P.muted, fontSize = 13.sp)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("NGN", "GHS", "KES", "USD", "GBP").forEach { k -> val on = k == cur

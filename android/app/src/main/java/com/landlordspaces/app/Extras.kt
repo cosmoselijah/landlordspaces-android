@@ -123,7 +123,7 @@ fun TenantsScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> U
     fun load() { scope.launch { loading = true; error = ""; online { repo.tenants() }.onSuccess { data = it }.onFailure { error = friendly(it) }; loading = false } }
     LaunchedEffect(Unit) { load() }
     Column(Modifier.fillMaxSize().background(Brand.Bg)) {
-        TopBar("Tenant Management", onBack)
+        TopBar("Tenant Manager", onBack)
         Loadable(loading, error, { load() }) {
             val s = data?.optJSONObject("summary") ?: JSONObject()
             val units = data?.optJSONArray("units").objects()
