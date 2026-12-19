@@ -69,6 +69,9 @@
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/commercial" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/buy" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/wanted" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/for-sale" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/for-rent" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/list-property" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/agents" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/lister/" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/u/" />
@@ -123,6 +126,9 @@
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/commercial" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/buy" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/wanted" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/for-sale" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/for-rent" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/list-property" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/agents" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/lister/" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/u/" />

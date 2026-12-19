@@ -241,6 +241,7 @@ data class MapRoute(val target: MapTarget, val auto: Boolean) : Screen
 @Composable
 fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> Unit) {
     val repo = remember { Repo(session) }
+    LaunchedEffect(session) { NavGoogle.session = session } // v3.21.0: Google routes for in-app navigation
     val context = LocalContext.current
     val size = widthClass()
     val hinge = rememberHinge()
@@ -305,6 +306,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             p == "app:viewings" -> push(ViewingsRoute)
             p == "app:intro" -> push(IntroRoute)
             native603(p) != null -> push(native603(p)!!) // v3.18.0: business, verification, community, valuation, catalogues
+            native606(p.substringBefore("?"), Regex("[?&]category=([a-z-]+)").find(p)?.groupValues?.get(1) ?: "", if (p.contains("mode=pick")) "pick" else "") != null -> push(native606(p.substringBefore("?"), Regex("[?&]category=([a-z-]+)").find(p)?.groupValues?.get(1) ?: "", if (p.contains("mode=pick")) "pick" else "")!!)
             p == "app:verify-email" || p.startsWith("/verify-email") && !p.startsWith("/verify-email/") -> push(EmailVerifyRoute)
             p == "app:locations" -> push(MyLocationsRoute)
             p.startsWith("app:loc:") -> p.removePrefix("app:loc:").toIntOrNull()?.let { push(LocationRoute(it)) }
@@ -312,7 +314,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             p == "/buy" || p == "/wanted" -> push(WantedRoute)
             p == "/account/rent-savings" && t != "Rent Savings" -> push(RentSavingsRoute)
             p == "/tools/mortgage-calculator" -> push(MortgageRoute(0.0, ""))
-            p == "/connect" || p == "/account/connect/mine" -> push(ConnectRoute)
+            p == "/account/connect/mine" -> push(ConnectRoute)
             p == "/account/listings" -> go(Env.WORK, "properties")
             p == "/account/wallet" -> go(Env.WORK, "money")
             p == "/search?view=map" -> go(Env.MARKET, "map")
@@ -334,6 +336,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         val path = p.substringBefore("?"); val seg = path.trim('/').split("/")
         fun n(i: Int) = seg.getOrNull(i)?.toIntOrNull()
         native603(url)?.let { push(it); return true } // v3.18.0
+        native606(path, Regex("[?&]category=([a-z-]+)").find(p)?.groupValues?.get(1) ?: "", if (p.contains("mode=pick")) "pick" else "")?.let { push(it); return true } // v3.21.0: P2P service notifications open the order room
         when {
             path.startsWith("/property/") && seg.size >= 2 -> push(ListingScreen(seg[1]))
             path == "/messages" -> go(Env.WORK, "messages")
@@ -341,7 +344,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             path.startsWith("/account/inspections") || path.startsWith("/account/field-visits") -> push(ViewingsRoute)
             path.startsWith("/account/wallet") || path.startsWith("/account/earnings") || path.startsWith("/account/bonus") || path == "/account/payments" -> go(Env.WORK, "money")
             path.startsWith("/account/referrals") || path.startsWith("/referral") || path.startsWith("/account/quick-earn") -> push(ReferralRoute)
-            path.startsWith("/account/connect") || path.startsWith("/account/services") || path.startsWith("/account/inspect-jobs") || path == "/connect" -> push(ConnectRoute)
+            path.startsWith("/account/connect") || path.startsWith("/account/services") || path.startsWith("/account/inspect-jobs") -> push(ConnectRoute)
             path.startsWith("/account/deals/") && n(2) != null -> push(DealRoute(n(2)!!, false))
             path.startsWith("/account/deposits/") && n(2) != null -> push(DealRoute(n(2)!!, true))
             path.startsWith("/account/deals") || path.startsWith("/account/deposits") || path.startsWith("/account/reservations") -> push(DealsRoute)
@@ -386,8 +389,8 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         }
         when {
             path == "/" -> go(Env.MARKET, homeOf(Env.MARKET))
-            path == "/search" || path in listOf("/rent", "/sale", "/short-let", "/shortlet", "/land", "/commercial") -> {
-                val m = when (path) { "/rent", "/short-let", "/shortlet" -> "rent"; "/sale" -> "sell"; else -> when (q("market").lowercase()) { "rent" -> "rent"; "sale", "sell", "buy" -> "sell"; else -> "" } }
+            path == "/search" || path in listOf("/rent", "/sale", "/for-rent", "/for-sale", "/sell", "/short-let", "/shortlet", "/land", "/commercial") -> {
+                val m = when (path) { "/rent", "/for-rent", "/short-let", "/shortlet" -> "rent"; "/sale", "/for-sale", "/sell" -> "sell"; else -> when (q("market").lowercase()) { "rent" -> "rent"; "sale", "sell", "buy" -> "sell"; else -> "" } }
                 val c = when (path) { "/land" -> "land"; "/commercial" -> "commercial"; else -> q("type").ifEmpty { q("category") } }
                 bCity = q("city"); openBrowse(m, c, q("q").ifEmpty { q("location") })
             }
@@ -396,6 +399,8 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             path == "/studio" || path.startsWith("/account/studio") -> go(Env.WORK, "properties")
             path == "/wallet" -> go(Env.WORK, "money")
             path == "/profile" -> push(ProfileRoute)
+            path == "/list-property" -> push(NewListingRoute("sell")) // v3.21.0: the website's new address for listing a property
+            native606(path, q("category"), q("mode")) != null -> push(native606(path, q("category"), q("mode"))!!) // v3.21.0: P2P services
             path == "/saved" -> push(SavedRoute)
             else -> openNotice("Landlordspaces", full)
         }
@@ -544,6 +549,12 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 is LeadRoute -> LeadScreen(repo, s.id, { pop() }, { k -> push(ListingScreen(k)) })
                 BizDocsRoute -> BizDocsScreen(repo, { pop() })
                 ProjectsRoute -> ProjectsScreen(repo, { pop() })
+                // v3.21.0: P2P services and navigation to a client
+                ServicesRoute -> ServicesScreen(repo, { pop() }, { c, m -> push(ServiceRequestRoute(c, m)) }, { push(ServiceOrderRoute(it)) }, { push(ProConsoleRoute) }, openWeb)
+                is ServiceRequestRoute -> ServiceRequestScreen(repo, s.category, s.mode, { pop() }, { ref -> pop(); push(ServiceOrderRoute(ref)) }, { go(Env.WORK, "money") })
+                is ServiceOrderRoute -> ServiceOrderScreen(repo, s.ref, { pop() }) { la, ln, t -> push(NavToRoute(la, ln, t)) }
+                ProConsoleRoute -> ProConsoleScreen(repo, { pop() }, { push(ServiceOrderRoute(it)) }, openWeb)
+                is NavToRoute -> TurnByTurn(Pair(s.lat, s.lng), s.title, "drive") { pop() }
             }
         }
     }
@@ -551,7 +562,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         onDismiss = { creatingHub = false },
         listProperty = { push(NewListingRoute("sell")) },
         postWanted = { push(NewListingRoute("buy")) },
-        requestService = { push(WebRoute("Request a service", "/connect")) },
+        requestService = { push(ServicesRoute) }, // v3.21.0: native P2P services
         mortgage = { push(MortgageRoute(0.0, "")) },
         savings = { push(RentSavingsRoute) },
         wanted = { push(WantedRoute) },

@@ -41,7 +41,55 @@ import java.util.Locale
 private class NavStep(val type: String, val mod: String, val text: String, val lat: Double, val lng: Double, val after: Double)
 private class NavRoute(val steps: List<NavStep>, val line: List<Pair<Double, Double>>, val coords: String, val meters: Double, val seconds: Double)
 
+/** v3.21.0: the signed-in session, so navigation can ask the website for Google routes (live traffic). Set by the main shell. */
+object NavGoogle { @Volatile var session: Session? = null }
+
+private fun decodePoly(str: String): List<Pair<Double, Double>> {
+    val out = ArrayList<Pair<Double, Double>>(); var i = 0; var lat = 0; var lng = 0
+    while (i < str.length) {
+        var b: Int; var sh = 0; var r = 0
+        do { b = str[i++].code - 63; r = r or ((b and 31) shl sh); sh += 5 } while (b >= 32)
+        lat += if (r and 1 != 0) (r shr 1).inv() else r shr 1
+        sh = 0; r = 0
+        do { b = str[i++].code - 63; r = r or ((b and 31) shl sh); sh += 5 } while (b >= 32)
+        lng += if (r and 1 != 0) (r shr 1).inv() else r shr 1
+        out.add(Pair(lat / 1e5, lng / 1e5))
+    }
+    return out
+}
+
+/** Google route through the website (/api/maps/route keeps the Google key on the server). Null when Google directions are off or fail. */
+private fun loadGoogleRoute(mode: String, from: Pair<Double, Double>, to: Pair<Double, Double>): NavRoute? {
+    val s = NavGoogle.session ?: return null
+    val gm = when (mode) { "walk" -> "walk"; "bike" -> "bicycle"; else -> "drive" }
+    val j = try { s.callSite("POST", "/api/maps/route", JSONObject().put("from", JSONObject().put("lat", from.first).put("lng", from.second)).put("to", JSONObject().put("lat", to.first).put("lng", to.second)).put("mode", gm).put("alternatives", false)) } catch (e: Exception) { return null }
+    if (!j.optBoolean("ok")) return null
+    val r = j.optJSONArray("routes")?.optJSONObject(0) ?: return null
+    val line = decodePoly(r.optString("poly")); if (line.size < 2) return null
+    val steps = ArrayList<NavStep>(); var at = from
+    val st = r.optJSONArray("steps") ?: JSONArray()
+    for (i in 0 until st.length()) {
+        val o = st.getJSONObject(i); val man = o.optString("man")
+        val (type, mod) = when {
+            i == 0 || man == "DEPART" -> "depart" to ""
+            man.startsWith("ROUNDABOUT") -> "roundabout" to (if (man.contains("LEFT") || man.contains("COUNTER")) "left" else "right")
+            man.startsWith("UTURN") -> "turn" to "uturn"
+            man.contains("SHARP_LEFT") -> "turn" to "sharp left"; man.contains("SHARP_RIGHT") -> "turn" to "sharp right"
+            man.contains("SLIGHT_LEFT") || man == "RAMP_LEFT" || man == "FORK_LEFT" -> "turn" to "slight left"
+            man.contains("SLIGHT_RIGHT") || man == "RAMP_RIGHT" || man == "FORK_RIGHT" -> "turn" to "slight right"
+            man.contains("LEFT") -> "turn" to "left"; man.contains("RIGHT") -> "turn" to "right"
+            else -> "continue" to "straight"
+        }
+        steps.add(NavStep(type, mod, o.optString("text").ifEmpty { "Continue" }, at.first, at.second, o.optDouble("m", 0.0)))
+        o.optJSONObject("end")?.let { e -> at = Pair(e.optDouble("lat"), e.optDouble("lng")) }
+    }
+    steps.add(NavStep("arrive", "", "Arrive at your destination", to.first, to.second, 0.0))
+    val coords = JSONArray(); line.forEach { coords.put(JSONArray().put(it.second).put(it.first)) }
+    return NavRoute(steps, line, coords.toString(), r.optDouble("meters", 0.0), r.optDouble("seconds", 0.0))
+}
+
 private fun loadNavRoute(mode: String, from: Pair<Double, Double>, to: Pair<Double, Double>): NavRoute {
+    loadGoogleRoute(mode, from, to)?.let { return it } // v3.21.0: Google with live traffic when it is switched on; the OpenStreetMap router otherwise
     val profile = when (mode) { "walk" -> "routed-foot"; "bike" -> "routed-bike"; else -> "routed-car" }
     val j = JSONObject(httpGet("https://routing.openstreetmap.de/" + profile + "/route/v1/driving/" + from.second + "," + from.first + ";" + to.second + "," + to.first + "?overview=full&geometries=geojson&steps=true"))
     if (j.optString("code") != "Ok") throw Exception("No route")
