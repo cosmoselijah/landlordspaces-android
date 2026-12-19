@@ -392,7 +392,7 @@ fun HomeScreen(
                                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                                     Text("Tenant Management", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, lineHeight = 19.sp)
                                     Text("Manage tenants, rent, payments and leases in one place.", color = Color.White.copy(alpha = 0.92f), fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 3.dp, bottom = 8.dp))
-                                    Surface(onClick = { openWeb("Tenant Management", "/tenant-management") }, modifier = Modifier.height(34.dp), shape = RoundedCornerShape(17.dp), color = Color.White) {
+                                    Surface(onClick = { openWeb("Tenant Manager", "/pro/tenants") }, modifier = Modifier.height(34.dp), shape = RoundedCornerShape(17.dp), color = Color.White) {
                                         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Text("Get Started", color = Brand.Ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                             Icon(Icons.Filled.ArrowForward, null, Modifier.padding(start = 4.dp).size(14.dp), tint = Brand.Ink)

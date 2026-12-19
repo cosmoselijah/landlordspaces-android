@@ -212,7 +212,7 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
         "connect" -> openWeb("Landlordspaces Connect", "/connect")
         "mortgage" -> openWeb("Mortgage calculator", "/tools/mortgage-calculator")
         "rent_finance" -> openWeb("Rent Finance", "/account/rent-savings")
-        "wanted" -> openWeb("Wanted", "/wanted")
+        "wanted" -> openWeb("Property Requests", "/requests")
         "deals" -> openWeb("Deals & deposits", "/account/deals")
         else -> openWeb("Property valuation", "/tools/valuation")
     }
@@ -507,7 +507,7 @@ fun ProfileGlass(
             ProfileRow(Icons.Outlined.AccountBalanceWallet, "Wallet", openWallet)
             ProfileRow(Icons.Outlined.Shield, "Deals and protected deposits", { openWeb("Deals & deposits", "/account/deals") })
             ProfileRow(Icons.Outlined.Savings, "Rent Savings & loans", { openWeb("Rent Finance", "/account/rent-savings") })
-            ProfileRow(Icons.Outlined.PersonSearch, "Wanted ads", { openWeb("Wanted ads", "/buy") })
+            ProfileRow(Icons.Outlined.PersonSearch, "Property Requests", { openWeb("Property Requests", "/requests") })
             ProfileRow(Icons.Outlined.Calculate, "Mortgage calculator", { openWeb("Mortgage calculator", "/tools/mortgage-calculator") })
             ProfileRow(Icons.Outlined.Translate, "Country, language & currency", { openWeb("Language & currency", "app:prefs") })
             ProfileRow(Icons.Outlined.PinDrop, "Map pins & location checks", { openWeb("Map pins", "app:locations") })

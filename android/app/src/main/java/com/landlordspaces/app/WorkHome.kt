@@ -165,7 +165,7 @@ fun WorkHome(
     val actions: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassTile(Icons.Outlined.AddCircleOutline, "List property", openProperties, Modifier.weight(1f))
-            GlassTile(Icons.Outlined.Groups, "Tenants", { openWeb("Tenant Management", "/tenant-management") }, Modifier.weight(1f))
+            GlassTile(Icons.Outlined.Groups, "Tenants", { openWeb("Tenant Manager", "/pro/tenants") }, Modifier.weight(1f))
             GlassTile(Icons.Outlined.Shield, "Deals", { openWeb("Deals & deposits", "/account/deals") }, Modifier.weight(1f))
             GlassTile(Icons.Outlined.Verified, "Verify", { openWeb("Verification", "/account/verify") }, Modifier.weight(1f))
         }

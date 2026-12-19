@@ -297,7 +297,8 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     LaunchedEffect(Unit) { online { Money.refresh(context, session) } }
     val openWeb: (String, String) -> Unit = { t, p0 ->
         // Old app links that do not exist on the website go to the right page (they used to open "Page not found").
-        val p = when (p0) { "/wanted" -> "/buy"; "/account/verify" -> "/account/verification"; "/ai" -> "/ask"; "/account/security" -> "/account/profile"; else -> p0 }
+        val p = when (p0) { "/wanted", "/requests" -> "/buy"; "/pro/tenants" -> "/tenant-management"; // v3.23.1: website phase 612 names
+            "/account/verify" -> "/account/verification"; "/ai" -> "/ask"; "/account/security" -> "/account/profile"; else -> p0 }
         when {
             p.startsWith("app:mortgage") -> { val a = p.substringAfter("?", "").split("&"); push(MortgageRoute(a.getOrNull(0)?.toDoubleOrNull() ?: 0.0, a.getOrNull(1) ?: "")) }
             p == "app:prefs" -> push(PrefsRoute)
@@ -319,7 +320,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             p == "/account/wallet" -> go(Env.WORK, "money")
             p == "/search?view=map" -> go(Env.MARKET, "map")
             p == "/account/deals" || p == "/account/deposits" -> push(DealsRoute)
-            p == "/tenant-management" && t == "Tenant Management" -> push(TenantsRoute)
+            p == "/tenant-management" && (t == "Tenant Management" || t == "Tenant Manager") -> push(TenantsRoute)
             p == "/account/profile" && t == "My Profile" -> push(ProfileRoute)
             p == "/account/security" -> push(SecurityRoute)
             p == "/help" && t == "Help & Support" -> push(HelpRoute)
@@ -349,7 +350,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             path.startsWith("/account/deposits/") && n(2) != null -> push(DealRoute(n(2)!!, true))
             path.startsWith("/account/deals") || path.startsWith("/account/deposits") || path.startsWith("/account/reservations") -> push(DealsRoute)
             path.startsWith("/account/rent-savings") || path.startsWith("/account/rent-finance") || path.startsWith("/account/rent-loan") || path.startsWith("/account/maintenance-fund") -> push(RentSavingsRoute)
-            path.startsWith("/account/rent") || path.startsWith("/tenant-management") -> push(TenantsRoute)
+            path.startsWith("/account/rent") || path.startsWith("/tenant-management") || path.startsWith("/pro/tenants") -> push(TenantsRoute)
             path.startsWith("/account/listings") || path.startsWith("/account/studio") -> go(Env.WORK, "properties")
             path == "/account/devices" || path == "/account/security" || path.startsWith("/account/sessions") -> push(SecurityRoute)
             path == "/account/notification-settings" -> push(PrefsRoute)
@@ -359,7 +360,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             path.startsWith("/help/") && seg.size >= 2 -> push(GuideRoute(seg[1]))
             path.startsWith("/verify-email") && !path.startsWith("/verify-email/") -> push(EmailVerifyRoute)
             path == "/account/my-locations" -> push(MyLocationsRoute)
-            path == "/buy" || path == "/wanted" -> push(WantedRoute)
+            path == "/buy" || path == "/wanted" || path == "/requests" -> push(WantedRoute)
             else -> return false
         }
         return true

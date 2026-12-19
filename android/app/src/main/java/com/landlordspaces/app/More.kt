@@ -185,7 +185,7 @@ fun WorkspaceScreen(repo: Repo, onBack: () -> Unit, openListing: (Int) -> Unit, 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill("Overview", tab == 0, { tab = 0 })
                     Pill("Properties", tab == 1, { tab = 1 })
-                    Pill("Tenants", false, { openWeb("Tenant Management", "/tenant-management") })
+                    Pill("Tenants", false, { openWeb("Tenant Manager", "/pro/tenants") })
                 }
                 if (tab == 0) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -199,7 +199,7 @@ fun WorkspaceScreen(repo: Repo, onBack: () -> Unit, openListing: (Int) -> Unit, 
                     Text("Quick Actions", fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(top = 6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         QuickAction(Icons.Filled.AddCircle, "List a Property", { openWeb("List a Property", "/account/listings/new") }, Modifier.weight(1f))
-                        QuickAction(Icons.Outlined.Groups, "Manage Tenants", { openWeb("Tenant Management", "/tenant-management") }, Modifier.weight(1f))
+                        QuickAction(Icons.Outlined.Groups, "Manage Tenants", { openWeb("Tenant Manager", "/pro/tenants") }, Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         QuickAction(Icons.Outlined.Savings, "Rent Savings", { openWeb("Rent Savings", "/account/rent-savings") }, Modifier.weight(1f))

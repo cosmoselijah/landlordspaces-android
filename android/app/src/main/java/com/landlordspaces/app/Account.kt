@@ -239,7 +239,7 @@ fun AccountScreen(
                 AccountRow(Icons.Outlined.ViewInAr, "Floor Plan Studio", { openWeb("Floor Plan Studio", "/account/studio") })
             }
             Section(Icons.Outlined.Groups, "Property Management") {
-                AccountRow(Icons.Outlined.Groups, "Tenant Management", { openWeb("Tenant Management", "/tenant-management") }); Divider1()
+                AccountRow(Icons.Outlined.Groups, "Tenant Manager", { openWeb("Tenant Manager", "/pro/tenants") }); Divider1()
                 AccountRow(Icons.Outlined.Savings, "Rent Savings", { openWeb("Rent Savings", "/account/rent-savings") })
             }
             Section(Icons.Outlined.AutoAwesome, "Communication & Intelligence") {

@@ -161,7 +161,7 @@ fun TenantsScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> U
                         }
                     }
                 }
-                PrimaryButton("Open full tenant tools", { openWeb("Tenant tools", "/tenant-management") }, Modifier.fillMaxWidth())
+                PrimaryButton("Open full tenant tools", { openWeb("Tenant Manager", "/pro/tenants") }, Modifier.fillMaxWidth())
             }
         }
     }
