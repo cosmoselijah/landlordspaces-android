@@ -44,7 +44,7 @@ import org.json.JSONObject
 import java.io.File
 
 /* v3.21.0: P2P professional services in the app (Express Connect, Pick your pro, the order room and the Pro console).
-   The website's /api/services/* does all matching, escrow and payment; the app shows what it answers and sends taps back.
+   The website (the services API) does all matching, escrow and payment; the app shows what it answers and sends taps back.
    Money is described as held only when the server says it is. */
 
 data object ServicesRoute : Screen
