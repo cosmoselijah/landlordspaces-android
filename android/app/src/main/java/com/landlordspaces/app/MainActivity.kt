@@ -455,7 +455,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                     "saved" -> SavedGlass(repo, size != WidthClass.Compact, openListing, { pick("search") })
                     "overview" -> WorkHome(repo, size != WidthClass.Compact, paneHinge, env, { switchEnv(it) }, openListing, { pick("properties") }, { pick("money") }, { pick("messages") }, { push(NotificationsRoute) }, openWeb)
                     "properties" -> ListScreen(session, repo, openWeb, { pick("overview") }, { push(NotificationsRoute) }, { push(AiRoute) }, openAccount, { pick("overview") })
-                    "money" -> Wallet610Screen(repo, openWeb, { push(RentSavingsRoute) }, { push(DealsRoute) }, { push(ReferralRoute) }, { push(NotificationsRoute) }, { ref -> push(ServiceOrderRoute(ref)) }) // v3.22.0: redesigned wallet (WalletScreen kept below for reference)
+                    "money" -> Wallet610Screen(repo, openWeb, { push(RentSavingsRoute) }, { push(DealsRoute) }, { push(ReferralRoute) }, { push(NotificationsRoute) }, { ref -> push(ServiceOrderRoute(ref)) }, { push(EscrowRoute) }) // v3.22.0 redesigned wallet; v3.23.0 Held in Escrow opens Escrow & Service Holds
                     "messages" -> MessagesGlass(repo, size != WidthClass.Compact) { push(ChatRoute(it)) }
                     else -> ProfileGlass(repo, size != WidthClass.Compact, paneHinge, openWeb, { push(ProfileRoute) }, { push(SecurityRoute) }, { push(HelpRoute) }, { push(AiRoute) },
                         { go(Env.MARKET, "saved") }, { push(NotificationsRoute) }, { go(Env.WORK, "money") },
@@ -552,6 +552,8 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 // v3.21.0: P2P services and navigation to a client
                 ServicesRoute -> ServicesScreen(repo, { pop() }, { c, m -> push(ServiceRequestRoute(c, m)) }, { push(ServiceOrderRoute(it)) }, { push(ProConsoleRoute) }, openWeb)
                 is ServiceRequestRoute -> ServiceRequestScreen(repo, s.category, s.mode, { pop() }, { ref -> pop(); push(ServiceOrderRoute(ref)) }, { go(Env.WORK, "money") })
+                EscrowRoute -> EscrowScreen(repo, { pop() }, { push(EscrowRoomRoute(it)) }, { m -> push(ServiceRequestRoute("", m)) }, openWeb, { go(Env.WORK, "money") }) // v3.23.0
+                is EscrowRoomRoute -> EscrowRoomScreen(repo, s.ref, { pop() }, openWeb) { push(ServiceOrderRoute(it)) }
                 is ServiceOrderRoute -> ServiceOrderScreen(repo, s.ref, { pop() }) { la, ln, t -> push(NavToRoute(la, ln, t)) }
                 ProConsoleRoute -> ProConsoleScreen(repo, { pop() }, { push(ServiceOrderRoute(it)) }, openWeb)
                 is NavToRoute -> TurnByTurn(Pair(s.lat, s.lng), s.title, "drive") { pop() }

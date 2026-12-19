@@ -61,6 +61,8 @@ fun native606(path: String, category: String, mode: String): Screen? {
         p == "/services/request" -> ServiceRequestRoute(category, if (mode == "pick") "pick" else "express")
         p == "/services/pro" -> ProConsoleRoute
         p.startsWith("/services/orders/") -> ServiceOrderRoute(p.removePrefix("/services/orders/").substringBefore("/"))
+        p == "/account/escrow" -> EscrowRoute // v3.23.0: Escrow & Service Holds
+        p.startsWith("/account/escrow/") && !p.startsWith("/account/escrow/intent") -> EscrowRoomRoute(p.removePrefix("/account/escrow/").substringBefore("/"))
         else -> null
     }
 }

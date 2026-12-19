@@ -88,6 +88,7 @@
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/saved" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/tenant-management" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/wallet" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/escrow" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/listings" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/inspections" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/field-visits" />
@@ -145,6 +146,7 @@
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/saved" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/tenant-management" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/wallet" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/escrow" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/listings" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/inspections" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/field-visits" />
