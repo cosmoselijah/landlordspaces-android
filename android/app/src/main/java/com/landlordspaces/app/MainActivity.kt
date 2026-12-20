@@ -312,7 +312,10 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             p == "app:intro" -> push(IntroRoute)
             // v3.26.0 (phase 621): native Report Center, bank accounts, statements, disputes
             p == "app:reports" || p == "/account/reports" -> push(MyReportsRoute)
-            p.startsWith("/account/reports/new") -> { val q = p.substringAfter("?", ""); fun g(k: String) = Regex("(?:^|&)$k=([^&]*)").find(q)?.groupValues?.get(1)?.let { Uri.decode(it) } ?: ""; push(ReportSubmitRoute(g("type").ifEmpty { "property" }, g("id"), g("ref"))) }
+            p.startsWith("/account/reports/new") -> {
+                val u = Uri.parse("https://x" + p)
+                push(ReportSubmitRoute(u.getQueryParameter("type") ?: "property", u.getQueryParameter("id") ?: "", u.getQueryParameter("ref") ?: ""))
+            }
             Regex("^/account/reports/RPT-[0-9A-Fa-f]+$").matches(p) -> push(ReportDetailRoute(p.substringAfterLast("/")))
             p == "app:banks" || p == "/account/wallet/banks" -> push(BanksRoute)
             p == "app:statements" || p == "/account/wallet/statements" -> push(StatementsRoute)
