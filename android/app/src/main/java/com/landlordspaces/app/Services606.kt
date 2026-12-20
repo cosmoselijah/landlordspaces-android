@@ -296,7 +296,7 @@ private fun ProRow(p: JSONObject, c: String, label: String, busy: Boolean, onTap
     SolidPanel(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box { Avatar(p.str("avatar"), p.str("name"), 46.dp); Box(Modifier.align(Alignment.BottomEnd).size(12.dp).clip(CircleShape).background(Color.White).padding(2.dp).clip(CircleShape).background(Color(0xFF16A34A))) }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f).clickable(onClickLabel = "View profile") { Nav621.open(ProProfileRoute(p.optInt("id"))) }, verticalArrangement = Arrangement.spacedBy(2.dp)) { // v3.28.0: tap for the Pro profile
                 Row(verticalAlignment = Alignment.CenterVertically) { Text(p.str("name"), fontWeight = FontWeight.Bold, color = Glass.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false)); if (p.optBoolean("verified")) Icon(Icons.Filled.Verified, "Verified", Modifier.padding(start = 4.dp).size(15.dp), tint = Brand.Primary) }
                 Text(p.optInt("jobs").toString() + (if (p.optInt("jobs") == 1) " job" else " jobs") + " · " + (if (p.isNull("completion")) "New" else p.optDouble("completion").toString() + "% completion") + " · " + p.str("response") + " response", fontSize = 11.5.sp, color = Glass.Text2)
                 Text((if (p.isNull("rating")) "No ratings yet" else "★ " + p.optDouble("rating") + " (" + p.optInt("ratings") + ")") + (if (p.isNull("km")) "" else " · " + p.optDouble("km") + " km · ~" + p.optInt("eta_min") + " min"), fontSize = 11.5.sp, color = Glass.Text2)

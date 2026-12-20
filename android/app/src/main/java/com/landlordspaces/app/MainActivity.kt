@@ -325,6 +325,10 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             p.startsWith("app:boost:") -> p.removePrefix("app:boost:").toIntOrNull()?.let { push(BoostRoute(it)) }
             p.startsWith("app:docs:") -> p.removePrefix("app:docs:").toIntOrNull()?.let { push(DocsRoute(it)) }
             Regex("^/account/listings/(\\d+)/verify$").matches(p) -> push(DocsRoute(p.split("/")[3].toInt()))
+            // v3.28.0 (phase 623): Inspections, Agency Hub, Tenant Manager receipts
+            p == "app:inspect-jobs" || p == "/account/inspect-jobs" && t != "Become an inspector" -> push(InspectJobsRoute)
+            p == "app:agency" || p == "/pro/agency" || p == "/business/team" && t != "Team" -> push(AgencyRoute)
+            p == "app:tm-receipts" -> push(TmReceiptsRoute)
             p == "app:banks" || p == "/account/wallet/banks" -> push(BanksRoute)
             p == "app:statements" || p == "/account/wallet/statements" -> push(StatementsRoute)
             p == "app:disputes" || p == "/account/escrow/disputes" -> push(DisputesRoute)
@@ -370,7 +374,9 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             path.startsWith("/account/inspections") || path.startsWith("/account/field-visits") -> push(ViewingsRoute)
             path.startsWith("/account/wallet") || path.startsWith("/account/earnings") || path.startsWith("/account/bonus") || path == "/account/payments" -> go(Env.WORK, "money")
             path.startsWith("/account/referrals") || path.startsWith("/referral") || path.startsWith("/account/quick-earn") -> push(ReferralRoute)
-            path.startsWith("/account/connect") || path.startsWith("/account/services") || path.startsWith("/account/inspect-jobs") -> push(ConnectRoute)
+            path.startsWith("/account/inspect-jobs") -> push(InspectJobsRoute) // v3.28.0
+            path.startsWith("/pro/agency") -> push(AgencyRoute)
+            path.startsWith("/account/connect") || path.startsWith("/account/services") -> push(ConnectRoute)
             path.startsWith("/account/deals/") && n(2) != null -> push(DealRoute(n(2)!!, false))
             path.startsWith("/account/deposits/") && n(2) != null -> push(DealRoute(n(2)!!, true))
             path.startsWith("/account/deals") || path.startsWith("/account/deposits") || path.startsWith("/account/reservations") -> push(DealsRoute)
@@ -534,7 +540,14 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 ViewingsRoute -> ViewingsScreen(repo, { pop() }, { k -> push(ListingScreen(k)) })
                 WorkspaceRoute -> WorkspaceScreen(repo, { pop() }, openListing, openWeb)
                 CompareRoute -> CompareScreen(compare, { pop() }, { l -> compare.removeAll { it.id == l.id } }, openListing)
-                TenantsRoute -> TenantsScreen(repo, { pop() }, { t, p -> push(WebRoute(t, p)) })
+                TenantsRoute, TmHomeRoute -> TenantManagerHomeScreen(repo, { pop() }, { push(TmTenantRoute(it)) }, { push(TmReceiptsRoute) }, openWeb) // v3.28.0: native Tenant Manager
+                is TmTenantRoute -> TenantDetailScreen(repo, s.id, { pop() }, openWeb)
+                TmReceiptsRoute -> TmReceiptsScreen(repo, { pop() }) { push(TmTenantRoute(it)) }
+                InspectJobsRoute -> InspectorJobsScreen(repo, { pop() }, { push(InspectJobRoute(it)) }, openWeb)
+                is InspectJobRoute -> InspectorJobChecklistScreen(repo, s.id, { pop() }) { la, lo, t -> push(NavToRoute(la, lo, t)) }
+                is InspectReportRoute -> InspectionReportScreen(repo, s.id, { pop() })
+                is ProProfileRoute -> ProProfileScreen(repo, s.id, { pop() })
+                AgencyRoute -> AgencyHubScreen(repo, { pop() }, openWeb, { push(BusinessRoute) }) { push(CataloguesRoute) }
                 ProfileRoute -> ProfileScreen(repo, { pop() }, { t, p -> push(WebRoute(t, p)) })
                 SecurityRoute -> SecurityScreen(repo, { pop() }, { t, p -> push(WebRoute(t, p)) }, { Alerts.stop(context); onSignedOut() })
                 HelpRoute -> HelpScreen(repo, { pop() }, openWeb, { push(AiRoute) })

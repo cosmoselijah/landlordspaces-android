@@ -251,6 +251,8 @@ fun EscrowRoomScreen(repo: Repo, ref: String, onBack: () -> Unit, openWeb: (Stri
                     x.optJSONObject("refund_preview")?.let { rp -> Text(money2(rp.optDouble("back", 0.0), cur) + " returns to your Available balance" + (if (rp.optDouble("keep", 0.0) > 0) ", " + money2(rp.optDouble("keep", 0.0), cur) + " goes to the agent as the late cancellation fee." else "."), color = P.muted, fontSize = 12.sp) }
                 }
                 if (can?.optBoolean("dispute") == true) TextButton({ ask = "dispute" }) { Text("Something wrong? Raise a dispute", color = P.bad, fontWeight = FontWeight.Bold) }
+                // v3.28.0: the inspector's report for a Property Inspection
+                if (ref.startsWith("RSV-", true) && x.optBoolean("inspect")) TextButton({ Nav621.open(InspectReportRoute(ref)) }) { Text("Inspection report", color = P.teal, fontWeight = FontWeight.Bold) }
                 // v3.28.0: report the order or the person to the Report Center (service jobs by their LSC code)
                 TextButton({ Nav621.open(if (ref.startsWith("LSC-", true)) ReportSubmitRoute("service", ref, ref) else ReportSubmitRoute("order", ref, ref)) }) { Text("Report an issue", color = P.muted) }
                 if (can?.optBoolean("release") != true && can?.optBoolean("refund") != true && can?.optBoolean("dispute") != true) Text("No action is needed from you right now.", color = P.muted, fontSize = 13.sp)
