@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -109,6 +110,7 @@ fun NotificationsScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String
     var loading by remember { mutableStateOf(rows.isEmpty()) }
     var error by remember { mutableStateOf("") }
     var routineOpen by remember { mutableStateOf(false) }
+    val dayOpen = remember { mutableStateMapOf<String, Boolean>() }
     fun load() { scope.launch { loading = rows.isEmpty(); error = ""; online { repo.notifications() }.onSuccess { rows = it }.onFailure { error = friendly(it) }; loading = false } }
     LaunchedEffect(Unit) { load() }
     Column(Modifier.fillMaxSize().background(Brand.Bg)) {
@@ -134,7 +136,24 @@ fun NotificationsScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String
                         }
                     }
                 }
-                if (routineOpen || pri.isEmpty()) items(rou, key = { it.id }) { n -> NoticeCard(n, openWeb) }
+                // v3.29.0: routine updates come as one digest per day ("Today · 6 updates: 3 payments, 2 listings…"), each opens to its notices
+                if (routineOpen || pri.isEmpty()) rou.groupBy { it.createdAt.take(10) }.forEach { (day, list) ->
+                    item(key = "d:$day") {
+                        val label = dayLabel(day)
+                        val kinds = list.groupBy { kindWord(it.type) }.entries.sortedByDescending { it.value.size }.joinToString(", ") { it.value.size.toString() + " " + it.key }
+                        val open = dayOpen[day] == true; val un = list.count { !it.read }
+                        Surface(onClick = { dayOpen[day] = !open }, shape = RoundedCornerShape(14.dp), color = Color.White, shadowElevation = 1.dp) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(label + " · " + list.size + (if (list.size == 1) " update" else " updates") + (if (un > 0) " · $un new" else ""), fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = Brand.Ink)
+                                    Text(kinds, color = Brand.Muted, fontSize = 12.sp, maxLines = 1)
+                                }
+                                Text(if (open) "Hide" else "Open", color = Brand.Primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                    if (dayOpen[day] == true) items(list, key = { it.id }) { n -> NoticeCard(n, openWeb) }
+                }
             } }
         }
     }
@@ -246,4 +265,15 @@ fun WorkspaceScreen(repo: Repo, onBack: () -> Unit, openListing: (Int) -> Unit, 
             }
         }
     }
+}
+
+/** v3.29.0: "Today", "Yesterday" or the date, for the daily digest of routine notifications. */
+internal fun dayLabel(day: String): String = runCatching {
+    val d = java.time.LocalDate.parse(day); val t = java.time.LocalDate.now()
+    when (d) { t -> "Today"; t.minusDays(1) -> "Yesterday"; else -> d.dayOfMonth.toString() + " " + d.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.UK) }
+}.getOrDefault(day)
+
+internal fun kindWord(type: String): String = when (type) {
+    "billing", "payment", "wallet" -> "payments"; "listing", "property" -> "listings"; "message" -> "messages"; "account" -> "account"; "verification" -> "verification"
+    "news", "notice" -> "news"; "tip", "tips" -> "tips"; "service", "services" -> "services"; "report" -> "reports"; else -> type.ifEmpty { "other" }
 }

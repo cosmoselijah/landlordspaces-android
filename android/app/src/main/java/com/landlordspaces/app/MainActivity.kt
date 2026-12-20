@@ -332,7 +332,16 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             p == "app:banks" || p == "/account/wallet/banks" -> push(BanksRoute)
             p == "app:statements" || p == "/account/wallet/statements" -> push(StatementsRoute)
             p == "app:disputes" || p == "/account/escrow/disputes" -> push(DisputesRoute)
-            p == "/support" || p == "/contact" -> push(WebRoute("Support ticket", "/support/new"))
+            // v3.29.0 (phase 624): Help Centre, support requests, earnings, floor plans, calculators
+            p == "/support" || p == "/contact" || p == "/support/new" || p.startsWith("/support/new?") || p == "app:support" -> push(SupportTicketsRoute)
+            p.startsWith("/support/t/") -> push(SupportTicketRoute(p.removePrefix("/support/t/").substringBefore("/").substringBefore("?")))
+            p == "/help" || p == "app:help" -> push(HelpCenterRoute)
+            p == "app:earnings" || p == "/account/earnings" -> push(EarningsRoute)
+            p == "app:quick-earn" || p == "/account/quick-earn" -> push(QuickEarnRoute)
+            p == "app:click-bonus" || p == "/account/bonus" -> push(ClickBonusRoute)
+            p == "app:invest" || p == "/tools/investment-calculator" -> push(InvestCalcRoute)
+            (p == "/floor-plans" || p == "/account/studio") && t != "Floor Plan Studio" -> push(FloorPlansRoute)
+            p == "app:rent-loan" -> push(RentLoanApplyRoute)
             native603(p) != null -> push(native603(p)!!) // v3.18.0: business, verification, community, valuation, catalogues
             native606(p.substringBefore("?"), Regex("[?&]category=([a-z-]+)").find(p)?.groupValues?.get(1) ?: "", if (p.contains("mode=pick")) "pick" else "") != null -> push(native606(p.substringBefore("?"), Regex("[?&]category=([a-z-]+)").find(p)?.groupValues?.get(1) ?: "", if (p.contains("mode=pick")) "pick" else "")!!)
             p == "app:verify-email" || p.startsWith("/verify-email") && !p.startsWith("/verify-email/") -> push(EmailVerifyRoute)
@@ -372,8 +381,20 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             path == "/account/reports" -> push(MyReportsRoute) // v3.26.0
             path.startsWith("/account/reports/RPT-") -> push(ReportDetailRoute(seg[2]))
             path.startsWith("/account/inspections") || path.startsWith("/account/field-visits") -> push(ViewingsRoute)
-            path.startsWith("/account/wallet") || path.startsWith("/account/earnings") || path.startsWith("/account/bonus") || path == "/account/payments" -> go(Env.WORK, "money")
-            path.startsWith("/account/referrals") || path.startsWith("/referral") || path.startsWith("/account/quick-earn") -> push(ReferralRoute)
+            // v3.29.0: every notification opens its own native screen
+            path == "/account/wallet/banks" -> push(BanksRoute)
+            path == "/account/wallet/statements" -> push(StatementsRoute)
+            path.startsWith("/account/earnings") -> push(EarningsRoute)
+            path.startsWith("/account/bonus") -> push(ClickBonusRoute)
+            path.startsWith("/account/quick-earn") -> push(QuickEarnRoute)
+            path.startsWith("/support/t/") && seg.size >= 3 -> push(SupportTicketRoute(seg[2]))
+            path == "/support" || path.startsWith("/support/new") -> push(SupportTicketsRoute)
+            path == "/help" -> push(HelpCenterRoute)
+            path.startsWith("/account/rent-savings") && Regex("[?&]goal=(\\d+)").find(p) != null -> push(RentGoalRoute(Regex("[?&]goal=(\\d+)").find(p)!!.groupValues[1].toInt()))
+            path.startsWith("/pro/tenants/") && n(2) != null -> push(TmTenantRoute(n(2)!!))
+            path.startsWith("/account/studio") -> push(FloorPlansRoute)
+            path.startsWith("/account/wallet") || path == "/account/payments" -> go(Env.WORK, "money")
+            path.startsWith("/account/referrals") || path.startsWith("/referral") -> push(ReferralRoute)
             path.startsWith("/account/inspect-jobs") -> push(InspectJobsRoute) // v3.28.0
             path.startsWith("/pro/agency") -> push(AgencyRoute)
             path.startsWith("/account/connect") || path.startsWith("/account/services") -> push(ConnectRoute)
@@ -459,6 +480,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         SideLink(Icons.Outlined.PersonSearch, "Property Requests") { push(WantedRoute) },
         SideLink(Icons.Outlined.Savings, "Rent Savings & loans") { push(RentSavingsRoute) },
         SideLink(Icons.Outlined.Calculate, "Mortgage calculator") { push(MortgageRoute(0.0, "")) },
+        SideLink(Icons.Outlined.Calculate, "Investment calculator") { push(InvestCalcRoute) },
         SideLink(Icons.Outlined.Translate, "Language & currency") { push(PrefsRoute) },
         SideLink(Icons.Outlined.PinDrop, "Map pins & location") { push(MyLocationsRoute) },
         SideLink(Icons.Outlined.CardGiftcard, "Referral") { push(ReferralRoute) },
@@ -550,7 +572,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 AgencyRoute -> AgencyHubScreen(repo, { pop() }, openWeb, { push(BusinessRoute) }) { push(CataloguesRoute) }
                 ProfileRoute -> ProfileScreen(repo, { pop() }, { t, p -> push(WebRoute(t, p)) })
                 SecurityRoute -> SecurityScreen(repo, { pop() }, { t, p -> push(WebRoute(t, p)) }, { Alerts.stop(context); onSignedOut() })
-                HelpRoute -> HelpScreen(repo, { pop() }, openWeb, { push(AiRoute) })
+                HelpRoute, HelpCenterRoute -> HelpCenterScreen(repo, { pop() }, { push(GuideRoute(it)) }, { push(SupportTicketsRoute) }) { push(AiRoute) } // v3.29.0: native Help Centre
                 AiRoute -> AiScreen(repo, { pop() }, openWeb, openListing)
                 is MapRoute -> MapScreen(s.target, s.auto, { pop() })
                 DealsRoute -> DealsGlass(repo, { pop() }, { push(DealRoute(it, false)) }, { push(DealRoute(it, true)) })
@@ -601,6 +623,17 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 MyReportsRoute -> MyReportsScreen(repo, { pop() }) { push(ReportDetailRoute(it)) }
                 is ReportDetailRoute -> ReportDetailScreen(repo, s.ticket, { pop() })
                 BanksRoute -> BankAccountsScreen(repo, { pop() })
+                // v3.29.0: Phase 4 screens
+                is RentGoalRoute -> RentSavingsPlanScreen(repo, s.id, { pop() }, openWeb)
+                RentLoanApplyRoute -> RentLoanApplyScreen(repo, { pop() }) { id -> pop(); push(RentLoanRoute(id)) }
+                is RentLoanRoute -> RentLoanRepaymentScreen(repo, s.id, { pop() }, openWeb)
+                EarningsRoute -> EarningsOverviewScreen(repo, { pop() }) { push(it) }
+                QuickEarnRoute -> QuickEarnScreen(repo, { pop() })
+                ClickBonusRoute -> ClickBonusScreen(repo, { pop() }, openListing)
+                InvestCalcRoute -> InvestmentCalculatorScreen { pop() }
+                FloorPlansRoute -> FloorPlansGalleryScreen(repo, { pop() }, openWeb) { push(ServiceRequestRoute("architecture", "pick")) }
+                SupportTicketsRoute -> SupportTicketsScreen(repo, { pop() }) { push(SupportTicketRoute(it)) }
+                is SupportTicketRoute -> SupportTicketScreen(repo, s.ref, { pop() })
                 // v3.27.0: Phase 2 screens
                 is GalleryRoute -> GalleryLightboxScreen(s.photos, s.start, s.title) { pop() }
                 DiscoverRoute -> DiscoverScreen(repo, { pop() }, openListing, { push(AskWordsRoute("")) }) { push(RelocGuideRoute) }

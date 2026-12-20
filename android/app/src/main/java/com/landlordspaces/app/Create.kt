@@ -310,7 +310,7 @@ fun RentSavingsGlass(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -
     val loans = d?.optJSONArray("loans").objects()
     Box(Modifier.fillMaxSize().glassBackground()) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { BackTitle("Rent Savings & loans", "Save towards your rent, or apply for a rent loan", onBack) }
+            item { BackTitle("Rent Vault", "Save towards your rent, or apply for a Rent Loan", onBack) }
             if (notice.isNotEmpty()) item { SolidPanel(Modifier.fillMaxWidth(), 12.dp) { Text(notice, color = Brand.PrimaryDark, fontSize = 13.sp) } }
             if (d == null && error.isEmpty()) item { Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Glass.Mint) } }
             if (error.isNotEmpty()) item { GlassPanel(Modifier.fillMaxWidth()) { Text(error, color = Glass.Text); PrimaryButton("Try again", { load() }) } }
@@ -340,16 +340,16 @@ fun RentSavingsGlass(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -
                                 if (busy == g.optInt("id")) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Brand.Primary) else Text(if (g.optBoolean("paused")) "Resume" else "Pause", color = Brand.Primary)
                             }
                         }
-                        TextButton({ openWeb("Rent Savings", "/account/rent-savings") }) { Text("Withdraw, pay the landlord or see the statement", color = Brand.Primary, fontSize = 13.sp) }
+                        TextButton({ Nav621.open(RentGoalRoute(g.optInt("id"))) }) { Text("Withdraw, pay the landlord or see the statement", color = Brand.Primary, fontSize = 13.sp) } // v3.29.0: native
                     }
                 }
             }
             if (d != null && d.optBoolean("loans_enabled")) {
-                item { GlassSectionHead("Rent loans", "Apply", { openWeb("Rent loan", "/account/rent-loan") }) }
+                item { GlassSectionHead("Rent loans", "Apply", { Nav621.open(RentLoanApplyRoute) }) }
                 if (loans.isEmpty()) item { GlassPanel(Modifier.fillMaxWidth()) { Text("No rent loan", fontWeight = FontWeight.Bold, color = Glass.Text); Text("Short of rent? Apply on the secure loan form; the decision and repayments show here.", color = Glass.Text2, fontSize = 13.sp); PrimaryButton("Apply for a rent loan", { openWeb("Rent loan", "/account/rent-loan") }) } }
                 items(loans, key = { "l" + it.optInt("id") }) { l ->
                     val cur = l.str("currency"); val inst = l.optJSONArray("installments").objects()
-                    SolidPanel(Modifier.fillMaxWidth().clickable { openWeb("Rent loan", "/account/rent-loan") }) {
+                    SolidPanel(Modifier.fillMaxWidth().clickable { Nav621.open(RentLoanRoute(l.optInt("id"))) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(money2(l.optDouble("amount", 0.0), cur) + " · " + l.optInt("term_months") + " months", fontWeight = FontWeight.Bold, color = Brand.Ink)
@@ -419,7 +419,7 @@ private fun NewGoalDialog(repo: Repo, onClose: (String) -> Unit) {
 }
 
 @Composable
-private fun GoalDepositFlow(repo: Repo, g: JSONObject, onClose: (String) -> Unit) {
+internal fun GoalDepositFlow(repo: Repo, g: JSONObject, onClose: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val cur = g.str("currency")
     var amount by remember { mutableStateOf(g.optDouble("per_amount", 0.0).takeIf { it > 0 }?.let { Math.round(it).toString() } ?: "") }

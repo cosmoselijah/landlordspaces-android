@@ -123,7 +123,8 @@ private class Tool(val icon: ImageVector, val label: String, val title: String, 
 
 private val TOOLS = listOf(
     Tool(Icons.Outlined.Calculate, "Mortgage\nCalculator", "Mortgage Calculator", "/tools/mortgage-calculator"),
-    Tool(Icons.Outlined.AccountBalanceWallet, "Rent Savings\n& Loans", "Rent Savings & Loans", "/rent-savings"),
+    Tool(Icons.Outlined.Calculate, "Investment\nCalculator", "Investment calculator", "/tools/investment-calculator"),
+    Tool(Icons.Outlined.AccountBalanceWallet, "Rent\nVault", "Rent Vault", "/rent-savings"),
     Tool(Icons.Outlined.Architecture, "Floor Plan\nStudio", "Floor Plan Studio", "/floor-plans"),
     Tool(Icons.Outlined.BarChart, "Property\nValuation", "Property Valuation", "/tools/valuation"),
     Tool(Icons.Outlined.TrendingUp, "Market\nInsights", "Market Insights", "/tools/investment-insights"),
