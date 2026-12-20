@@ -139,7 +139,7 @@ fun NotificationsScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String
                 // v3.29.0: routine updates come as one digest per day ("Today · 6 updates: 3 payments, 2 listings…"), each opens to its notices
                 if (routineOpen || pri.isEmpty()) rou.groupBy { it.createdAt.take(10) }.forEach { (day, list) ->
                     item(key = "d:$day") {
-                        val label = dayLabel(day)
+                        val label = digestDay(day)
                         val kinds = list.groupBy { kindWord(it.type) }.entries.sortedByDescending { it.value.size }.joinToString(", ") { it.value.size.toString() + " " + it.key }
                         val open = dayOpen[day] == true; val un = list.count { !it.read }
                         Surface(onClick = { dayOpen[day] = !open }, shape = RoundedCornerShape(14.dp), color = Color.White, shadowElevation = 1.dp) {
@@ -268,7 +268,7 @@ fun WorkspaceScreen(repo: Repo, onBack: () -> Unit, openListing: (Int) -> Unit, 
 }
 
 /** v3.29.0: "Today", "Yesterday" or the date, for the daily digest of routine notifications. */
-internal fun dayLabel(day: String): String = runCatching {
+internal fun digestDay(day: String): String = runCatching {
     val d = java.time.LocalDate.parse(day); val t = java.time.LocalDate.now()
     when (d) { t -> "Today"; t.minusDays(1) -> "Yesterday"; else -> d.dayOfMonth.toString() + " " + d.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.UK) }
 }.getOrDefault(day)
