@@ -118,7 +118,11 @@ fun whatsAppTo(ctx: Context, number: String, text: String) {
     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$n?text=" + Uri.encode(text))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 fun dial(ctx: Context, number: String) { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + number.filter { it.isDigit() || it == '+' })).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-fun emailTo(ctx: Context, to: String, subject: String = "") { runCatching { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$to?subject=" + Uri.encode(subject))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+/** v3.28.0: no email links in the app. The address is copied so the member can paste it into the mail app they choose. */
+fun emailTo(ctx: Context, to: String, subject: String = "") {
+    runCatching { (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Email", to)) }
+    android.widget.Toast.makeText(ctx, "Email address copied: $to", android.widget.Toast.LENGTH_SHORT).show()
+}
 
 /** A file the member picked, copied into the app's cache so it can be uploaded. */
 class Picked(val file: java.io.File, val name: String, val mime: String)

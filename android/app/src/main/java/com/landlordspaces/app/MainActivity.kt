@@ -488,11 +488,10 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                         { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() }, { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() })
                 }
                 if (compare.size >= 2 && stack.isEmpty()) CompareBar(compare.size, { push(CompareRoute) }, { compare.clear() }, Modifier.align(Alignment.BottomCenter))
-                // v3.26.0: in My Workspace the FAB is only on Properties (List Property) and Messages (New chat / request);
-                // none on Overview, Money or Profile. The marketplace tabs keep Create + Ask AI.
+                // The + is only on My Workspace → Properties (List Property) and Messages (New chat); nowhere else.
                 if (stack.isEmpty() && dest == "properties") TabFab("List Property", Icons.Outlined.AddHome, { push(NewListingRoute("sell")) }, Modifier.align(Alignment.BottomEnd))
                 if (stack.isEmpty() && dest == "messages") TabFab("New chat", Icons.Outlined.AddComment, { newChat = true }, Modifier.align(Alignment.BottomEnd))
-                if (stack.isEmpty() && dest in listOf("home", "search", "map", "saved")) CreateFabs(dest == "home" || dest == "search" || dest == "map", compare.size >= 2, { creatingHub = true }, { push(AiRoute) }, Modifier.align(Alignment.BottomEnd))
+                // v3.28.0: no floating button on the Marketplace tabs (Ask AI is in the Home top bar)
             }
         }
     }
@@ -581,7 +580,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 ProjectsRoute -> ProjectsScreen(repo, { pop() })
                 // v3.21.0: P2P services and navigation to a client
                 ServicesRoute -> ServicesScreen(repo, { pop() }, { c, m -> push(ServiceRequestRoute(c, m)) }, { push(ServiceOrderRoute(it)) }, { push(ProConsoleRoute) }, openWeb)
-                is ServiceRequestRoute -> ServiceRequestScreen(repo, s.category, s.mode, { pop() }, { ref -> pop(); push(ServiceOrderRoute(ref)) }, { go(Env.WORK, "money") })
+                is ServiceRequestRoute -> ServiceRequestScreen(repo, s.category, s.mode, { pop() }, { ref -> pop(); push(EscrowRoomRoute(ref)) }, { go(Env.WORK, "money") }) // v3.28.0: every escrow checkout ends in the Order Room
                 EscrowRoute -> EscrowScreen(repo, { pop() }, { push(EscrowRoomRoute(it)) }, { m -> push(ServiceRequestRoute("", m)) }, openWeb, { go(Env.WORK, "money") }) // v3.23.0
                 // v3.26.0: Report Center and money screens
                 is ReportSubmitRoute -> SubmitReportScreen(repo, s.type, s.id, s.ref, { pop() }) { t -> pop(); push(ReportDoneRoute(t)) }

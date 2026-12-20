@@ -200,7 +200,7 @@ fun LeadScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (String) ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (l.str("phone").isNotEmpty()) { OutlinedButton({ dial(ctx, l.str("phone")) }, shape = RoundedCornerShape(20.dp)) { Icon(Icons.Outlined.Call, null, Modifier.size(16.dp)); Text(" Call") }
                             Button({ whatsAppTo(ctx, l.str("phone"), "Hello " + l.str("name") + ",") }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1FA855)), shape = RoundedCornerShape(20.dp)) { Text("WhatsApp") } }
-                        if (l.str("email").isNotEmpty()) OutlinedButton({ emailTo(ctx, l.str("email")) }, shape = RoundedCornerShape(20.dp)) { Icon(Icons.Outlined.Email, null, Modifier.size(16.dp)); Text(" Email") }
+                        if (l.str("email").isNotEmpty()) OutlinedButton({ emailTo(ctx, l.str("email")) }, shape = RoundedCornerShape(20.dp)) { Icon(Icons.Outlined.Email, null, Modifier.size(16.dp)); Text(" Copy email") }
                     }
                     Text(listOf(l.str("phone"), l.str("email")).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 12.5.sp, color = Glass.Text2)
                     Text("Received " + shortDateTime(l.str("created_at")) + if (l.str("agent").isNotEmpty()) " · with " + l.str("agent") else "", fontSize = 12.5.sp, color = Glass.Text2)

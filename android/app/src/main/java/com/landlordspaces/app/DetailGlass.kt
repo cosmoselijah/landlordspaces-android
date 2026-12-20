@@ -194,6 +194,7 @@ fun DetailGlass(
                         }
                     }
                 }
+                if (!x.own && l.market != "buy") ReservePanel(repo, l.id) // v3.28.0: Reserve / Property Inspection, same checkout as Book a Pro
                 Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Avatar("", l.ownerName, 40.dp)
                     Column(Modifier.weight(1f)) {

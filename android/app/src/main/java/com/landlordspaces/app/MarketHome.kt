@@ -291,6 +291,8 @@ fun MarketHome(
     val header: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LsBrand(38.dp, 21.sp, Glass.Text, tagline = true, taglineColor = Glass.Text2, modifier = Modifier.weight(1f))
+            GlassIconButton(Icons.Outlined.AutoAwesome, "Ask AI", { Nav621.open(AiRoute) }) // v3.28.0: Ask AI lives in the top bar, not a floating button
+            Spacer(Modifier.width(8.dp))
             GlassIconButton(Icons.Outlined.ChatBubbleOutline, "Messages", openMessages, msgs)
             Spacer(Modifier.width(8.dp))
             GlassIconButton(Icons.Outlined.Notifications, "Notifications", openNotifications, unread)
@@ -456,6 +458,7 @@ fun MarketHome(
                         Spacer(Modifier.weight(1f))
                         GlassIconButton(Icons.Outlined.Search, "Search", { openSearch("", "", "") })
                         GlassIconButton(Icons.Outlined.Mic, "Search by voice", speak)
+                        GlassIconButton(Icons.Outlined.AutoAwesome, "Ask AI", { Nav621.open(AiRoute) })
                         GlassIconButton(Icons.Outlined.ChatBubbleOutline, "Messages", openMessages, msgs)
                         GlassIconButton(Icons.Outlined.Notifications, "Notifications", openNotifications, unread)
                         GlassIconButton(Icons.Outlined.AccountCircle, "Profile", openProfile)
@@ -522,6 +525,7 @@ private fun HomeHeader(msgs: Int, unread: Int, avatar: String, name: String, ope
                 Text("Find, list, rent and buy property you can trust.", fontSize = 9.5.sp, lineHeight = 12.sp, color = Glass.Text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
+        HeaderIcon(Icons.Outlined.AutoAwesome, "Ask AI", 0, false) { Nav621.open(AiRoute) }
         HeaderIcon(Icons.Outlined.ChatBubbleOutline, "Messages", msgs, false, openMessages)
         HeaderIcon(Icons.Outlined.Notifications, "Notifications", unread, false, openNotifications)
         Box(Modifier.size(40.dp).clip(CircleShape).border(2.dp, Brand.MintSoft, CircleShape).clickable(onClickLabel = "Profile") { openProfile() }, contentAlignment = Alignment.Center) {

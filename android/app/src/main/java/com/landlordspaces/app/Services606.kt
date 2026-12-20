@@ -415,6 +415,9 @@ fun ServiceOrderScreen(repo: Repo, ref: String, onBack: () -> Unit, navigate: (D
                         if (can.optBoolean("release")) Button({ askRelease = true }, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = AmberInk), shape = RoundedCornerShape(26.dp)) { Icon(Icons.Outlined.Check, null); Spacer(Modifier.width(6.dp)); Text("Job done — release payment", fontWeight = FontWeight.ExtraBold) }
                         if (can.optBoolean("dispute")) OutlinedButton({ askDispute = true }, Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Danger)) { Icon(Icons.Outlined.Report, null); Spacer(Modifier.width(6.dp)); Text("Raise dispute") }
                         if (can.optBoolean("cancel")) OutlinedButton({ askCancel = true }, Modifier.fillMaxWidth()) { Text("Cancel order (full refund)") }
+                        // v3.28.0: report a problem with this job to the Report Center (no email)
+                        Text("Report an issue", color = Glass.Text2, fontSize = 13.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                            modifier = Modifier.clickable { Nav621.open(ReportSubmitRoute("service", ref, ref)) }.padding(vertical = 8.dp))
                         if (can.optBoolean("again")) Button({ act("again", JSONObject().put("mode", "express")) }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = AmberInk)) { Icon(Icons.Outlined.Bolt, null); Spacer(Modifier.width(6.dp)); Text("Try Express again", fontWeight = FontWeight.Bold) }
                         if (ph == "released" && who == "client" && !rated) SolidPanel(Modifier.fillMaxWidth()) {
                             Text("Rate your professional", fontWeight = FontWeight.Bold, color = Glass.Text)

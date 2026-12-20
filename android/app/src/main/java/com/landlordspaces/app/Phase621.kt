@@ -295,6 +295,9 @@ fun BankAccountsScreen(repo: Repo, onBack: () -> Unit) {
     var acct by remember { mutableStateOf("") }
     var find by remember { mutableStateOf("") }
     var removing by remember { mutableStateOf<JSONObject?>(null) }
+    // v3.28.0: a failed withdrawal: Retry (same bank) or Switch bank, once per failure; Verify asks the bank about the account
+    var retryFor by remember { mutableStateOf<Pair<JSONObject, Int>?>(null) }
+    val verified = remember { mutableStateMapOf<Int, String>() }
     fun load() { busy = true; scope.launch { online { repo.session.fresh("GET", "/wallet/banks") }.onSuccess { d = it; error = "" }.onFailure { error = friendly(it) }; busy = false } }
     LaunchedEffect(Unit) { load() }
     fun act(path: String, body: JSONObject = JSONObject()) { busy = true; scope.launch { online { repo.session.fresh("POST", path, body) }.onSuccess { msg = it.str("message"); adding = false; acct = ""; bank = null; load() }.onFailure { msg = friendly(it); busy = false } } }
@@ -327,7 +330,25 @@ fun BankAccountsScreen(repo: Repo, onBack: () -> Unit) {
                     else if (!b.optBoolean("name_matches")) Chip621("Name differs · checked first", Color(0xFFFEF3C7), Color(0xFF92400E))
                     else Chip621("✓ Name matched", Color(0xFFDCFCE7), Color(0xFF15803D))
                 }
-                b.optJSONObject("last_fail")?.let { f -> Text("Last withdrawal failed: " + f.str("gateway").ifEmpty { f.str("reason") }, color = Brand.Danger, fontSize = 12.5.sp) }
+                b.optJSONObject("last_fail")?.let { f ->
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFFEF2F2)).border(1.dp, Color(0xFFFECACA), RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Last withdrawal failed" + (if (f.has("amount")) " · " + money2(f.optDouble("amount"), f.str("currency")) else ""), color = Color(0xFF991B1B), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        // the gateway's own words, then our reason if it adds something
+                        Text(f.str("gateway").ifEmpty { f.str("reason") }.ifEmpty { "No reason was given by the payment gateway." }, color = Brand.Ink, fontSize = 13.sp)
+                        if (f.str("gateway").isNotEmpty() && f.str("reason").isNotEmpty() && f.str("reason") != f.str("gateway")) Text(f.str("reason"), color = Brand.Muted, fontSize = 12.sp)
+                        val rt = f.optJSONObject("retry")
+                        if (rt != null) Text("Already retried: " + rt.str("reference") + " · " + rt.str("status") + ". Nothing more will be sent for this failure.", color = Brand.Muted, fontSize = 12.sp)
+                        else if (f.optInt("payout_id") > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton({ retryFor = Pair(f, b.optInt("id")) }, enabled = !busy) { Text("Retry", color = Brand.Primary, fontWeight = FontWeight.Bold) }
+                            if (mine.size > 1) TextButton({ retryFor = Pair(f, mine.first { it.optInt("id") != b.optInt("id") }.optInt("id")) }, enabled = !busy) { Text("Switch bank", color = Brand.Primary, fontWeight = FontWeight.Bold) }
+                            TextButton({ val id = b.optInt("id"); verified[id] = "Asking the bank…"; scope.launch {
+                                online { repo.session.fresh("POST", "/wallet/withdraw/check", JSONObject().put("bank_id", id)) }
+                                    .onSuccess { r -> verified[id] = if (r.optBoolean("valid", true)) "The bank confirmed this account" + (if (r.str("resolved_name").isNotEmpty()) " (" + r.str("resolved_name") + ")." else ".") + (r.optJSONArray("warnings")?.let { w -> (0 until w.length()).joinToString("") { " " + w.optString(it) } } ?: "") else r.str("problem") }
+                                    .onFailure { verified[id] = friendly(it) } } }) { Text("Verify", color = Brand.Primary) }
+                        }
+                        verified[b.optInt("id")]?.let { Text(it, color = Brand.Ink, fontSize = 12.5.sp) }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!b.optBoolean("is_default")) TextButton({ act("/wallet/banks/" + b.optInt("id") + "/default") }, enabled = !busy) { Text("Make default", color = Brand.Primary) }
                     TextButton({ removing = b }, enabled = !busy) { Text("Remove", color = Brand.Danger) }
@@ -350,6 +371,7 @@ fun BankAccountsScreen(repo: Repo, onBack: () -> Unit) {
             TextButton({ adding = false; bank = null; acct = "" }) { Text("Cancel", color = Brand.Muted) }
         }
     }
+    retryFor?.let { (f, bank0) -> RetryWithdrawDialog(repo, f, bank0, mine621(d), { retryFor = null }) { m -> retryFor = null; msg = m; load() } }
     removing?.let { b ->
         AlertDialog({ removing = null }, title = { Text("Remove this bank account?") }, text = { Text(b.str("bank_name") + " " + b.str("account") + " · " + b.str("account_name")) },
             confirmButton = { TextButton({ removing = null; act("/wallet/banks/" + b.optInt("id") + "/remove") }) { Text("Remove", color = Brand.Danger) } },
@@ -464,6 +486,7 @@ fun FundEscrowSheet(repo: Repo, draft: JSONObject, total: Double, currency: Stri
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
     var waiting by remember { mutableIntStateOf(0) }
+    var waitPay by remember { mutableStateOf<Pair<String, String>?>(null) } // v3.28.0: (payment ref, order ref) for Reservations and Inspections
     LaunchedEffect(Unit) {
         online { repo.session.fresh("GET", "/wallet/summary?currency=" + Uri.encode(currency)) }.onSuccess { s ->
             val a = s.optJSONObject("balances")?.optDouble("available", 0.0) ?: 0.0; avail = a
@@ -483,10 +506,26 @@ fun FundEscrowSheet(repo: Repo, draft: JSONObject, total: Double, currency: Stri
         }
         msg = "We are still waiting for the payment. It shows under Escrow & Holds as soon as it arrives."; busy = false; waiting = 0
     }
+    // Reservations and Property Inspections: the server confirms the payment, then the Order Room opens
+    LaunchedEffect(waitPay) {
+        val (pref, oref) = waitPay ?: return@LaunchedEffect
+        repeat(40) {
+            delay(3000)
+            val p = online { repo.session.fresh("GET", "/payments/" + Uri.encode(pref)) }.getOrNull()
+            when (p?.str("status")) {
+                "paid" -> { onDone(oref); return@LaunchedEffect }
+                "failed", "cancelled" -> { msg = p.str("message").ifEmpty { "The payment was not completed. Nothing was taken." }; busy = false; waitPay = null; return@LaunchedEffect }
+            }
+        }
+        msg = "We are still waiting for the payment. It shows under Escrow & Holds as soon as it arrives."; busy = false; waitPay = null
+    }
     ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Pay into escrow", fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, color = Brand.Ink)
-            Text("The money is held safely and released only when you confirm the work is done.", color = Brand.Muted, fontSize = 13.sp)
+            Text(when (draft.optString("kind")) {
+                "reservation" -> "Your deposit is held in escrow, not paid to the agent. It moves on only when you choose Go ahead after the visit."
+                "inspect" -> "Your deposit and the inspection fee are held in escrow. The inspector is paid only after you accept the report."
+                else -> "The money is held safely and released only when you confirm the work is done." }, color = Brand.Muted, fontSize = 13.sp)
             val a = avail
             Row { Text("Order total", Modifier.weight(1f), color = Brand.Muted); Text(money2(total, currency), fontWeight = FontWeight.ExtraBold, color = Brand.Ink) }
             if (a != null) Row { Text("Wallet available", Modifier.weight(1f), color = Brand.Muted); Text(money2(a, currency), fontWeight = FontWeight.Bold, color = Brand.Ink) }
@@ -501,12 +540,13 @@ fun FundEscrowSheet(repo: Repo, draft: JSONObject, total: Double, currency: Stri
                 }
             }
             if (msg.isNotEmpty()) Text(msg, color = Brand.Danger, fontSize = 13.sp)
-            PrimaryButton(if (waiting > 0) "Waiting for the payment…" else if (busy) "Starting…" else "Pay " + money2(total, currency), {
+            PrimaryButton(if (waiting > 0 || waitPay != null) "Waiting for the payment…" else if (busy) "Starting…" else "Pay " + money2(total, currency), {
                 busy = true; msg = ""
                 scope.launch {
                     online { repo.session.fresh("POST", "/escrow/fund", JSONObject(draft.toString()).put("how", how)) }
                         .onSuccess { r ->
                             when {
+                                r.str("redirect").isNotEmpty() && r.str("payment_ref").isNotEmpty() -> { openTab(ctx, r.str("redirect")); waitPay = Pair(r.str("payment_ref"), r.str("ref")) }
                                 r.str("redirect").isNotEmpty() -> { openTab(ctx, r.str("redirect")); waiting = r.optInt("intent") }
                                 r.str("ref").isNotEmpty() -> onDone(r.str("ref"))
                                 else -> { msg = r.str("message").ifEmpty { "Done." }; busy = false }
@@ -514,7 +554,38 @@ fun FundEscrowSheet(repo: Repo, draft: JSONObject, total: Double, currency: Stri
                         }
                         .onFailure { msg = friendly(it); busy = false }
                 }
-            }, Modifier.fillMaxWidth(), enabled = how.isNotEmpty() && !busy && waiting == 0, loading = busy)
+            }, Modifier.fillMaxWidth(), enabled = how.isNotEmpty() && !busy && waiting == 0 && waitPay == null, loading = busy)
         }
     }
+}
+
+private fun mine621(d: JSONObject?): List<JSONObject> = d?.optJSONArray("banks").objects()
+
+/** Retry a failed withdrawal once, to the same bank or another saved one. The server refuses a second retry of the same failure. */
+@Composable
+private fun RetryWithdrawDialog(repo: Repo, f: JSONObject, bank0: Int, banks: List<JSONObject>, onClose: () -> Unit, done: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var bank by remember { mutableIntStateOf(bank0) }
+    var pin by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    AlertDialog({ if (!busy) onClose() }, title = { Text("Retry withdrawal · " + money2(f.optDouble("amount"), f.str("currency"))) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("The failed withdrawal was returned to your wallet. This sends the same amount once more.", fontSize = 13.sp, color = Brand.Muted)
+            banks.forEach { b -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).selectable(bank == b.optInt("id"), role = Role.RadioButton) { bank = b.optInt("id") }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(bank == b.optInt("id"), null); Spacer(Modifier.width(6.dp))
+                Text(b.str("bank_name") + " " + b.str("account") + (if (b.optInt("id") == bank0 && b.optJSONObject("last_fail") != null) " (failed last time)" else ""), fontSize = 13.5.sp) } }
+            OutlinedTextField(pin, { v -> pin = v.filter { it.isDigit() }.take(6) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Wallet PIN") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+            if (error.isNotEmpty()) Text(error, color = Brand.Danger, fontSize = 13.sp)
+        } },
+        confirmButton = { TextButton({
+            busy = true; error = ""
+            scope.launch {
+                online { repo.session.fresh("POST", "/wallet/withdraw/retry", JSONObject().put("payout_id", f.optInt("payout_id")).put("bank_id", bank).put("pin", pin)) }
+                    .onSuccess { r -> done(r.str("message")) }.onFailure { error = friendly(it) }
+                busy = false
+            }
+        }, enabled = !busy && pin.length >= 4) { Text(if (busy) "Sending…" else "Send again", fontWeight = FontWeight.Bold) } },
+        dismissButton = { TextButton({ onClose() }, enabled = !busy) { Text("Cancel") } })
 }
