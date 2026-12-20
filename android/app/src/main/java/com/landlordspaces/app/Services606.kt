@@ -190,6 +190,8 @@ fun ServiceRequestScreen(repo: Repo, category0: String, mode0: String, onBack: (
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     var needFunds by remember { mutableStateOf(false) }
+    var fund by remember { mutableStateOf<Pair<JSONObject, Double>?>(null) } // v3.26.0: FundEscrowSheet when the wallet is short
+    var lastBody by remember { mutableStateOf<JSONObject?>(null) }
     val idem = remember { java.util.UUID.randomUUID().toString().take(18) }
     LaunchedEffect(Unit) { online { repo.session.callSite("GET", "/api/services/categories") }.onSuccess { cats = it.optJSONArray("categories").objects() } }
     fun gps() { gpsNote = "Finding you…"; oneFix(ctx) { p -> if (p != null) { point = p; gpsNote = "Location set" } else gpsNote = "We could not get your location. Type the city instead." } }
@@ -213,9 +215,10 @@ fun ServiceRequestScreen(repo: Repo, category0: String, mode0: String, onBack: (
     fun send(path: String, b: JSONObject) {
         val dept = cats.firstOrNull { it.str("key") == cat }?.str("dept") ?: "pro"
         if (dept == "pro" && desc.trim().length < 10) { notice = "Describe the work in a sentence or two."; return }
-        busy = true; notice = ""; needFunds = false
+        busy = true; notice = ""; needFunds = false; lastBody = b
         scope.launch { online { repo.session.callSite("POST", path, b) }.onSuccess { busy = false; openOrder(it.str("ref")) }.onFailure { busy = false; notice = friendly(it); needFunds = notice.contains("wallet needs", true) } }
     }
+    fund?.let { (draft, total) -> FundEscrowSheet(repo, draft, total, c.ifEmpty { "NGN" }, { ref -> fund = null; needFunds = false; openOrder(ref) }) { fund = null } }
     Box(Modifier.fillMaxSize().glassBackground()) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding().imePadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { BackTitle(cats.firstOrNull { it.str("key") == cat }?.str("name") ?: "Request a professional", "Money is held in escrow before anyone is contacted", onBack) }
@@ -254,7 +257,15 @@ fun ServiceRequestScreen(repo: Repo, category0: String, mode0: String, onBack: (
                 }
             }
             if (notice.isNotEmpty()) item { NoticeBar(notice, true) { notice = "" } }
-            if (needFunds) item { PrimaryButton("Add money to my wallet", openWallet, Modifier.fillMaxWidth(), icon = Icons.Outlined.AccountBalanceWallet) }
+            if (needFunds) item {
+                // the order costs more than Available: pay it with Split-Pay or Card/Bank through the Wallet Engine, or top up first
+                val b = lastBody
+                val total = if (b != null && b.has("provider_id")) pros.firstOrNull { it.optInt("id") == b.optInt("provider_id") }?.optDouble("price") ?: 0.0 else range?.optDouble("max") ?: 0.0
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (b != null && total > 0) PrimaryButton("Pay with Split-Pay or card", { fund = Pair(JSONObject(b.toString()).put("kind", "p2p").put("mode", mode), total); notice = "" }, Modifier.fillMaxWidth(), icon = Icons.Outlined.Lock)
+                    OutlineButton("Add money to my wallet", openWallet, Modifier.fillMaxWidth())
+                }
+            }
             if (mode == "express") {
                 if (range != null) item {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFFFFF5D1)).border(1.dp, Color(0xFFF6DC7A), RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -126,7 +126,6 @@ fun BrowseScreen(
     var nearNote by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var recents by remember { mutableStateOf(readRecents(ctx)) }
-    var reporting by remember { mutableStateOf<Listing?>(null) }
     var contacting by remember { mutableStateOf<Listing?>(null) }
     var requestId by remember { mutableStateOf(0) }
 
@@ -336,7 +335,7 @@ fun BrowseScreen(
                     }
                     else LazyColumn(state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         items(results, key = { it.id }) { l ->
-                            BrowseCard(l, { openListing(l.id) }, { toggle(l) }, { contacting = l }, { share(l, false) }, { share(l, true) }, { reporting = l })
+                            BrowseCard(l, { openListing(l.id) }, { toggle(l) }, { contacting = l }, { share(l, false) }, { share(l, true) }, { Nav621.open(ReportSubmitRoute("property", l.id.toString())) }) // v3.26.0: Report Center
                         }
                         if (more) item { Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), color = Brand.Primary, strokeWidth = 2.dp) } }
                     }
@@ -381,22 +380,6 @@ fun BrowseScreen(
             },
             confirmButton = { TextButton({ type = t; beds = b; baths = ba; minPrice = lo; maxPrice = hi; furnishing = f; verifiedOnly = v; recentOnly = rc; filters = false }) { Text("Apply") } },
             dismissButton = { TextButton({ type = ""; beds = 0; baths = 0; minPrice = ""; maxPrice = ""; furnishing = ""; verifiedOnly = false; recentOnly = false; filters = false }) { Text("Clear all") } },
-        )
-    }
-    reporting?.let { l ->
-        AlertDialog(
-            onDismissRequest = { reporting = null }, title = { Text("Report this property") },
-            text = {
-                Column {
-                    REASONS.forEach { r ->
-                        Text(r, Modifier.fillMaxWidth().clickable {
-                            reporting = null
-                            scope.launch { online { repo.report(l.id, r) }.onSuccess { note = it }.onFailure { note = friendly(it) } }
-                        }.padding(vertical = 12.dp), fontSize = 14.sp)
-                    }
-                }
-            },
-            confirmButton = {}, dismissButton = { TextButton({ reporting = null }) { Text("Cancel") } },
         )
     }
     contacting?.let { l ->

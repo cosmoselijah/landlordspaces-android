@@ -91,7 +91,7 @@ fun EscrowScreen(repo: Repo, onBack: () -> Unit, openRoom: (String) -> Unit, ope
     LaunchedEffect(Unit) { while (true) { delay(20_000); load() } }
     Column(Modifier.fillMaxSize().background(P.bg).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         E11Head(P, "Escrow & Holds", onBack) { load() }
-        Text("Money locked for P2P services, Inspect for Me and reservations. Released only when you confirm; returned to Available when a hold is cancelled.", color = P.muted, fontSize = 13.sp)
+        Text("Money locked for P2P services, inspections and reservations. Released only when you confirm; returned to Available when a hold is cancelled.", color = P.muted, fontSize = 13.sp)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("NGN", "GHS", "KES", "USD", "GBP").forEach { k -> val on = k == cur
                 Text(k, color = if (on) Color.White else P.ink, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) P.teal else P.card).border(1.5.dp, if (on) P.teal else P.line, RoundedCornerShape(99.dp)).clickable { cur = k }.padding(horizontal = 12.dp, vertical = 6.dp)) }
@@ -114,7 +114,7 @@ fun EscrowScreen(repo: Repo, onBack: () -> Unit, openRoom: (String) -> Unit, ope
                 }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("all" to "All", "p2p" to "P2P Services", "inspect" to "Inspect for Me", "reservation" to "Reservations").forEach { (k, l) -> val on = tab == k
+                listOf("all" to "All", "p2p" to "P2P Services", "inspect" to "Inspections", "reservation" to "Reservations").forEach { (k, l) -> val on = tab == k
                     Text(l + " " + (counts?.optInt(k) ?: 0), color = if (on) Color.White else P.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) P.teal else P.card).border(1.5.dp, if (on) P.teal else P.line, RoundedCornerShape(99.dp)).clickable { tab = k }.padding(horizontal = 14.dp, vertical = 8.dp)) }
             }
@@ -128,8 +128,16 @@ fun EscrowScreen(repo: Repo, onBack: () -> Unit, openRoom: (String) -> Unit, ope
                 Text("Pay with Wallet Only, Split-Pay (Available first, the rest by card, bank transfer or USSD) or Card/Bank. Card and bank payments are confirmed by the provider, then locked in escrow.", color = P.muted, fontSize = 12.5.sp)
                 E11Fund(P, "P2P Service · Express", "The nearest online professional accepts within seconds.") { openRequest("express") }
                 E11Fund(P, "P2P Service · Normal", "Compare live prices and pick your professional.") { openRequest("pick") }
-                E11Fund(P, "Inspect for Me", "Choose a home, then book an inspector on its reservation page.") { openWeb("Homes for rent", "/for-rent") }
+                E11Fund(P, "Property Inspection", "Choose a home, then book an inspector on its reservation page.") { openWeb("Homes for rent", "/for-rent") }
                 E11Fund(P, "Reservation deposit", "Reserve a home from its listing page.") { openWeb("Homes for rent", "/for-rent") }
+            }
+            // v3.26.0: Dispute Center and My Reports
+            W10Card(P) {
+                Text("Something wrong with an order?", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = P.ink)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton({ openWeb("Dispute Center", "app:disputes") }) { Text("Dispute Center", color = P.teal, fontWeight = FontWeight.Bold) }
+                    TextButton({ openWeb("My Reports", "app:reports") }) { Text("My Reports", color = P.teal, fontWeight = FontWeight.Bold) }
+                }
             }
         }
     }

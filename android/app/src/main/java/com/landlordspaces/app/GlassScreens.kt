@@ -488,35 +488,38 @@ fun ProfileGlass(
             }
         }
     }
-    // v3.25.0: Profile holds account matters only. Property and money tools live in My Workspace and the Wallet.
+    // v3.26.0: Profile is exactly: My Profile, Verification & Badge, Security & Sign-In (Wallet PIN + Fingerprint), Bank Accounts,
+    // Notifications, Country, Language & Currency, Storage & Data, My Reports, Help & Support, Assistant, Sign Out, Delete Account.
     val account: @Composable () -> Unit = {
         SolidPanel(Modifier.fillMaxWidth(), 10.dp) {
-            ProfileRow(Icons.Outlined.Person, "My profile", openProfile)
-            ProfileRow(Icons.Outlined.Verified, "Verification", { openWeb("Verification", "app:verification") })
-            ProfileRow(Icons.Outlined.Notifications, "Notifications", openNotifications, badge = sum?.optInt("unread_notifications") ?: 0)
+            ProfileRow(Icons.Outlined.Person, "My Profile", openProfile)
+            ProfileRow(Icons.Outlined.Verified, "Verification & Badge", { openWeb("Verification", "app:verification") })
         }
     }
     val security: @Composable () -> Unit = {
         SolidPanel(Modifier.fillMaxWidth(), 10.dp) {
-            ProfileRow(Icons.Outlined.Security, "Security and sign-in", openSecurity)
-            ProfileRow(Icons.Outlined.Pin, "Wallet PIN", openWallet)
-            FingerprintRow(repo.session)
-            ProfileRow(Icons.Outlined.AccountBalance, "Bank accounts", { openWeb("Bank accounts", "/account/wallet/banks") })
+            ProfileRow(Icons.Outlined.Security, "Security & Sign-In", openSecurity)
+            Column(Modifier.padding(start = 14.dp)) {
+                ProfileRow(Icons.Outlined.Pin, "Wallet PIN", openWallet)
+                FingerprintRow(repo.session)
+            }
+            ProfileRow(Icons.Outlined.AccountBalance, "Bank Accounts", { openWeb("Bank Accounts", "app:banks") })
+            ProfileRow(Icons.Outlined.Notifications, "Notifications", openNotifications, badge = sum?.optInt("unread_notifications") ?: 0)
         }
     }
     val money: @Composable () -> Unit = {
         SolidPanel(Modifier.fillMaxWidth(), 10.dp) {
-            ProfileRow(Icons.Outlined.Translate, "Region, currency & language", { openWeb("Language & currency", "app:prefs") })
-            ProfileRow(Icons.Outlined.Storage, "Storage and data", { openWeb("Storage and data", "app:storage") })
+            ProfileRow(Icons.Outlined.Translate, "Country, Language & Currency", { openWeb("Country, Language & Currency", "app:prefs") })
+            ProfileRow(Icons.Outlined.Storage, "Storage & Data", { openWeb("Storage & Data", "app:storage") })
         }
     }
     val support: @Composable () -> Unit = {
         SolidPanel(Modifier.fillMaxWidth(), 10.dp) {
-            ProfileRow(Icons.Outlined.HelpOutline, "Help and support", openHelp)
-            ProfileRow(Icons.Outlined.SmartToy, "Ask the Landlordspaces assistant", openAi)
-            ProfileRow(Icons.Outlined.PlayCircleOutline, "Replay the introduction", { openWeb("Introduction", "app:intro") })
-            ProfileRow(Icons.Outlined.Logout, "Sign out", { signingOut = true }, tint = Brand.Ink)
-            ProfileRow(Icons.Outlined.DeleteOutline, "Delete my account", { deleting = true }, tint = Brand.Danger)
+            ProfileRow(Icons.Outlined.Flag, "My Reports", { openWeb("My Reports", "app:reports") })
+            ProfileRow(Icons.Outlined.HelpOutline, "Help & Support", openHelp)
+            ProfileRow(Icons.Outlined.SmartToy, "Assistant", openAi)
+            ProfileRow(Icons.Outlined.Logout, "Sign Out", { signingOut = true }, tint = Brand.Ink)
+            ProfileRow(Icons.Outlined.DeleteOutline, "Delete Account", { deleting = true }, tint = Brand.Danger)
         }
     }
     Box(Modifier.fillMaxSize().glassBackground()) {

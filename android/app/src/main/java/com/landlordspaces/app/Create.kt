@@ -484,3 +484,32 @@ private fun GoalDepositFlow(repo: Repo, g: JSONObject, onClose: (String) -> Unit
         }
     }
 }
+
+/** v3.26.0: the one labelled action of the Properties tab (List Property) and the Messages tab (New chat / request). */
+@Composable
+fun TabFab(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ExtendedFloatingActionButton(onClick = onClick, modifier = modifier.padding(end = 16.dp, bottom = 16.dp), containerColor = Brand.Primary, contentColor = Color.White, shape = CircleShape,
+        icon = { Icon(icon, null) }, text = { Text(label, fontWeight = FontWeight.Bold) })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NewChatSheet(onDismiss: () -> Unit, findAgent: () -> Unit, propertyRequest: () -> Unit, bookPro: () -> Unit) {
+    val items = listOf(
+        CreateItem(Icons.Outlined.PersonSearch, "Message an agent or landlord", "Find the person, then tap Message on their profile", findAgent),
+        CreateItem(Icons.Outlined.ManageSearch, "Post a Property Request", "Tell owners and agents what you are looking for; they reply here", propertyRequest),
+        CreateItem(Icons.Outlined.Handshake, "Book a Pro", "Inspectors, professionals and house finding, paid through escrow", bookPro),
+    )
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("New chat or request", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = Brand.Ink, modifier = Modifier.padding(bottom = 6.dp))
+            items.forEach { c ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onDismiss(); c.go() }.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Brand.MintSoft), contentAlignment = Alignment.Center) { Icon(c.icon, null, tint = Brand.Primary) }
+                    Column(Modifier.weight(1f)) { Text(c.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Brand.Ink); Text(c.sub, fontSize = 12.5.sp, color = Brand.Muted) }
+                    Icon(Icons.Outlined.ChevronRight, null, tint = Brand.Muted)
+                }
+            }
+        }
+    }
+}

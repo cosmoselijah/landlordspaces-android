@@ -258,8 +258,6 @@ fun SecurityScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> 
 fun HelpScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit, openAi: () -> Unit) {
     StatusBar(darkBackground = false)
     val ctx = LocalContext.current
-    var email by remember { mutableStateOf("support@landlordspaces.com") }
-    LaunchedEffect(Unit) { online { repo.config() }.onSuccess { c -> c.str("support_email").takeIf { it.isNotEmpty() }?.let { email = it } } }
     val faq = listOf(
         "How do I contact an owner?" to "Open a property and tap Contact Agent. Your message appears under Messages.",
         "How do I list a property?" to "Tap List in the bottom bar and follow the steps. Photos can come from your camera or gallery.",
@@ -279,10 +277,10 @@ fun HelpScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit
                     }
                 }
             }
-            PrimaryButton("Email support", {
-                try { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email")).putExtra(Intent.EXTRA_SUBJECT, "Landlordspaces app support")) } catch (e: Exception) { }
-            }, Modifier.fillMaxWidth())
-            Text(email, color = Brand.Muted, fontSize = 13.sp)
+            // v3.26.0: no email links in the app. Problems go through a support ticket or the Report Center, so every one gets a ticket and a status.
+            PrimaryButton("Open a support ticket", { openWeb("Support ticket", "/support/new") }, Modifier.fillMaxWidth())
+            OutlineButton("My Reports", { openWeb("My Reports", "app:reports") }, Modifier.fillMaxWidth())
+            OutlineButton("Replay the introduction", { openWeb("Introduction", "app:intro") }, Modifier.fillMaxWidth())
             OutlineButton("Help centre", { openWeb("Help centre", "/help") }, Modifier.fillMaxWidth())
         }
     }

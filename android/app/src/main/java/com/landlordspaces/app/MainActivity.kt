@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.AddHome
+import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.PinDrop
@@ -293,6 +295,8 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     val openListing: (Int) -> Unit = { push(ListingScreen(it.toString())) }
     // Pages that have a native screen open natively; every other website page opens inside the signed-in web view.
     var creatingHub by remember { mutableStateOf(false) }
+    var newChat by remember { mutableStateOf(false) } // v3.26.0
+    DisposableEffect(Unit) { Nav621.push = { push(it) }; onDispose { Nav621.push = null } }
     // Display currency and exchange rates for "≈" prices, from the account and the website.
     LaunchedEffect(Unit) { online { Money.refresh(context, session) } }
     val openWeb: (String, String) -> Unit = { t, p0 ->
@@ -306,6 +310,14 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             p == "app:storage" -> push(StorageRoute)
             p == "app:viewings" -> push(ViewingsRoute)
             p == "app:intro" -> push(IntroRoute)
+            // v3.26.0 (phase 621): native Report Center, bank accounts, statements, disputes
+            p == "app:reports" || p == "/account/reports" -> push(MyReportsRoute)
+            p.startsWith("/account/reports/new") -> { val q = p.substringAfter("?", ""); fun g(k: String) = Regex("(?:^|&)$k=([^&]*)").find(q)?.groupValues?.get(1)?.let { Uri.decode(it) } ?: ""; push(ReportSubmitRoute(g("type").ifEmpty { "property" }, g("id"), g("ref"))) }
+            Regex("^/account/reports/RPT-[0-9A-Fa-f]+$").matches(p) -> push(ReportDetailRoute(p.substringAfterLast("/")))
+            p == "app:banks" || p == "/account/wallet/banks" -> push(BanksRoute)
+            p == "app:statements" || p == "/account/wallet/statements" -> push(StatementsRoute)
+            p == "app:disputes" || p == "/account/escrow/disputes" -> push(DisputesRoute)
+            p == "/support" || p == "/contact" -> push(WebRoute("Support ticket", "/support/new"))
             native603(p) != null -> push(native603(p)!!) // v3.18.0: business, verification, community, valuation, catalogues
             native606(p.substringBefore("?"), Regex("[?&]category=([a-z-]+)").find(p)?.groupValues?.get(1) ?: "", if (p.contains("mode=pick")) "pick" else "") != null -> push(native606(p.substringBefore("?"), Regex("[?&]category=([a-z-]+)").find(p)?.groupValues?.get(1) ?: "", if (p.contains("mode=pick")) "pick" else "")!!)
             p == "app:verify-email" || p.startsWith("/verify-email") && !p.startsWith("/verify-email/") -> push(EmailVerifyRoute)
@@ -342,6 +354,8 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             path.startsWith("/property/") && seg.size >= 2 -> push(ListingScreen(seg[1]))
             path == "/messages" -> go(Env.WORK, "messages")
             path.startsWith("/messages/") && n(1) != null -> push(ChatRoute(n(1)!!))
+            path == "/account/reports" -> push(MyReportsRoute) // v3.26.0
+            path.startsWith("/account/reports/RPT-") -> push(ReportDetailRoute(seg[2]))
             path.startsWith("/account/inspections") || path.startsWith("/account/field-visits") -> push(ViewingsRoute)
             path.startsWith("/account/wallet") || path.startsWith("/account/earnings") || path.startsWith("/account/bonus") || path == "/account/payments" -> go(Env.WORK, "money")
             path.startsWith("/account/referrals") || path.startsWith("/referral") || path.startsWith("/account/quick-earn") -> push(ReferralRoute)
@@ -463,8 +477,11 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                         { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() }, { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() })
                 }
                 if (compare.size >= 2 && stack.isEmpty()) CompareBar(compare.size, { push(CompareRoute) }, { compare.clear() }, Modifier.align(Alignment.BottomCenter))
-                // v3.25.0: no + on Money, Messages, Profile or Properties
-                if (stack.isEmpty() && dest in listOf("home", "search", "map", "saved", "overview")) CreateFabs(dest == "home" || dest == "search" || dest == "map", compare.size >= 2, { creatingHub = true }, { push(AiRoute) }, Modifier.align(Alignment.BottomEnd))
+                // v3.26.0: in My Workspace the FAB is only on Properties (List Property) and Messages (New chat / request);
+                // none on Overview, Money or Profile. The marketplace tabs keep Create + Ask AI.
+                if (stack.isEmpty() && dest == "properties") TabFab("List Property", Icons.Outlined.AddHome, { push(NewListingRoute("sell")) }, Modifier.align(Alignment.BottomEnd))
+                if (stack.isEmpty() && dest == "messages") TabFab("New chat", Icons.Outlined.AddComment, { newChat = true }, Modifier.align(Alignment.BottomEnd))
+                if (stack.isEmpty() && dest in listOf("home", "search", "map", "saved")) CreateFabs(dest == "home" || dest == "search" || dest == "map", compare.size >= 2, { creatingHub = true }, { push(AiRoute) }, Modifier.align(Alignment.BottomEnd))
             }
         }
     }
@@ -510,7 +527,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 TenantsRoute -> TenantsScreen(repo, { pop() }, { t, p -> push(WebRoute(t, p)) })
                 ProfileRoute -> ProfileScreen(repo, { pop() }, { t, p -> push(WebRoute(t, p)) })
                 SecurityRoute -> SecurityScreen(repo, { pop() }, { t, p -> push(WebRoute(t, p)) }, { Alerts.stop(context); onSignedOut() })
-                HelpRoute -> HelpScreen(repo, { pop() }, { t, p -> push(WebRoute(t, p)) }, { push(AiRoute) })
+                HelpRoute -> HelpScreen(repo, { pop() }, openWeb, { push(AiRoute) })
                 AiRoute -> AiScreen(repo, { pop() }, openWeb, openListing)
                 is MapRoute -> MapScreen(s.target, s.auto, { pop() })
                 DealsRoute -> DealsGlass(repo, { pop() }, { push(DealRoute(it, false)) }, { push(DealRoute(it, true)) })
@@ -555,6 +572,14 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 ServicesRoute -> ServicesScreen(repo, { pop() }, { c, m -> push(ServiceRequestRoute(c, m)) }, { push(ServiceOrderRoute(it)) }, { push(ProConsoleRoute) }, openWeb)
                 is ServiceRequestRoute -> ServiceRequestScreen(repo, s.category, s.mode, { pop() }, { ref -> pop(); push(ServiceOrderRoute(ref)) }, { go(Env.WORK, "money") })
                 EscrowRoute -> EscrowScreen(repo, { pop() }, { push(EscrowRoomRoute(it)) }, { m -> push(ServiceRequestRoute("", m)) }, openWeb, { go(Env.WORK, "money") }) // v3.23.0
+                // v3.26.0: Report Center and money screens
+                is ReportSubmitRoute -> SubmitReportScreen(repo, s.type, s.id, s.ref, { pop() }) { t -> pop(); push(ReportDoneRoute(t)) }
+                is ReportDoneRoute -> ReportConfirmationScreen(s.ticket, { pop() }) { pop(); push(MyReportsRoute) }
+                MyReportsRoute -> MyReportsScreen(repo, { pop() }) { push(ReportDetailRoute(it)) }
+                is ReportDetailRoute -> ReportDetailScreen(repo, s.ticket, { pop() })
+                BanksRoute -> BankAccountsScreen(repo, { pop() })
+                StatementsRoute -> StatementsExportScreen(repo, { pop() })
+                DisputesRoute -> DisputeCenterScreen(repo, { pop() }, { push(EscrowRoomRoute(it)) }, { push(MyReportsRoute) })
                 is EscrowRoomRoute -> EscrowRoomScreen(repo, s.ref, { pop() }, openWeb) { push(ServiceOrderRoute(it)) }
                 is ServiceOrderRoute -> ServiceOrderScreen(repo, s.ref, { pop() }) { la, ln, t -> push(NavToRoute(la, ln, t)) }
                 ProConsoleRoute -> ProConsoleScreen(repo, { pop() }, { push(ServiceOrderRoute(it)) }, openWeb)
@@ -562,6 +587,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             }
         }
     }
+    if (newChat) NewChatSheet({ newChat = false }, { openWeb("Find agents", "/agents") }, { push(NewListingRoute("buy")) }, { push(ServicesRoute) })
     if (creatingHub) CreateSheet(
         onDismiss = { creatingHub = false },
         listProperty = { push(NewListingRoute("sell")) },

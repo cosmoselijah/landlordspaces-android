@@ -320,7 +320,7 @@ fun ChatScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -> Un
                 IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "Chat options") }
                 DropdownMenu(menu, { menu = false }) {
                     if (c != null && c.propId > 0) DropdownMenuItem({ Text("View property") }, { menu = false; openListing(c.propId) })
-                    DropdownMenuItem({ Text("Report this person") }, { menu = false; reportAsk = true })
+                    DropdownMenuItem({ Text("Report this person") }, { menu = false; Nav621.open(ReportSubmitRoute("user", (info?.otherId ?: 0).toString())) }) // v3.26.0: Report Center
                     DropdownMenuItem({ Text("Block", color = Brand.Danger) }, { menu = false; blockAsk = true })
                 }
             }
@@ -413,20 +413,5 @@ fun ChatScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -> Un
             }) { Text("Block", color = Brand.Danger) }
         },
         dismissButton = { TextButton({ blockAsk = false }) { Text("Cancel") } },
-    )
-    if (reportAsk) AlertDialog(
-        onDismissRequest = { reportAsk = false }, title = { Text("Report this person") },
-        text = {
-            Column {
-                listOf("Suspected scam or fraud", "Harassment or abuse", "Asking for payment outside the platform", "Fake property or identity").forEach { r ->
-                    Text(r, Modifier.fillMaxWidth().clickable {
-                        reportAsk = false
-                        val o = info?.otherId ?: 0
-                        scope.launch { online { repo.reportUser(o, r) }.onSuccess { notice = it }.onFailure { notice = friendly(it) } }
-                    }.padding(vertical = 12.dp), fontSize = 14.sp)
-                }
-            }
-        },
-        confirmButton = {}, dismissButton = { TextButton({ reportAsk = false }) { Text("Cancel") } },
     )
 }

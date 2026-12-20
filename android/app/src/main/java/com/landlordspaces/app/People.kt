@@ -47,6 +47,7 @@ fun PersonScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -> 
                     Box(Modifier.weight(1f)) { BackTitle(p?.str("name") ?: "Profile", p?.str("type_label") ?: "", onBack) }
                     // v3.20.0: share the canonical website address; it opens this profile in the app for people who have it
                     p?.let { x -> GlassIconButton(Icons.Outlined.Share, "Share profile", { shareText(ctx, x.str("name") + " on Landlordspaces\n" + SITE + (if (x.str("web").length > 8) x.str("web") else "/u/$id")) }) }
+                    if (p != null) GlassIconButton(Icons.Outlined.Flag, "Report this profile", { Nav621.open(ReportSubmitRoute("user", id.toString())) }) // v3.26.0
                 }
             }
             if (p == null && error.isEmpty()) item { Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Glass.Mint) } }

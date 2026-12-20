@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Bathtub
 import androidx.compose.material.icons.outlined.Bed
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -140,6 +141,7 @@ fun DetailGlass(
                     GlassIconButton(Icons.Outlined.Share, "Share", {
                         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, l.title + "\n" + SITE + x.url), "Share property"))
                     }, night = true)
+                    GlassIconButton(Icons.Outlined.Flag, "Report this property", { Nav621.open(ReportSubmitRoute("property", l.id.toString())) }, night = true) // v3.26.0
                     GlassIconButton(if (saved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, if (saved) "Saved" else "Save", {
                         saved = !saved; scope.launch { online { repo.toggleSave(l.id) }.onSuccess { saved = it } }
                     }, night = true)
