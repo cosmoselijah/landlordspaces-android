@@ -35,6 +35,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -110,6 +115,17 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
     val removedOld = remember { mutableListOf<String>() }
     var adding by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    // v3.27.0: the List Property wizard, one step at a time; ownership documents travel with the draft and go up after it is sent
+    var step by rememberSaveable { mutableIntStateOf(0) }
+    var ownership by remember { mutableStateOf(f.optString("ownership_info")) }
+    val docs = remember { mutableStateListOf<Pair<String, String>>().also { l -> f.optJSONArray("_docs")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { o -> l.add(o.optString("path") to o.optString("type")) } } } }
+    var docType by remember { mutableStateOf(DOC_TYPES622.first()) }
+    val docPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            val saved = withContext(Dispatchers.IO) { uris.take(5 - docs.size).mapNotNull { u -> Drafts.keepDoc(ctx, u) } }
+            saved.forEach { docs.add(it to docType) }
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isNotEmpty()) scope.launch {
@@ -157,7 +173,7 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
             city.trim().isEmpty() -> "Enter the city."
             else -> ""
         }
-        if (error.isNotEmpty()) return
+        if (error.isNotEmpty()) { step = if (type.isEmpty()) 0 else if (city.trim().isEmpty() && title.trim().length >= 8 && description.trim().length >= 30 && n != null && n >= 0) 2 else 1; return }
         val j = JSONObject()
             .put("title", title.trim()).put("description", description.trim()).put("market", market).put("type", type)
             .put("price", n).put("currency", currency).put("negotiable", negotiable)
@@ -165,6 +181,8 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
             .put("furnishing", furnishing).put("country", defaults.optString("country")).put("state", state.trim()).put("city", city.trim()).put("address", address.trim())
             .put("amenities", JSONArray(amenities.toList()))
         if (market == "rent") j.put("price_period", period)
+        if (ownership.isNotBlank()) j.put("ownership_info", ownership.trim())
+        if (docs.isNotEmpty() && market != "buy") j.put("_docs", JSONArray(docs.map { JSONObject().put("path", it.first).put("type", it.second) }))
         j.put("location_privacy", privacy)
         if (pinLat != null && pinLng != null) { j.put("lat", pinLat).put("lng", pinLng); if (pinConfirmed) j.put("loc_consent", true) }
         removedOld.forEach { try { File(it).delete() } catch (e: Exception) { } }
@@ -178,83 +196,161 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
         onClose()
     }
 
+    val steps = if (market == "buy") listOf("Listing type", "Details & budget", "Location", "Photos", "Review & publish")
+        else listOf("Listing type", "Details & price", "Location & pin", "Photos", "Ownership documents", "Review & publish")
+    val last = steps.size - 1
+    if (step > last) step = last
+    val name = steps[step]
+    fun next() {
+        val n = price.replace(",", "").trim().toDoubleOrNull()
+        error = when (name) {
+            "Listing type" -> if (type.isEmpty()) "Choose a property type." else ""
+            "Details & price", "Details & budget" -> when {
+                title.trim().length < 8 -> "Give the property a descriptive title (at least 8 characters)."
+                description.trim().length < 30 -> "Add a description of at least 30 characters."
+                n == null || n < 0 -> "Enter a valid price."
+                else -> "" }
+            "Location", "Location & pin" -> if (city.trim().isEmpty()) "Enter the city." else ""
+            else -> ""
+        }
+        if (error.isEmpty() && step < last) step += 1
+    }
     Column(Modifier.fillMaxSize().background(Color.White)) {
         StatusBar(darkBackground = false)
-        TopBar(if (existing == null) "New property" else "Edit property", { cancel() })
+        TopBar(if (existing == null) "List Property" else "Edit property", { if (step > 0) { step -= 1; error = "" } else cancel() })
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Text("Step " + (step + 1) + " of " + steps.size + " · " + name, fontWeight = FontWeight.Bold, color = Brand.Ink, fontSize = 15.sp)
+            LinearProgressIndicator(progress = { (step + 1f) / steps.size }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp), color = Brand.Primary, trackColor = Brand.MintSoft)
+        }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Saved on this phone as you go. Nothing needs a connection until you press Save and send.", color = Brand.Muted, fontSize = 13.sp)
-            Text("What are you doing?", fontWeight = FontWeight.SemiBold, color = Brand.Ink)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                markets.forEach { m -> Pill(when (m) { "sell" -> "Sell"; "rent" -> "Rent out"; "buy" -> "Wanted"; else -> m }, market == m, { market = m }) }
-            }
-            LsField(title, { title = it }, "Title, for example: 3 bedroom flat in Lekki")
-            LsField(description, { description = it }, "Describe the property (at least 30 characters)", singleLine = false, minLines = 4)
-            Text("Property type", fontWeight = FontWeight.SemiBold, color = Brand.Ink)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                types.forEach { t -> Pill(t, type == t, { type = t }) }
-            }
-            LsField(price, { price = it }, if (market == "buy") "Budget" else "Price", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                currencies.forEach { c -> Pill(c, currency == c, { currency = c }) }
-            }
-            if (market == "rent") {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("year", "month", "week", "night").forEach { p -> Pill("per $p", period == p, { period = p }) }
-                }
-            }
-            Pill(if (negotiable) "Price is negotiable" else "Price is fixed", negotiable, { negotiable = !negotiable })
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) { LsField(beds, { beds = it }, "Bedrooms", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)) }
-                Box(Modifier.weight(1f)) { LsField(baths, { baths = it }, "Bathrooms", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) { LsField(toilets, { toilets = it }, "Toilets", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)) }
-                Box(Modifier.weight(1f)) { LsField(parking, { parking = it }, "Parking spaces", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)) }
-            }
-            if (furnishList.isNotEmpty()) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    furnishList.forEach { x -> Pill(x.replaceFirstChar { it.uppercase() }, furnishing == x, { furnishing = if (furnishing == x) "" else x }) }
-                }
-            }
-            LsField(city, { city = it }, "City")
-            LsField(state, { state = it }, "State or region")
-            LsField(address, { address = it }, "Street or area (optional)")
-            if (market != "buy") PinSection(session, pinLat, pinLng, listOf(address, city).filter { it.isNotBlank() }.joinToString(", "), privacy, pinConfirmed,
-                { p -> pinLat = p.lat; pinLng = p.lng; pinConfirmed = false }, { privacy = it }, { pinConfirmed = it })
-            if (amenityList.isNotEmpty()) {
-                Text("Features", fontWeight = FontWeight.SemiBold, color = Brand.Ink)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    amenityList.forEach { a -> Pill(a, amenities.contains(a), { if (amenities.contains(a)) amenities.remove(a) else amenities.add(a) }) }
-                }
-            }
-            Text("Photos (${photos.size}/20)", fontWeight = FontWeight.SemiBold, color = Brand.Ink)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(Modifier.size(88.dp).clickable { if (!adding && photos.size < 20) takePhoto() }, shape = RoundedCornerShape(12.dp), color = Brand.Primary) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Icon(Icons.Filled.AddAPhoto, null, tint = Color.White); Text("Camera", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            when (name) {
+                "Listing type" -> {
+                    Text("Saved on this phone as you go. Nothing needs a connection until you press Save and send.", color = Brand.Muted, fontSize = 13.sp)
+                    Text("What are you doing?", fontWeight = FontWeight.SemiBold, color = Brand.Ink)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        markets.forEach { m -> Pill(when (m) { "sell" -> "Sell"; "rent" -> "Rent out"; "buy" -> "Property Request"; else -> m }, market == m, { market = m }) }
+                    }
+                    Text("Property type", fontWeight = FontWeight.SemiBold, color = Brand.Ink)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        types.forEach { t -> Pill(t, type == t, { type = t }) }
                     }
                 }
-                Surface(Modifier.size(88.dp).clickable { if (!adding && photos.size < 20) picker.launch("image/*") }, shape = RoundedCornerShape(12.dp), color = Brand.MintSoft) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        if (adding) Text("...", color = Brand.Primary) else { Icon(Icons.Filled.Collections, null, tint = Brand.Primary); Text("Gallery", color = Brand.Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                "Details & price", "Details & budget" -> {
+                    LsField(title, { title = it }, "Title, for example: 3 bedroom flat in Lekki")
+                    LsField(description, { description = it }, "Describe the property (at least 30 characters)", singleLine = false, minLines = 4)
+                    LsField(price, { price = it }, if (market == "buy") "Budget" else "Price", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        currencies.forEach { c -> Pill(c, currency == c, { currency = c }) }
                     }
-                }
-                photos.toList().forEach { p ->
-                    Box(Modifier.size(88.dp)) {
-                        AsyncImage(File(p), null, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
-                        Surface(Modifier.align(Alignment.TopEnd).padding(4.dp).size(22.dp).clickable {
-                            photos.remove(p)
-                            if (addedNow.contains(p)) { addedNow.remove(p); try { File(p).delete() } catch (e: Exception) { } } else removedOld.add(p)
-                        }, shape = RoundedCornerShape(11.dp), color = Color(0xAA000000)) {
-                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Close, "Remove", Modifier.size(14.dp), tint = Color.White) }
+                    if (market == "rent") {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("year", "month", "week", "night").forEach { p -> Pill("per $p", period == p, { period = p }) }
+                        }
+                    }
+                    Pill(if (negotiable) "Price is negotiable" else "Price is fixed", negotiable, { negotiable = !negotiable })
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1f)) { LsField(beds, { beds = it }, "Bedrooms", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)) }
+                        Box(Modifier.weight(1f)) { LsField(baths, { baths = it }, "Bathrooms", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1f)) { LsField(toilets, { toilets = it }, "Toilets", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)) }
+                        Box(Modifier.weight(1f)) { LsField(parking, { parking = it }, "Parking spaces", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)) }
+                    }
+                    if (furnishList.isNotEmpty()) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            furnishList.forEach { x -> Pill(x.replaceFirstChar { it.uppercase() }, furnishing == x, { furnishing = if (furnishing == x) "" else x }) }
+                        }
+                    }
+                    if (amenityList.isNotEmpty()) {
+                        Text("Features", fontWeight = FontWeight.SemiBold, color = Brand.Ink)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            amenityList.forEach { a -> Pill(a, amenities.contains(a), { if (amenities.contains(a)) amenities.remove(a) else amenities.add(a) }) }
                         }
                     }
                 }
+                "Location", "Location & pin" -> {
+                    LsField(city, { city = it }, "City")
+                    LsField(state, { state = it }, "State or region")
+                    LsField(address, { address = it }, "Street or area (optional)")
+                    if (market != "buy") PinSection(session, pinLat, pinLng, listOf(address, city).filter { it.isNotBlank() }.joinToString(", "), privacy, pinConfirmed,
+                        { p -> pinLat = p.lat; pinLng = p.lng; pinConfirmed = false }, { privacy = it }, { pinConfirmed = it })
+                }
+                "Photos" -> {
+                    Text("Photos (${photos.size}/20)", fontWeight = FontWeight.SemiBold, color = Brand.Ink)
+                    Text("Bright, sharp photos of every room get the most enquiries. Blurry or very small photos are refused when sent.", color = Brand.Muted, fontSize = 13.sp)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(Modifier.size(88.dp).clickable { if (!adding && photos.size < 20) takePhoto() }, shape = RoundedCornerShape(12.dp), color = Brand.Primary) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                Icon(Icons.Filled.AddAPhoto, null, tint = Color.White); Text("Camera", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Surface(Modifier.size(88.dp).clickable { if (!adding && photos.size < 20) picker.launch("image/*") }, shape = RoundedCornerShape(12.dp), color = Brand.MintSoft) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                if (adding) Text("...", color = Brand.Primary) else { Icon(Icons.Filled.Collections, null, tint = Brand.Primary); Text("Gallery", color = Brand.Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                            }
+                        }
+                        photos.toList().forEach { p ->
+                            Box(Modifier.size(88.dp)) {
+                                AsyncImage(File(p), null, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                                Surface(Modifier.align(Alignment.TopEnd).padding(4.dp).size(22.dp).clickable {
+                                    photos.remove(p)
+                                    if (addedNow.contains(p)) { addedNow.remove(p); try { File(p).delete() } catch (e: Exception) { } } else removedOld.add(p)
+                                }, shape = RoundedCornerShape(11.dp), color = Color(0xAA000000)) {
+                                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Close, "Remove", Modifier.size(14.dp), tint = Color.White) }
+                                }
+                            }
+                        }
+                    }
+                }
+                "Ownership documents" -> {
+                    Text("Who owns the property, and which title document does it have?", fontWeight = FontWeight.SemiBold, color = Brand.Ink)
+                    LsField(ownership, { ownership = it.take(400) }, "For example: Owned by me, Certificate of Occupancy", singleLine = false, minLines = 2)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Outlined.Lock, null, tint = Brand.Primary, modifier = Modifier.size(18.dp))
+                        Text("Documents are optional and private: only our verification team sees them. A listing gets the Verified badge after they are reviewed; it is not a legal guarantee.", color = Brand.Muted, fontSize = 12.5.sp)
+                    }
+                    Text("Document type", fontWeight = FontWeight.SemiBold, color = Brand.Ink)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DOC_TYPES622.forEach { t -> Pill(t, docType == t, { docType = t }) }
+                    }
+                    docs.toList().forEach { d ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Description, null, tint = Brand.Primary, modifier = Modifier.size(18.dp))
+                            Text(d.second + " · " + File(d.first).name.substringAfter("_"), Modifier.weight(1f).padding(start = 6.dp), fontSize = 13.5.sp, color = Brand.Ink, maxLines = 1)
+                            TextButton({ docs.remove(d); try { File(d.first).delete() } catch (e: Exception) { } }) { Text("Remove", color = Brand.Danger) }
+                        }
+                    }
+                    if (docs.size < 5) OutlineButton("Add " + docType + " (photo or PDF)", { docPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp", "application/pdf")) }, Modifier.fillMaxWidth())
+                    Text("You can also add documents later from My Listings.", color = Brand.Muted, fontSize = 12.5.sp)
+                }
+                else -> {
+                    Text("Check before you send", fontWeight = FontWeight.ExtraBold, color = Brand.Ink, fontSize = 17.sp)
+                    val n = price.replace(",", "").trim().toDoubleOrNull()
+                    listOf(
+                        "Listing type" to (when (market) { "sell" -> "For sale"; "rent" -> "To rent"; else -> "Property Request" } + " · " + type.ifEmpty { "not chosen" }),
+                        "Title" to title.ifBlank { "missing" },
+                        (if (market == "buy") "Budget" else "Price") to (if (n != null) currency + " " + String.format(java.util.Locale.UK, "%,.0f", n) + (if (market == "rent") " per $period" else "") else "missing"),
+                        "Location" to listOf(address, city, state).filter { it.isNotBlank() }.joinToString(", ").ifEmpty { "missing" },
+                        "Map pin" to (if (market == "buy") "not needed" else if (pinLat != null) (if (pinConfirmed) "set and confirmed" else "set") else "not set"),
+                        "Photos" to (photos.size.toString() + " of 20"),
+                    ).plus(if (market != "buy") listOf("Ownership documents" to (if (docs.isEmpty()) "none yet" else docs.size.toString() + " to send")) else emptyList()).forEach { (k, v) ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text(k, Modifier.weight(0.42f), color = Brand.Muted, fontSize = 13.5.sp); Text(v, Modifier.weight(0.58f), color = if (v == "missing") Brand.Danger else Brand.Ink, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold) }
+                    }
+                    Text("Sending saves it to your account as a draft first; it is published after the usual checks, the same as on the website.", color = Brand.Muted, fontSize = 12.5.sp)
+                }
             }
             if (error.isNotEmpty()) Text(error, color = Brand.Danger, fontSize = 14.sp)
-            PrimaryButton("Save and send when online", { commit(true) }, Modifier.fillMaxWidth())
-            OutlineButton("Save draft on phone only", { commit(false) }, Modifier.fillMaxWidth())
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(12.dp))
+        }
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (step < last) PrimaryButton("Next: " + steps[step + 1], { next() }, Modifier.fillMaxWidth())
+            else {
+                PrimaryButton("Save and send when online", { commit(true) }, Modifier.fillMaxWidth())
+                OutlineButton("Save draft on phone only", { commit(false) }, Modifier.fillMaxWidth())
+            }
         }
     }
 }
+
+/** The website's Verify listing document types (views/account/verify.ejs). */
+internal val DOC_TYPES622 = listOf("Certificate of Occupancy", "Deed of Assignment", "Title deed", "Survey plan", "Governor’s consent", "Tenancy / management agreement", "Government ID", "Utility bill", "Other")

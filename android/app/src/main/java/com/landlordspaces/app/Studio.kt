@@ -665,10 +665,12 @@ private fun ServerCard(s: JSONObject, tab: String, onEdit: () -> Unit, openWeb: 
                 val url = "https://landlordspaces.com/property/$slug"
                 ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, s.optString("title") + "\n" + url), "Share property"))
             })
-            MenuItem({ Text("View performance") }, { openWeb("Property Performance", "/account/performance") })
+            MenuItem({ Text("View performance") }, { openWeb("Listing performance", "app:perf:" + s.optInt("id")) }) // v3.27.0: per listing, native
+            MenuItem({ Text(if (s.optBoolean("featured")) "Featured · extend" else "Feature (boost)") }, { openWeb("Feature this listing", "app:boost:" + s.optInt("id")) })
             MenuItem({ Text(if (s.optString("market") == "rent") "Mark as rented" else "Mark as sold") }, { change(if (s.optString("market") == "rent") "rented" else "sold", "Marked as " + (if (s.optString("market") == "rent") "rented." else "sold.")) })
             MenuItem({ Text("Pause (back to draft)") }, { change("draft", "Property paused and moved to drafts.") })
         }
+        if (s.optString("market") != "buy") MenuItem({ Text("Ownership documents") }, { openWeb("Ownership documents", "app:docs:" + s.optInt("id")) })
         if (status == "archived") MenuItem({ Text("Restore as draft") }, { change("draft", "Restored as a draft.") })
         else MenuItem({ Text("Archive") }, { change("archived", "Property archived.") })
     }

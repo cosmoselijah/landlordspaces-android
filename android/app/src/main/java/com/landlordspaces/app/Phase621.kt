@@ -64,7 +64,7 @@ data object DisputesRoute : Screen
 object Nav621 { @Volatile var push: ((Screen) -> Unit)? = null; fun open(s: Screen) { push?.invoke(s) } }
 
 @Composable
-private fun ScreenTemplate(title: String, onBack: () -> Unit, busy: Boolean = false, onRefresh: (() -> Unit)? = null, sticky: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun ScreenTemplate(title: String, onBack: () -> Unit, busy: Boolean = false, onRefresh: (() -> Unit)? = null, sticky: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     StatusBar(darkBackground = false)
     Column(Modifier.fillMaxSize().background(Brand.Bg)) {
         TopBar(title, onBack)
@@ -80,11 +80,11 @@ private fun ScreenTemplate(title: String, onBack: () -> Unit, busy: Boolean = fa
 }
 
 @Composable
-private fun Card621(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+internal fun Card621(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).border(1.dp, Brand.Line, RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
 
 @Composable
-private fun StateLine(text: String, error: Boolean = false, retry: (() -> Unit)? = null) {
+internal fun StateLine(text: String, error: Boolean = false, retry: (() -> Unit)? = null) {
     Card621 {
         Text(text, color = if (error) Brand.Danger else Brand.Muted, fontSize = 14.sp)
         if (retry != null) TextButton(retry) { Text("Try again", color = Brand.Primary, fontWeight = FontWeight.Bold) }
@@ -358,7 +358,7 @@ fun BankAccountsScreen(repo: Repo, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Chip621(text: String, bg: Color, fg: Color) = Text(text, color = fg, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp))
+internal fun Chip621(text: String, bg: Color, fg: Color) = Text(text, color = fg, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp))
 
 @Composable
 fun StatementsExportScreen(repo: Repo, onBack: () -> Unit) {
@@ -416,7 +416,7 @@ fun StatementsExportScreen(repo: Repo, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Modifier.horizontalScroll621(): Modifier = this.then(Modifier.horizontalScroll(rememberScrollState()))
+internal fun Modifier.horizontalScroll621(): Modifier = this.then(Modifier.horizontalScroll(rememberScrollState()))
 
 // ===================================================================== Escrow: Dispute Center and the fund sheet
 @Composable

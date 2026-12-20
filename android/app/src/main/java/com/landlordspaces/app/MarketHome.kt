@@ -153,7 +153,7 @@ fun MarketHome(
     openNotifications: () -> Unit, openMessages: () -> Unit, openMap: () -> Unit, openWallet: () -> Unit,
     openDeals: () -> Unit = { openWeb("Deals & deposits", "/account/deals") }, openListProperty: () -> Unit = { openWeb("List a property", "/account/listings") }, openProfile: () -> Unit = {},
     openFilters: () -> Unit = { openSearch("", "", "") }, openSavings: () -> Unit = { openWeb("Rent Finance", "/account/rent-savings") }, openConnect: () -> Unit = { openWeb("Landlordspaces Connect", "/connect") },
-    openWanted: () -> Unit = { openWeb("Wanted", "/wanted") }, openPerson: (Int) -> Unit = {}, openGuide: (String) -> Unit = {}, openSaved: () -> Unit = {}, openMortgage: () -> Unit = { openWeb("Mortgage calculator", "/tools/mortgage-calculator") }, openPrefs: () -> Unit = { openWeb("Language & currency", "app:prefs") },
+    openWanted: () -> Unit = { openWeb("Property Requests", "/wanted") }, openPerson: (Int) -> Unit = {}, openGuide: (String) -> Unit = {}, openSaved: () -> Unit = {}, openMortgage: () -> Unit = { openWeb("Mortgage calculator", "/tools/mortgage-calculator") }, openPrefs: () -> Unit = { openWeb("Language & currency", "app:prefs") },
 ) {
     StatusBar(darkBackground = false)
     val ctx = LocalContext.current
@@ -266,14 +266,14 @@ fun MarketHome(
         HomeCat(Icons.Outlined.Home, "For Sale", Color(0xFFDC2626)) { openSearch("sell", "", "") },
         HomeCat(Icons.Outlined.Key, "To Rent", Color(0xFF2563EB)) { openSearch("rent", "", "") },
         HomeCat(Icons.Outlined.Explore, "Discover", Brand.Success) { openMap() },
-        HomeCat(Icons.Outlined.TrackChanges, "Wanted", Color(0xFFEA580C)) { openWanted() },
+        HomeCat(Icons.Outlined.TrackChanges, "Requests", Color(0xFFEA580C)) { openWanted() },
         HomeCat(Icons.Outlined.Groups, "Connect", Color(0xFF2563EB)) { openConnect() },
         HomeCat(Icons.Outlined.Shield, "Deals", Color(0xFFD97706)) { openDeals() },
         HomeCat(Icons.Outlined.Savings, "Rent Finance", Color(0xFF7C3AED)) { openSavings() },
         HomeCat(Icons.Outlined.GridView, "More", Brand.Primary) { more = true },
     )
     val moreItems = listOf(
-        HomeCat(Icons.Outlined.TrackChanges, "Wanted ads", Brand.Primary) { openWanted() },
+        HomeCat(Icons.Outlined.TrackChanges, "Property Requests", Brand.Primary) { openWanted() },
         HomeCat(Icons.Outlined.Groups, "Connect services", Brand.Primary) { openConnect() },
         HomeCat(Icons.Outlined.Savings, "Rent Finance", Brand.Primary) { openSavings() },
         HomeCat(Icons.Outlined.Calculate, "Mortgage calculator", Brand.Primary) { openMortgage() },
@@ -440,7 +440,7 @@ fun MarketHome(
                 item { ListingRail(repo, "Land and plots", "/listings?page=1&per=10&sort=newest&cat=land$scopeQ", "See all", { openSearch("", "land", "") }, openListing) }
                 item { ListingRail(repo, "Commercial spaces", "/listings?page=1&per=10&sort=newest&cat=commercial$scopeQ", "See all", { openSearch("", "commercial", "") }, openListing) }
                 feed?.optJSONArray("listers").objects().takeIf { it.isNotEmpty() }?.let { l -> item { ListersRail(l, openPerson) } }
-                item { ListingRail(repo, "Wanted ads", "/listings?page=1&per=10&sort=newest&market=wanted$scopeQ", "See all", openWanted, openListing) }
+                item { ListingRail(repo, "Property Requests", "/listings?page=1&per=10&sort=newest&market=wanted$scopeQ", "See all", openWanted, openListing) }
                 item { ServicesGrid(openConnect, openMortgage, openSavings, openWanted, { openWeb("Property valuation", "/tools/valuation") }, openDeals) }
                 feed?.optJSONArray("guides").objects().takeIf { it.isNotEmpty() }?.let { g -> item { GuidesList(g, openGuide) } }
                 item { HomeFooter(openListProperty) }
@@ -671,7 +671,7 @@ fun RowCard(l: Listing, onClick: () -> Unit, onSave: () -> Unit) {
             Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp).clip(CircleShape).background(Color.White).clickable(onClickLabel = if (l.saved) "Remove from Saved" else "Save") { onSave() }, contentAlignment = Alignment.Center) {
                 Icon(if (l.saved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, if (l.saved) "Saved" else "Save", Modifier.size(20.dp), tint = Color(0xFFDC2626))
             }
-            Text(when (l.market) { "rent" -> "To Rent"; "buy" -> "Wanted"; else -> "For Sale" }, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+            Text(when (l.market) { "rent" -> "To Rent"; "buy" -> "Request"; else -> "For Sale" }, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xB30F172A)).padding(horizontal = 7.dp, vertical = 2.dp))
         }
         Column(Modifier.weight(0.48f).fillMaxHeight().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -766,7 +766,7 @@ private fun MarketSnapshot(m: JSONObject, all: () -> Unit, rent: () -> Unit, sal
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("To rent " + n("to_rent") to rent, "For sale " + n("for_sale") to sale, "Wanted " + n("wanted") to wanted).forEach { (t, go) ->
+            listOf("To rent " + n("to_rent") to rent, "For sale " + n("for_sale") to sale, "Requests " + n("wanted") to wanted).forEach { (t, go) ->
                 Text(t, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0x26FFFFFF)).clickable { go() }.padding(horizontal = 8.dp, vertical = 8.dp))
             }
@@ -820,7 +820,7 @@ private fun ServicesGrid(connect: () -> Unit, mortgage: () -> Unit, savings: () 
         Triple(Icons.Outlined.FactCheck, "Book an inspector", connect), Triple(Icons.Outlined.Engineering, "Hire a professional", connect),
         Triple(Icons.Outlined.PersonSearch, "Find a house for me", connect), Triple(Icons.Outlined.Calculate, "Mortgage calculator", mortgage),
         Triple(Icons.Outlined.QueryStats, "Property valuation", valuation), Triple(Icons.Outlined.Savings, "Rent Savings", savings),
-        Triple(Icons.Outlined.Shield, "Deal Guard", deals), Triple(Icons.Outlined.TrackChanges, "Post a wanted ad", wanted),
+        Triple(Icons.Outlined.Shield, "Deal Guard", deals), Triple(Icons.Outlined.TrackChanges, "Post a Property Request", wanted),
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Services", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)

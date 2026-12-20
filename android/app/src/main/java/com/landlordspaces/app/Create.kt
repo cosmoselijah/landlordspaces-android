@@ -58,9 +58,9 @@ fun CreateFabs(showAi: Boolean, lift: Boolean, onCreate: () -> Unit, onAi: () ->
 fun CreateSheet(onDismiss: () -> Unit, listProperty: () -> Unit, postWanted: () -> Unit, requestService: () -> Unit, mortgage: () -> Unit, savings: () -> Unit, wanted: () -> Unit) {
     val items = listOf(
         CreateItem(Icons.Outlined.AddHome, "List a property", "Sell or rent out a property", listProperty),
-        CreateItem(Icons.Outlined.PersonSearch, "Post a wanted ad", "Tell owners and agents what you are looking for", postWanted),
+        CreateItem(Icons.Outlined.PersonSearch, "Post a Property Request", "Tell owners and agents what you are looking for", postWanted),
         CreateItem(Icons.Outlined.Handshake, "Request a service", "Inspectors, professionals, agents and house finding", requestService),
-        CreateItem(Icons.Outlined.ManageSearch, "Browse wanted ads", "People looking for a property", wanted),
+        CreateItem(Icons.Outlined.ManageSearch, "Property Requests", "People looking for a property", wanted),
         CreateItem(Icons.Outlined.Calculate, "Mortgage calculator", "Monthly payments for a price, deposit and rate", mortgage),
         CreateItem(Icons.Outlined.Savings, "Rent Savings goal", "Save towards your rent", savings),
     )
@@ -92,7 +92,7 @@ fun NewListingScreen(session: Session, repo: Repo, market: String, onClose: () -
     if (f == null) {
         Column(Modifier.fillMaxSize().background(Brand.Bg)) {
             StatusBar(darkBackground = false)
-            TopBar(if (market == "buy") "Post a wanted ad" else "Create property", onClose)
+            TopBar(if (market == "buy") "Post a Property Request" else "Create property", onClose)
             EmptyState("Getting the form ready", error.ifEmpty { "One moment." })
         }
     } else ListingEditor(session, f, null, ctx, onClose, startMarket = market)
@@ -111,23 +111,23 @@ fun WantedGlass(repo: Repo, onBack: () -> Unit, openListing: (Int) -> Unit, post
     LaunchedEffect(Unit) { load() }
     Box(Modifier.fillMaxSize().glassBackground()) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { BackTitle("Wanted ads", "People looking for a property. Have one that fits? Message them.", onBack) }
+            item { BackTitle("Property Requests", "People looking for a property. Have one that fits? Message them.", onBack) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     LsField(query, { query = it }, "Area, type or budget", Modifier.weight(1f), icon = Icons.Outlined.Search)
                     FilledIconButton({ load() }, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Brand.Primary)) { Icon(Icons.Outlined.Search, "Search", tint = Color.White) }
                 }
             }
-            item { PrimaryButton("Post a wanted ad", postWanted, Modifier.fillMaxWidth(), icon = Icons.Outlined.Add) }
+            item { PrimaryButton("Post a Property Request", postWanted, Modifier.fillMaxWidth(), icon = Icons.Outlined.Add) }
             val r = rows
             if (r == null && error.isEmpty()) item { Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Glass.Mint) } }
             if (error.isNotEmpty()) item { GlassPanel(Modifier.fillMaxWidth()) { Text(error, color = Glass.Text); PrimaryButton("Try again", { load() }) } }
-            if (r != null && r.isEmpty()) item { GlassPanel(Modifier.fillMaxWidth()) { Text("No wanted ads" + (if (query.isNotBlank()) " for \"$query\"" else " yet"), fontWeight = FontWeight.Bold, color = Glass.Text); Text("Post one and owners and agents can reach you.", color = Glass.Text2, fontSize = 13.sp) } }
+            if (r != null && r.isEmpty()) item { GlassPanel(Modifier.fillMaxWidth()) { Text("No Property Requests" + (if (query.isNotBlank()) " for \"$query\"" else " yet"), fontWeight = FontWeight.Bold, color = Glass.Text); Text("Post one and owners and agents can reach you.", color = Glass.Text2, fontSize = 13.sp) } }
             if (r != null && r.isNotEmpty()) item { Text("$total wanted " + (if (total == 1) "ad" else "ads"), color = Glass.Text2, fontSize = 12.5.sp) }
             if (r != null) items(r, key = { it.id }) { l ->
                 SolidPanel(Modifier.fillMaxWidth().clickable { openListing(l.id) }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        StatusTag("Wanted", "pending")
+                        StatusTag("Request", "pending")
                         if (l.type.isNotEmpty()) Text(l.type, fontSize = 12.sp, color = Brand.Muted)
                     }
                     Text(l.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Brand.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)

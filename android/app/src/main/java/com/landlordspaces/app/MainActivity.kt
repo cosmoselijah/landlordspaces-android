@@ -317,6 +317,14 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 push(ReportSubmitRoute(u.getQueryParameter("type") ?: "property", u.getQueryParameter("id") ?: "", u.getQueryParameter("ref") ?: ""))
             }
             Regex("^/account/reports/RPT-[0-9A-Fa-f]+$").matches(p) -> push(ReportDetailRoute(p.substringAfterLast("/")))
+            // v3.27.0 (phase 622): Smart Finder, listing performance, Feature, ownership documents
+            p == "app:discover" || p == "/discover" -> push(DiscoverRoute)
+            p == "/ask" || p.startsWith("/ask?") -> push(AskWordsRoute(Uri.parse("https://x" + p).getQueryParameter("q") ?: ""))
+            p == "app:relocate" || p == "/relocate" -> push(RelocGuideRoute)
+            p.startsWith("app:perf:") -> p.removePrefix("app:perf:").toIntOrNull()?.let { push(PerfRoute(it)) }
+            p.startsWith("app:boost:") -> p.removePrefix("app:boost:").toIntOrNull()?.let { push(BoostRoute(it)) }
+            p.startsWith("app:docs:") -> p.removePrefix("app:docs:").toIntOrNull()?.let { push(DocsRoute(it)) }
+            Regex("^/account/listings/(\\d+)/verify$").matches(p) -> push(DocsRoute(p.split("/")[3].toInt()))
             p == "app:banks" || p == "/account/wallet/banks" -> push(BanksRoute)
             p == "app:statements" || p == "/account/wallet/statements" -> push(StatementsRoute)
             p == "app:disputes" || p == "/account/escrow/disputes" -> push(DisputesRoute)
@@ -442,7 +450,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         SideLink(Icons.Outlined.Handshake, "Connect (Services)") { openWeb("Landlordspaces Connect", "/connect") },
         SideLink(Icons.Outlined.Shield, "Deals & Deposits") { push(DealsRoute) },
         SideLink(Icons.Outlined.AddCircleOutline, "Create") { creatingHub = true },
-        SideLink(Icons.Outlined.PersonSearch, "Wanted ads") { push(WantedRoute) },
+        SideLink(Icons.Outlined.PersonSearch, "Property Requests") { push(WantedRoute) },
         SideLink(Icons.Outlined.Savings, "Rent Savings & loans") { push(RentSavingsRoute) },
         SideLink(Icons.Outlined.Calculate, "Mortgage calculator") { push(MortgageRoute(0.0, "")) },
         SideLink(Icons.Outlined.Translate, "Language & currency") { push(PrefsRoute) },
@@ -543,7 +551,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 RentSavingsRoute -> RentSavingsGlass(repo, { pop() }, openWeb)
                 MyLocationsRoute -> MyLocationsGlass(repo, { pop() }) { push(LocationRoute(it)) }
                 is LocationRoute -> LocationGlass(repo, s.id, { pop() })
-                is PersonRoute -> PersonScreen(repo, s.id, { pop() }, openListing) { push(ShowroomRoute(s.id)) }
+                is PersonRoute -> PersonScreen(repo, s.id, { pop() }, openListing, { push(ShowroomRoute(s.id)) }) { push(ChatRoute(it)) }
                 is GuideRoute -> GuideScreen(repo, s.slug, { pop() })
                 ReferralRoute -> ReferralScreen(repo, { pop() })
                 StorageRoute -> StorageScreen(repo, { pop() })
@@ -581,6 +589,14 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 MyReportsRoute -> MyReportsScreen(repo, { pop() }) { push(ReportDetailRoute(it)) }
                 is ReportDetailRoute -> ReportDetailScreen(repo, s.ticket, { pop() })
                 BanksRoute -> BankAccountsScreen(repo, { pop() })
+                // v3.27.0: Phase 2 screens
+                is GalleryRoute -> GalleryLightboxScreen(s.photos, s.start, s.title) { pop() }
+                DiscoverRoute -> DiscoverScreen(repo, { pop() }, openListing, { push(AskWordsRoute("")) }) { push(RelocGuideRoute) }
+                is AskWordsRoute -> AskPlainWordsScreen(repo, s.q, { pop() }, openListing) { u -> if (!routeNative(u)) openWeb("Search", u) }
+                RelocGuideRoute -> RelocationGuideScreen(repo, { pop() }, openWeb)
+                is PerfRoute -> ListingPerformanceScreen(repo, s.id, { pop() }, { push(BoostRoute(s.id)) }) { push(DocsRoute(s.id)) }
+                is BoostRoute -> BoostPromoteScreen(repo, s.id, { pop() })
+                is DocsRoute -> OwnershipDocsScreen(repo, s.id, { pop() })
                 StatementsRoute -> StatementsExportScreen(repo, { pop() })
                 DisputesRoute -> DisputeCenterScreen(repo, { pop() }, { push(EscrowRoomRoute(it)) }, { push(MyReportsRoute) })
                 is EscrowRoomRoute -> EscrowRoomScreen(repo, s.ref, { pop() }, openWeb) { push(ServiceOrderRoute(it)) }

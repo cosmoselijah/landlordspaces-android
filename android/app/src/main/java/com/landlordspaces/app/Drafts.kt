@@ -95,6 +95,16 @@ object Drafts {
     fun waiting(c: Context): Int = all(c).count { it.state == "queued" || it.state == "sending" }
 
     /** Shrinks a picked photo (long side 1920 px, upright) and keeps a private copy; returns its path. */
+    /** v3.27.0: an ownership document (photo or PDF) kept privately with the draft until it is sent. */
+    fun keepDoc(c: Context, uri: Uri): String? = try {
+        val mime = c.contentResolver.getType(uri) ?: ""
+        val ext = when { mime == "application/pdf" -> ".pdf"; mime == "image/png" -> ".png"; mime == "image/webp" -> ".webp"; else -> ".jpg" }
+        val dir = File(c.filesDir, "drafts/docs"); dir.mkdirs()
+        val f = File(dir, "doc" + System.nanoTime() + "_document" + ext)
+        c.contentResolver.openInputStream(uri)?.use { inp -> f.outputStream().use { inp.copyTo(it) } }
+        if (f.length() in 1..(12L * 1024 * 1024)) f.path else { f.delete(); null }
+    } catch (e: Exception) { null }
+
     fun addPhoto(c: Context, uri: Uri): String? {
         try {
             val cr = c.contentResolver
@@ -141,7 +151,8 @@ object Drafts {
                 try {
                     var d = get(c, id) ?: continue
                     if (d.serverId == 0) {
-                        val j = session.call("POST", "/listings", d.fields)
+                        val body = JSONObject(d.fields.toString()).apply { remove("_docs") } // documents go up separately, privately
+                        val j = session.call("POST", "/listings", body)
                         update(c, id) { it.serverId = j.optInt("id") }
                         d = get(c, id) ?: continue
                     }
@@ -160,6 +171,22 @@ object Drafts {
                         }
                         update(c, id) { it.uploaded += 1 }
                         d = get(c, id) ?: break
+                    }
+                    // v3.27.0: ownership documents, one at a time; each one sent is taken off the draft
+                    while (!stopped) {
+                        val cur = get(c, id) ?: break
+                        val list = cur.fields.optJSONArray("_docs") ?: break
+                        if (list.length() == 0) break
+                        val o = list.optJSONObject(0) ?: break
+                        val f = File(o.optString("path"))
+                        if (f.exists()) {
+                            update(c, id) { it.note = "Sending ownership documents" }
+                            try {
+                                session.siteUpload("/api/mobile/v1/listings/${cur.serverId}/docs", "doc", f, if (f.name.endsWith(".pdf")) "application/pdf" else if (f.name.endsWith(".png")) "image/png" else "image/jpeg", o.optString("type"))
+                            } catch (e: ApiError) { if (e.status == 401 || e.status == 429 || e.status >= 500) throw e }
+                            try { f.delete() } catch (e: Exception) { }
+                        }
+                        update(c, id) { x -> val a = x.fields.optJSONArray("_docs") ?: JSONArray(); val rest = JSONArray(); for (k in 1 until a.length()) rest.put(a.get(k)); x.fields.put("_docs", rest) }
                     }
                     if (stopped || get(c, id)?.state == "draft") { update(c, id) { it.note = "Stopped. " + it.uploaded + " of " + it.photos.size + " photos sent. Tap Send to continue." }; continue }
                     update(c, id) { x ->

@@ -129,7 +129,7 @@ fun DetailGlass(
             val photos = x.photos.ifEmpty { listOf(l.cover) }
             val pager = rememberPagerState(pageCount = { photos.size })
             Box(m.clip(RoundedCornerShape(if (wide) 20.dp else 0.dp))) {
-                HorizontalPager(pager, Modifier.fillMaxSize()) { i -> AsyncImage(model = photos[i], contentDescription = l.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().background(Glass.E2)) }
+                HorizontalPager(pager, Modifier.fillMaxSize()) { i -> AsyncImage(model = photos[i], contentDescription = l.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().background(Glass.E2).clickable { Nav621.open(GalleryRoute(photos, i, l.title)) }) } // v3.27.0: tap for the full-screen gallery
                 Box(Modifier.fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color(0x99041F1C), Color.Transparent))))
                 Row(Modifier.fillMaxWidth().then(if (wide) Modifier else Modifier.statusBarsPadding()).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back", onBack, night = true)
@@ -155,7 +155,7 @@ fun DetailGlass(
             SolidPanel(Modifier.fillMaxWidth()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (l.verified) Tag("Verified", Brand.SuccessSoft, Brand.Success)
-                    Tag(when (l.market) { "rent" -> "To rent"; "buy" -> "Wanted"; else -> "For sale" }, if (l.market == "buy") Brand.WarnSoft else Brand.MintSoft, if (l.market == "buy") Brand.Warn else Brand.PrimaryDark)
+                    Tag(when (l.market) { "rent" -> "To rent"; "buy" -> "Property Request"; else -> "For sale" }, if (l.market == "buy") Brand.WarnSoft else Brand.MintSoft, if (l.market == "buy") Brand.Warn else Brand.PrimaryDark)
                     if (l.featured) Tag("Featured", Brand.WarnSoft, Brand.Warn)
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -265,7 +265,7 @@ fun DetailGlass(
 }
 
 @Composable
-private fun EnquiryDialog(repo: Repo, propertyId: Int, onClose: () -> Unit, onSent: (Int) -> Unit) {
+internal fun EnquiryDialog(repo: Repo, propertyId: Int, onClose: () -> Unit, onSent: (Int) -> Unit) {
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("Hello, I am interested in this property. Is it still available?") }
     var sending by remember { mutableStateOf(false) }
@@ -279,7 +279,7 @@ private fun EnquiryDialog(repo: Repo, propertyId: Int, onClose: () -> Unit, onSe
 
 /** Booking uses the website's scheduling engine: open times come from the owner's calendar, and the server checks the time is still free when you book. */
 @Composable
-private fun ViewingDialog(repo: Repo, propertyId: Int, onClose: () -> Unit, onBooked: (String) -> Unit) {
+internal fun ViewingDialog(repo: Repo, propertyId: Int, onClose: () -> Unit, onBooked: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var avail by remember { mutableStateOf<JSONObject?>(null) }
     var error by remember { mutableStateOf("") }
