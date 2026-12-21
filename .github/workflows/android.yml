@@ -71,7 +71,9 @@ jobs:
           # Maven Central sometimes answers "429 Too Many Requests" while downloading libraries: wait and try again (up to twice) before reporting a failure.
           ok=0
           for attempt in 1 2 3; do
-            if gradle --no-daemon assembleRelease bundleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"; then ok=1; break; fi
+            # v3.30.5: the website APK has the in-app updater; the Play bundle is built separately without it (Play updates apps itself
+            # and does not allow REQUEST_INSTALL_PACKAGES for that).
+            if gradle --no-daemon assembleRelease 2>&1 | tee "$RUNNER_TEMP/build.log" && gradle --no-daemon bundleRelease -PplayStore=true 2>&1 | tee -a "$RUNNER_TEMP/build.log"; then ok=1; break; fi
             grep -qE 'status code (429|5[0-9][0-9])|Read timed out|Connection reset' "$RUNNER_TEMP/build.log" || break
             echo "Library download refused (attempt $attempt). Waiting before trying again."; sleep $((attempt * 90))
           done

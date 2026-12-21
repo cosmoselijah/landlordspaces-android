@@ -17,13 +17,17 @@ android {
         applicationId = "com.landlordspaces.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 74
-        versionName = "3.30.4"
+        versionCode = 75
+        versionName = "3.30.5"
         // Google Navigation SDK key: from the MAPS_API_KEY repository secret at build time, never stored in the code.
         val mapsKey = System.getenv("MAPS_API_KEY") ?: ""
         manifestPlaceholders["MAPS_API_KEY"] = mapsKey
         buildConfigField("boolean", "GOOGLE_NAV", if (mapsKey.isNotBlank()) "true" else "false")
+        // v3.30.5: the in-app updater is only in the website APK. The Play Store bundle is built with -PplayStore=true and leaves it out.
+        buildConfigField("boolean", "SELF_UPDATE", if (project.hasProperty("playStore")) "false" else "true")
     }
+    // the install permission is added only to the website APK
+    if (!project.hasProperty("playStore")) sourceSets.getByName("release").manifest.srcFile("src/selfupdate/AndroidManifest.xml")
 
     signingConfigs {
         create("release") {

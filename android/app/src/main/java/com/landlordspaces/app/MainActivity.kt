@@ -172,10 +172,12 @@ fun App(session: Session, link: MutableState<String?>) {
         }
     }
     // Fingerprint sign-in: after 5 minutes in the background the app asks for the fingerprint again.
+    val updScope = rememberCoroutineScope() // v3.30.5: in-app updates
     val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     DisposableEffect(owner) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
             if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) Launch.awayAt = System.currentTimeMillis()
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) AppUpdate.onResume(context, updScope, phase == "main") // v3.30.5: resume an install after "Allow installs"; throttled check
             if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) gateOk = LocGate.ok(context) // location switched off or refused in Settings: back to the location step
             if (e == androidx.lifecycle.Lifecycle.Event.ON_START && phase == "main" && session.bio && Launch.awayAt > 0 && System.currentTimeMillis() - Launch.awayAt > 5 * 60_000 && Bio.available(context)) {
                 Launch.signedIn = false; phase = "bio"
@@ -190,11 +192,16 @@ fun App(session: Session, link: MutableState<String?>) {
         when (phase) {
             "intro" -> { val sc by Social.pending.collectAsState(); if (sc != null) phase = "auth"; Onboarding { phase = "auth" } }
             "bio" -> BiometricGate(onUnlocked = { Launch.signedIn = true; phase = "main" }, onPassword = { phase = "auth" })
-            "auth" -> AuthScreen(session, startRegister = false, onDone = { Launch.signedIn = true; Launch.notice = ""; phase = "main" }, onBack = { phase = "intro" }, notice = Launch.notice)
+            "auth" -> AuthScreen(session, startRegister = false, onDone = { Launch.signedIn = true; Launch.notice = ""; AppUpdate.justSignedIn = true; phase = "main" }, onBack = { phase = "intro" }, notice = Launch.notice)
             // v3.13.0: location first. Until it is allowed and switched on, the member sees only the location step (or signs out).
             else -> if (emailAsk) EmailVerifyScreen(session, { emailAsk = false }, { emailAsk = false })
                 else if (!gateOk) LocationGate(session, onSignOut = { session.signOut(); Alerts.stop(context); Push.forget(context); Drafts.clearAll(context); Launch.signedIn = false; Launch.notice = ""; phase = "auth" }) { gateOk = true }
                 else MainShell(session, link) { Drafts.clearAll(context); EmailGate.asked = false; Launch.signedIn = false; Launch.notice = ""; phase = "auth" }
+        }
+        // v3.30.5: update check right after sign-in (ignores the 6-hour pause) and on cold start; the prompt sits above everything
+        if (phase == "main") {
+            LaunchedEffect(Unit) { val first = AppUpdate.justSignedIn; AppUpdate.justSignedIn = false; AppUpdate.check(context, ignorePause = first) }
+            AppUpdateHost()
         }
         if (film) IntroFilm { film = false; Launch.played = true; context.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).edit().putBoolean("film_seen_v2", true).apply() }
     }
