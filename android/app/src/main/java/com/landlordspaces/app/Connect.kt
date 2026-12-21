@@ -79,7 +79,7 @@ fun ConnectGlass(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Un
                     }
                 }
             }
-            item { PrimaryButton("Request a service", { openWeb("Landlordspaces Connect", "/account/connect") }, Modifier.fillMaxWidth(), icon = Icons.Outlined.Add) }
+            item { PrimaryButton("Request a service", { openWeb("Book a pro", "/services/request") }, Modifier.fillMaxWidth(), icon = Icons.Outlined.Add) }
             if (isPro) item {
                 Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(14.dp)).padding(4.dp)) {
                     listOf("mine" to "My requests", "jobs" to "My jobs").forEach { (k, l) ->

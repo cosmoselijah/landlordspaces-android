@@ -100,6 +100,21 @@ class Repo(val session: Session) {
     fun saveProfile(name: String, phone: String, city: String): JSONObject =
         session.call("POST", "/profile", JSONObject().put("name", name).put("phone", phone).put("city", city))
     fun sessions(): List<JSONObject> = session.call("GET", "/sessions").optJSONArray("sessions").objects()
+    // v3.30.0 (website phase 626): profile photo, password and two-step sign-in, natively
+    fun security(): JSONObject = session.fresh("GET", "/security")
+    /** A password change signs every other device out; this phone gets its new sign-in in the answer and keeps it. */
+    fun changePassword(current: String, password: String, confirm: String): JSONObject {
+        val r = session.fresh("POST", "/security/password", JSONObject().put("current", current).put("password", password).put("confirm", confirm))
+        r.optJSONObject("tokens")?.let { t -> val a = t.optString("access_token"); val f = t.optString("refresh_token"); if (a.isNotEmpty() && f.isNotEmpty()) { session.access = a; session.refresh = f } }
+        return r
+    }
+    fun twoFaBegin(): JSONObject = session.fresh("POST", "/security/2fa/begin", JSONObject())
+    fun twoFaEnable(code: String): JSONObject = session.fresh("POST", "/security/2fa/enable", JSONObject().put("code", code))
+    fun twoFaDisable(password: String, code: String): JSONObject = session.fresh("POST", "/security/2fa/disable", JSONObject().put("password", password).put("code", code))
+    fun twoFaBackup(password: String): JSONObject = session.fresh("POST", "/security/2fa/backup", JSONObject().put("password", password))
+    fun twoFaCancel(): JSONObject = session.fresh("POST", "/security/2fa/cancel", JSONObject())
+    fun uploadPhoto(file: java.io.File, mime: String): JSONObject = session.siteUpload("/api/mobile/v1/profile/photo", "photo", file, mime, "")
+    fun removePhoto(): JSONObject = session.fresh("DELETE", "/profile/photo")
     fun revokeAll() { session.call("POST", "/sessions/revoke-all", JSONObject()) }
 
     fun saveSearch(name: String, query: JSONObject, alerts: Boolean): Int {

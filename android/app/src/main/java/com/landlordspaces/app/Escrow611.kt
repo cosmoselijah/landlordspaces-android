@@ -128,8 +128,8 @@ fun EscrowScreen(repo: Repo, onBack: () -> Unit, openRoom: (String) -> Unit, ope
                 Text("Pay with Wallet Only, Split-Pay (Available first, the rest by card, bank transfer or USSD) or Card/Bank. Card and bank payments are confirmed by the provider, then locked in escrow.", color = P.muted, fontSize = 12.5.sp)
                 E11Fund(P, "P2P Service · Express", "The nearest online professional accepts within seconds.") { openRequest("express") }
                 E11Fund(P, "P2P Service · Normal", "Compare live prices and pick your professional.") { openRequest("pick") }
-                E11Fund(P, "Property Inspection", "Choose a home, then book an inspector on its reservation page.") { openWeb("Homes for rent", "/for-rent") }
-                E11Fund(P, "Reservation deposit", "Reserve a home from its listing page.") { openWeb("Homes for rent", "/for-rent") }
+                E11Fund(P, "Property Inspection", "Book an inspector. The fee is held in escrow until you accept the report.") { openWeb("Property inspection", "/services/request?category=inspection") }
+                E11Fund(P, "Reservation deposit", "Pick a home, then tap Reserve on it.") { openWeb("Reserve a home", "app:reserve") }
             }
             // v3.26.0: Dispute Center and My Reports
             W10Card(P) {

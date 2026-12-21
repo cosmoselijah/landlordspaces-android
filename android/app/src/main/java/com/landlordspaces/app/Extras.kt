@@ -175,18 +175,20 @@ fun ProfileScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> U
     var phone by remember { mutableStateOf("") }
     var city by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
+    var photo by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
     var good by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        online { repo.me() }.onSuccess { u -> name = u.str("name"); phone = u.str("phone"); city = u.str("city"); email = u.str("email") }.onFailure { note = friendly(it) }
+        online { repo.me() }.onSuccess { u -> name = u.str("name"); phone = u.str("phone"); city = u.str("city"); email = u.str("email"); photo = u.str("avatar") }.onFailure { note = friendly(it) }
         loading = false
     }
     Column(Modifier.fillMaxSize().background(Brand.Bg)) {
         TopBar("My Profile", onBack)
         Loadable(loading, "", {}) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ProfilePhotoCard(repo, photo, name) // v3.30.0: native photo upload
                 Text("Full name", fontWeight = FontWeight.SemiBold)
                 LsField(name, { name = it }, "Your name")
                 Text("Email", fontWeight = FontWeight.SemiBold)
@@ -205,7 +207,7 @@ fun ProfileScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> U
                         saving = false
                     }
                 }, Modifier.fillMaxWidth(), enabled = !saving, loading = saving)
-                OutlineButton("Photo, verification and more", { openWeb("Account settings", "/account/profile") }, Modifier.fillMaxWidth())
+                OutlineButton("Verification badge", { openWeb("Verification", "app:verification") }, Modifier.fillMaxWidth()) // v3.30.0: native
             }
         }
     }
@@ -237,8 +239,7 @@ fun SecurityScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> 
                 if (list.isEmpty()) Text("No other devices.", color = Brand.Muted)
                 OutlineButton("Sign out of all devices", { confirm = true }, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                Text("Password and two-step sign-in", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                PrimaryButton("Manage password and 2-step", { openWeb("Account security", "/account/profile") }, Modifier.fillMaxWidth())
+                SecurityNativeSection(repo) // v3.30.0: password and two-step sign-in, natively
                 val ctx = LocalContext.current
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 8.dp)) {
                     Text("Privacy policy", color = Brand.Primary, modifier = Modifier.clickable { openInBrowser(ctx, "$SITE/p/privacy") })

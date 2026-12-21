@@ -237,7 +237,7 @@ fun WorkspaceScreen(repo: Repo, onBack: () -> Unit, openListing: (Int) -> Unit, 
                     }
                     Text("Quick Actions", fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(top = 6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        QuickAction(Icons.Filled.AddCircle, "List a Property", { openWeb("List a Property", "/account/listings/new") }, Modifier.weight(1f))
+                        QuickAction(Icons.Filled.AddCircle, "List a Property", { openWeb("List a Property", "app:list-property") }, Modifier.weight(1f))
                         QuickAction(Icons.Outlined.Groups, "Manage Tenants", { openWeb("Tenant Manager", "/pro/tenants") }, Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

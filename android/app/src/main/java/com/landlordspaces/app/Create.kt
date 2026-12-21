@@ -346,7 +346,7 @@ fun RentSavingsGlass(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -
             }
             if (d != null && d.optBoolean("loans_enabled")) {
                 item { GlassSectionHead("Rent loans", "Apply", { Nav621.open(RentLoanApplyRoute) }) }
-                if (loans.isEmpty()) item { GlassPanel(Modifier.fillMaxWidth()) { Text("No rent loan", fontWeight = FontWeight.Bold, color = Glass.Text); Text("Short of rent? Apply on the secure loan form; the decision and repayments show here.", color = Glass.Text2, fontSize = 13.sp); PrimaryButton("Apply for a rent loan", { openWeb("Rent loan", "/account/rent-loan") }) } }
+                if (loans.isEmpty()) item { GlassPanel(Modifier.fillMaxWidth()) { Text("No rent loan", fontWeight = FontWeight.Bold, color = Glass.Text); Text("Short of rent? Apply on the secure loan form; the decision and repayments show here.", color = Glass.Text2, fontSize = 13.sp); PrimaryButton("Apply for a rent loan", { openWeb("Rent loan", "app:rent-loan") }) } }
                 items(loans, key = { "l" + it.optInt("id") }) { l ->
                     val cur = l.str("currency"); val inst = l.optJSONArray("installments").objects()
                     SolidPanel(Modifier.fillMaxWidth().clickable { Nav621.open(RentLoanRoute(l.optInt("id"))) }) {

@@ -65,6 +65,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -252,6 +253,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     if (destsOf(env).none { it.key == dest }) dest = homeOf(env)
     val stack = remember { mutableStateListOf<Screen>() }
     var bMarket by remember { mutableStateOf("") }
+    var reserveHint by remember { mutableStateOf(false) } // v3.30.0: Fund escrow → Reservation deposit
     var bCat by remember { mutableStateOf("") }
     var bQuery by remember { mutableStateOf("") }
     var bCity by remember { mutableStateOf("") }
@@ -304,6 +306,11 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         val p = when (p0) { "/wanted", "/requests" -> "/buy"; "/pro/tenants" -> "/tenant-management"; // v3.23.1: website phase 612 names
             "/account/verify" -> "/account/verification"; "/ai" -> "/ask"; "/account/security" -> "/account/profile"; else -> p0 }
         when {
+            // v3.30.0: these open native screens (they used to open website pages)
+            p == "/account/listings/new" || p == "app:list-property" -> push(NewListingRoute("sell"))
+            p == "/account/rent-loan" -> push(RentLoanApplyRoute)
+            Regex("^/property/[^/?#]+$").matches(p) -> push(ListingScreen(p.removePrefix("/property/")))
+            p == "app:reserve" -> { reserveHint = true; bMarket = "rent"; bCat = ""; bQuery = ""; go(Env.MARKET, "search") }
             p.startsWith("app:mortgage") -> { val a = p.substringAfter("?", "").split("&"); push(MortgageRoute(a.getOrNull(0)?.toDoubleOrNull() ?: 0.0, a.getOrNull(1) ?: "")) }
             p == "app:prefs" -> push(PrefsRoute)
             p == "app:referral" || p == "/referral" || p.startsWith("/referral/") -> push(ReferralRoute)
@@ -349,7 +356,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             p.startsWith("app:loc:") -> p.removePrefix("app:loc:").toIntOrNull()?.let { push(LocationRoute(it)) }
             Regex("^/account/listings/(\\d+)/location$").matches(p) -> push(LocationRoute(p.split("/")[3].toInt()))
             p == "/buy" || p == "/wanted" -> push(WantedRoute)
-            p == "/account/rent-savings" && t != "Rent Savings" -> push(RentSavingsRoute)
+            p == "/account/rent-savings" -> push(RentSavingsRoute) // v3.30.0: every Rent Savings button opens the native screen
             p == "/tools/mortgage-calculator" -> push(MortgageRoute(0.0, ""))
             p == "/account/connect/mine" -> push(ConnectRoute)
             p == "/account/listings" -> go(Env.WORK, "properties")
@@ -504,7 +511,10 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                         openFilters = { bFilters = true; openBrowse("", "", "") }, openSavings = { push(RentSavingsRoute) }, openConnect = { push(ConnectRoute) },
                         openWanted = { push(WantedRoute) }, openMortgage = { push(MortgageRoute(0.0, "")) }, openPrefs = { push(PrefsRoute) },
                         openPerson = { push(PersonRoute(it)) }, openGuide = { push(GuideRoute(it)) }, openSaved = { pick("saved") })
-                    "search" -> SearchGlass(repo, size != WidthClass.Compact, paneHinge, bMarket, bCat, bQuery, openListing, bFilters, { bFilters = false }, openWeb, { push(PersonRoute(it)) }, { pick("map") }, bCity)
+                    "search" -> Box(Modifier.fillMaxSize()) {
+                        key(bMarket, bCat, bQuery) { SearchGlass(repo, size != WidthClass.Compact, paneHinge, bMarket, bCat, bQuery, openListing, bFilters, { bFilters = false }, openWeb, { push(PersonRoute(it)) }, { pick("map") }, bCity) }
+                        if (reserveHint) ReserveHintBanner(bMarket, { bMarket = if (bMarket == "sell") "rent" else "sell" }, { reserveHint = false }, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
+                    }
                     "map" -> ExploreMapScreen(repo, size != WidthClass.Compact, openListing)
                     "saved" -> SavedGlass(repo, size != WidthClass.Compact, openListing, { pick("search") })
                     "overview" -> WorkHome(repo, size != WidthClass.Compact, paneHinge, env, { switchEnv(it) }, openListing, { pick("properties") }, { pick("money") }, { pick("messages") }, { push(NotificationsRoute) }, openWeb)
