@@ -74,6 +74,33 @@ object Api {
         } finally { c.disconnect() }
     }
 
+    /** v3.30.2: a form with text fields and several files in one request (inspector application: ID and selfie). */
+    fun siteForm(path: String, fields: List<Pair<String, String>>, files: List<Triple<String, java.io.File, String>>, token: String?): JSONObject {
+        val boundary = "ls" + UUID.randomUUID().toString().replace("-", "")
+        val c = URL(SITE + path).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 90000; c.doOutput = true; c.setChunkedStreamingMode(0)
+            c.setRequestProperty("Accept", "application/json")
+            c.setRequestProperty("User-Agent", "LandlordspacesApp/" + BuildConfig.VERSION_NAME)
+            if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
+            c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            c.outputStream.use { o ->
+                fields.forEach { (k, v) -> o.write(("--$boundary\r\nContent-Disposition: form-data; name=\"" + k + "\"\r\n\r\n" + v + "\r\n").toByteArray()) }
+                files.forEach { (k, f, mime) ->
+                    o.write(("--$boundary\r\nContent-Disposition: form-data; name=\"" + k + "\"; filename=\"" + f.name + "\"\r\nContent-Type: " + mime + "\r\n\r\n").toByteArray())
+                    f.inputStream().use { it.copyTo(o) }; o.write("\r\n".toByteArray())
+                }
+                o.write(("--$boundary--\r\n").toByteArray())
+            }
+            val status = c.responseCode
+            val stream = if (status in 200..299) c.inputStream else c.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
+            val json = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+            if (status !in 200..299) throw ApiError(json.optString("error", "http_$status"), json.optString("message", "That could not be sent. Please try again."), status)
+            return json
+        } finally { c.disconnect() }
+    }
+
     /** Sends one photo to the server as a multipart upload. */
     fun upload(path: String, file: java.io.File, token: String?): JSONObject {
         val boundary = "ls" + UUID.randomUUID().toString().replace("-", "")
@@ -310,6 +337,12 @@ class Session(context: Context) {
             }
             throw e
         }
+    }
+
+    fun siteForm(path: String, fields: List<Pair<String, String>>, files: List<Triple<String, java.io.File, String>>): JSONObject {
+        val used = access
+        try { return Api.siteForm(path, fields, files, used) }
+        catch (e: ApiError) { if (e.status == 401 && refresh != null) { renew(used); return Api.siteForm(path, fields, files, access) }; throw e }
     }
 
     /** Same as [call] but for the website's own JSON endpoints (favourites, enquiries, chat). */

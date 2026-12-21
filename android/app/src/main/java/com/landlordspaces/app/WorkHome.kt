@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.Calculate
@@ -160,7 +161,7 @@ fun WorkHome(
         }
         scope.launch {
             online { repo.session.fresh("GET", "/wallet/summary") }.onSuccess { w11 = it }
-            online { repo.session.fresh("GET", "/wallet/ledger?page=1") }.onSuccess { r -> recent = r.optJSONArray("rows").objects().take(2) }
+            online { repo.session.fresh("GET", "/wallet/ledger?page=1") }.onSuccess { r -> recent = r.optJSONArray("rows").objects().take(1) }
         }
         scope.launch { online { repo.home() }.onSuccess { h -> unread = h.optJSONObject("kpi")?.optInt("unread_notifications") ?: 0; msgs = h.optJSONObject("kpi")?.optInt("unread_messages") ?: 0 } }
     }
@@ -269,51 +270,52 @@ fun WorkHome(
             }
         }
     }
-    // the wallet card: balance in the member's own currency, held in escrow and on the way, and the two latest entries with their full titles
+    // v3.30.2: the wallet card sits first, under the role switch: one clear balance, held and incoming money on one line,
+    // the latest ledger entry with its full title, and three actions. Every figure comes from the wallet ledger.
     val walletCard: @Composable () -> Unit = {
         val sm = w11; val bal = sm?.optJSONObject("balances"); val cur = sm?.str("currency")?.ifEmpty { null } ?: "NGN"
         val avail = bal?.let { money2(it.optDouble("available", 0.0), cur) } ?: balance
+        val mint = Color(0xFFBFF0E2); val gold = Color(0xFFF5C74A)
         if (avail != null) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF052E2A), Color(0xFF0B5953), Brand.Primary)))
-            .border(1.dp, Color(0x80F5C74A), RoundedCornerShape(22.dp)).clickable { openWallet() }) {
-            Box(Modifier.align(Alignment.TopEnd).size(150.dp).clip(RoundedCornerShape(75.dp)).background(Brush.radialGradient(listOf(Color(0x40F5C74A), Color(0x00F5C74A)))))
-            Box(Modifier.align(Alignment.BottomStart).size(110.dp).clip(RoundedCornerShape(55.dp)).background(Brush.radialGradient(listOf(Color(0x335EEAD4), Color(0x005EEAD4)))))
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x26FFFFFF)), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.AccountBalanceWallet, null, tint = Color(0xFFF5C74A), modifier = Modifier.size(17.dp)) }
-                    Text("Wallet", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text(cur, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B1D00), modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color(0xFFF5C74A)).padding(horizontal = 9.dp, vertical = 3.dp))
+            .border(1.dp, Color(0x4DF5C74A), RoundedCornerShape(22.dp))
+            .semantics(mergeDescendants = false) { contentDescription = "Wallet, available balance $avail" }) {
+            Box(Modifier.align(Alignment.TopEnd).size(160.dp).clip(RoundedCornerShape(80.dp)).background(Brush.radialGradient(listOf(Color(0x33F5C74A), Color(0x00F5C74A)))))
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { openWallet() }, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.AccountBalanceWallet, null, tint = gold, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                    Text("WALLET", color = mint, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
+                    Text(cur, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B1D00), modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(gold).padding(horizontal = 9.dp, vertical = 3.dp))
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Open wallet", tint = mint, modifier = Modifier.padding(start = 4.dp).size(20.dp))
                 }
-                Text("Available balance", fontSize = 12.sp, color = Color(0xFFBFF0E2))
-                Text(avail, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, style = TextStyle(fontFeatureSettings = "tnum"), maxLines = 1)
-                if (bal != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("In escrow" to bal.optDouble("held", 0.0), "On the way" to bal.optDouble("on_the_way", 0.0)).forEach { (l, v) ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0x1FFFFFFF)).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                            Text(l, fontSize = 11.sp, color = Color(0xFFBFF0E2)); Text(money2(v, cur), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                Spacer(Modifier.height(10.dp))
+                Text("Available balance", fontSize = 12.sp, color = mint)
+                Text(avail, fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, style = TextStyle(fontFeatureSettings = "tnum"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (bal != null) Text("In escrow " + money2(bal.optDouble("held", 0.0), cur) + "   ·   On the way " + money2(bal.optDouble("on_the_way", 0.0), cur),
+                    fontSize = 12.sp, color = mint, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFeatureSettings = "tnum"))
+                else held?.let { Text("In escrow $it", fontSize = 12.sp, color = mint) }
+                recent.firstOrNull()?.let { t ->
+                    val a = t.optDouble("amount", 0.0); val void = t.optJSONObject("outcome")?.optBoolean("void") == true; val tc = t.str("currency").ifEmpty { cur }
+                    Spacer(Modifier.height(12.dp))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x26FFFFFF)))
+                    Row(Modifier.fillMaxWidth().clickable { openWallet() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Latest", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = gold)
+                            // the exact title from the ledger ("Rent Savings returned", never shortened)
+                            Text(t.str("title").ifEmpty { t.str("label") }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (void) mint else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(t.str("at").take(10) + " · " + t.str("channel"), fontSize = 10.5.sp, color = Color(0xFFB9DCD6), maxLines = 1)
                         }
+                        Text((if (a > 0) "+" else if (a < 0) "−" else "") + money2(kotlin.math.abs(a), tc), fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
+                            color = if (void) Color(0xFF9CC9C1) else if (a > 0) Color(0xFF86EFAC) else Color.White,
+                            style = if (void) TextStyle(textDecoration = TextDecoration.LineThrough) else TextStyle(fontFeatureSettings = "tnum"))
                     }
-                } else held?.let { Text("Held in escrow: $it", fontSize = 12.sp, color = Color(0xFFB9DCD6)) }
-                if (recent.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    Text("Recent activity", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF5C74A), modifier = Modifier.padding(vertical = 4.dp))
-                    recent.forEach { t -> val a = t.optDouble("amount", 0.0); val void = t.optJSONObject("outcome")?.optBoolean("void") == true; val tc = t.str("currency").ifEmpty { cur }
-                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Column(Modifier.weight(1f)) {
-                                // v3.25.0: the exact title from the ledger ("Rent Savings returned", never shortened to "Rent")
-                                Text(t.str("title").ifEmpty { t.str("label") }, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = if (void) Color(0xFFB9DCD6) else Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(t.str("at").take(10) + " · " + t.str("channel") + (if (void) " · " + (t.optJSONObject("outcome")?.str("impact_text")?.let { if (t.optJSONObject("outcome")?.optBoolean("returning") == true) it else money2Fixed(0.0, tc) + " impact" } ?: "") else ""), fontSize = 10.5.sp, color = Color(0xFFB9DCD6), maxLines = 1)
-                            }
-                            Text((if (a > 0) "+" else if (a < 0) "−" else "") + money2(kotlin.math.abs(a), tc), fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                                color = if (void) Color(0xFF9CC9C1) else if (a > 0) Color(0xFF86EFAC) else Color.White,
-                                style = if (void) TextStyle(textDecoration = TextDecoration.LineThrough) else TextStyle.Default)
-                        }
-                    }
-                }
+                } ?: Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(Triple(Icons.Outlined.Add, "Add money", true), Triple(Icons.Outlined.ArrowUpward, "Withdraw", false), Triple(Icons.Outlined.Shield, "Escrow", false)).forEach { (ic, l, gold) ->
-                        Row(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(99.dp)).background(if (gold) Color(0xFFF5C74A) else Color(0x26FFFFFF))
+                    listOf(Triple(Icons.Outlined.Add, "Add money", true), Triple(Icons.Outlined.ArrowUpward, "Withdraw", false), Triple(Icons.Outlined.Shield, "Escrow", false)).forEach { (ic, l, g) ->
+                        Row(Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(99.dp)).background(if (g) gold else Color(0x26FFFFFF))
                             .clickable { if (l == "Escrow") openWeb("Escrow & Holds", "/account/escrow") else openWallet() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                            Icon(ic, null, Modifier.size(16.dp), tint = if (gold) Color(0xFF2B1D00) else Color.White); Spacer(Modifier.width(5.dp))
-                            Text(l, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (gold) Color(0xFF2B1D00) else Color.White, maxLines = 1)
+                            Icon(ic, null, Modifier.size(16.dp), tint = if (g) Color(0xFF2B1D00) else Color.White); Spacer(Modifier.width(5.dp))
+                            Text(l, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (g) Color(0xFF2B1D00) else Color.White, maxLines = 1)
                         }
                     }
                 }
@@ -360,22 +362,25 @@ fun WorkHome(
     Box(Modifier.fillMaxSize().glassBackground()) {
         if (!wide) {
             // bottom padding keeps the last tiles and portfolio rows clear of the + button and the tab bar
-            RefreshBox(false, { load() }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                item { Box(Modifier.statusBarsPadding()) { header() } }
+            // v3.30.2: the title bar stays fixed below the phone's status bar, so the clock and icons never sit on top of it
+            Column(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp)) { header() }
+            RefreshBox(false, { load() }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item { GlassEnvSwitch(env, onEnv, Modifier.fillMaxWidth()) }
                 item { modes() }
                 item { errorBox() }
+                item { walletCard() } // v3.30.2: wallet first, above Action required
                 item { actions() }
                 item { kpis() }
-                item { walletCard() }
                 item { GlassSectionHead("Quick tools") }
                 item { quick() }
                 if (mode == "landlord") item { portfolio() }
             } }
+            }
         } else {
             TwoPane(hinge, 0.5f, Modifier.statusBarsPadding().navigationBarsPadding().padding(14.dp),
-                start = { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { header() }; item { modes() }; item { errorBox() }; item { actions() }; item { kpis() }; if (mode == "landlord") item { portfolio() } } },
-                end = { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { walletCard() }; item { GlassSectionHead("Quick tools") }; item { quick() } } },
+                start = { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { header() }; item { modes() }; item { errorBox() }; item { walletCard() }; item { actions() }; item { kpis() }; if (mode == "landlord") item { portfolio() } } },
+                end = { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { GlassSectionHead("Quick tools") }; item { quick() } } },
             )
         }
     }

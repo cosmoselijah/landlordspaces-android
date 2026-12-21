@@ -277,11 +277,8 @@ fun InspectorJobsScreen(repo: Repo, onBack: () -> Unit, openJob: (Int) -> Unit, 
         val me = x.optJSONObject("me"); val rules = x.optJSONObject("rules") ?: JSONObject()
         if (msg.isNotEmpty()) Text(msg, color = Brand.PrimaryDark, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
         if (me == null || me.str("status") != "approved") {
-            Card621 {
-                Text(if (me == null) "Become an inspector" else "Your application: " + me.str("status"), fontWeight = FontWeight.Bold, color = Brand.Ink)
-                Text("Inspectors visit homes for clients who cannot go themselves, and earn " + rules.optInt("share_pct") + "% of each inspection fee. You apply once with your ID and a selfie; our team checks them.", color = Brand.Muted, fontSize = 13.sp)
-                if (me == null) PrimaryButton("Apply", { openWeb("Become an inspector", x.str("apply_url")) }, Modifier.fillMaxWidth())
-            }
+            // v3.30.2: the application is native and sent once (website phase 627)
+            InspectorApplyCard(repo, x.optJSONObject("application"), rules) { load() }
         } else Text("Rating " + (if (me.optInt("ratings") > 0) "★ " + me.optDouble("rating") + " (" + me.optInt("ratings") + ")" else "not yet") + " · " + me.optInt("jobs_done") + " jobs done", color = Brand.Muted, fontSize = 13.sp)
         val mine = x.optJSONArray("mine").objects()
         if (mine.isNotEmpty()) { Text("My jobs", fontWeight = FontWeight.ExtraBold, color = Brand.Ink); mine.forEach { j -> JobCard(j, { openJob(j.optInt("id")) }) {

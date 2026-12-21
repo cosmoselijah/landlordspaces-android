@@ -308,6 +308,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         when {
             // v3.30.0: these open native screens (they used to open website pages)
             p == "/account/listings/new" || p == "app:list-property" -> push(NewListingRoute("sell"))
+            p == "/account/connect" || p == "app:connect-portal" -> push(ConnectPortalRoute) // v3.30.2: native Connect requests
             p == "/account/rent-loan" -> push(RentLoanApplyRoute)
             Regex("^/property/[^/?#]+$").matches(p) -> push(ListingScreen(p.removePrefix("/property/")))
             p == "app:reserve" -> { reserveHint = true; bMarket = "rent"; bCat = ""; bQuery = ""; go(Env.MARKET, "search") }
@@ -333,7 +334,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             p.startsWith("app:docs:") -> p.removePrefix("app:docs:").toIntOrNull()?.let { push(DocsRoute(it)) }
             Regex("^/account/listings/(\\d+)/verify$").matches(p) -> push(DocsRoute(p.split("/")[3].toInt()))
             // v3.28.0 (phase 623): Inspections, Agency Hub, Tenant Manager receipts
-            p == "app:inspect-jobs" || p == "/account/inspect-jobs" && t != "Become an inspector" -> push(InspectJobsRoute)
+            p == "app:inspect-jobs" || p.substringBefore("?") == "/account/inspect-jobs" -> push(InspectJobsRoute) // v3.30.2: the application is native too
             p == "app:agency" || p == "/pro/agency" || p == "/business/team" && t != "Team" -> push(AgencyRoute)
             p == "app:tm-receipts" -> push(TmReceiptsRoute)
             p == "app:banks" || p == "/account/wallet/banks" -> push(BanksRoute)
@@ -407,6 +408,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             path.startsWith("/account/referrals") || path.startsWith("/referral") -> push(ReferralRoute)
             path.startsWith("/account/inspect-jobs") -> push(InspectJobsRoute) // v3.28.0
             path.startsWith("/pro/agency") -> push(AgencyRoute)
+            path == "/account/connect" -> push(ConnectPortalRoute) // v3.30.2
             path.startsWith("/account/connect") || path.startsWith("/account/services") -> push(ConnectRoute)
             path.startsWith("/account/deals/") && n(2) != null -> push(DealRoute(n(2)!!, false))
             path.startsWith("/account/deposits/") && n(2) != null -> push(DealRoute(n(2)!!, true))
@@ -592,6 +594,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 DealsRoute -> DealsGlass(repo, { pop() }, { push(DealRoute(it, false)) }, { push(DealRoute(it, true)) })
                 is DealRoute -> DealDetailGlass(repo, s.id, s.deposit, { pop() })
                 ConnectRoute -> ConnectGlass(repo, { pop() }, openWeb, { tg -> push(MapRoute(tg, true)) })
+                ConnectPortalRoute -> ConnectPortalScreen(repo, { pop() }, { push(InspectJobsRoute) }, { push(ConnectRoute) }, { go(Env.WORK, "money") }, { openWeb("Verification", "app:verification") }) // v3.30.2
                 is NewListingRoute -> NewListingScreen(session, repo, s.market, { pop() })
                 WantedRoute -> WantedGlass(repo, { pop() }, openListing, { push(NewListingRoute("buy")) })
                 is MortgageRoute -> MortgageCalc(s.price, s.currency, { pop() }, openWeb)
