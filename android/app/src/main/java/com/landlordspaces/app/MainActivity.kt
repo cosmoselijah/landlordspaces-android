@@ -399,7 +399,10 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             path == "/help" -> push(HelpCenterRoute)
             path.startsWith("/account/rent-savings") && Regex("[?&]goal=(\\d+)").find(p) != null -> push(RentGoalRoute(Regex("[?&]goal=(\\d+)").find(p)!!.groupValues[1].toInt()))
             path.startsWith("/pro/tenants/") && n(2) != null -> push(TmTenantRoute(n(2)!!))
-            path.startsWith("/account/studio") -> push(FloorPlansRoute)
+            // v3.30.1: Plan Studio stays on the web. The studio home opens the native Floor plans list; a link to one plan
+            // (edit, view, comments, review) opens that plan in the web editor directly.
+            path == "/account/studio" || path == "/studio" -> push(FloorPlansRoute)
+            path.startsWith("/account/studio/") -> openWeb("Floor Plan Studio", p)
             path.startsWith("/account/wallet") || path == "/account/payments" -> go(Env.WORK, "money")
             path.startsWith("/account/referrals") || path.startsWith("/referral") -> push(ReferralRoute)
             path.startsWith("/account/inspect-jobs") -> push(InspectJobsRoute) // v3.28.0
@@ -456,7 +459,8 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             }
             path.startsWith("/property/") -> { val slug = path.removePrefix("/property/").substringBefore("/"); resolve { push(ListingScreen(slug)) } }
             Regex("^/(agents|lister)/[^/]+(/catalog)?$").matches(path) -> resolve { openWeb("Landlordspaces", full) }
-            path == "/studio" || path.startsWith("/account/studio") -> go(Env.WORK, "properties")
+            path == "/studio" || path == "/account/studio" -> push(FloorPlansRoute) // v3.30.1: Plan Studio home → native Floor plans list
+            path.startsWith("/account/studio/") -> openWeb("Floor Plan Studio", full.substringBefore("#")) // one plan → the web editor
             path == "/wallet" -> go(Env.WORK, "money")
             path == "/profile" -> push(ProfileRoute)
             path == "/list-property" -> push(NewListingRoute("sell")) // v3.21.0: the website's new address for listing a property
