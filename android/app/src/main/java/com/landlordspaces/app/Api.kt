@@ -18,6 +18,15 @@ private val RENEW_LOCK = Any()
 private val OUTBOX_LOCK = Any()
 
 /** An error answer from the Landlordspaces server (message is safe to show to the person). */
+/** v3.30.4: when the server answers with an error page instead of data, say what kind of problem it was. */
+fun httpWhy(status: Int, fallback: String = "Something went wrong. Please try again."): String = when (status) {
+    502, 503 -> "Landlordspaces is restarting or busy. Please try again in a moment."
+    504 -> "Landlordspaces took too long to answer. Please try again in a moment."
+    404 -> "This part of the app is not available on the server yet. Please try again later."
+    429 -> "Too many tries. Please wait a minute and try again."
+    else -> fallback
+}
+
 class ApiError(val code: String, message: String, val status: Int) : Exception(message)
 
 object Api {
@@ -52,7 +61,7 @@ object Api {
             val stream = if (status in 200..299) c.inputStream else c.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
             val json = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
-            if (status !in 200..299) throw ApiError("http_$status", json.optString("message", "The file could not be sent."), status)
+            if (status !in 200..299) throw ApiError("http_$status", json.optString("message", "").ifEmpty { httpWhy(status, "The file could not be sent.") }, status)
             return json
         } finally {
             c.disconnect()
@@ -70,7 +79,7 @@ object Api {
             if (status in 200..299) return c.inputStream.use { it.readBytes() }
             val text = c.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
             val json = try { JSONObject(text) } catch (e: Exception) { JSONObject() }
-            throw ApiError(json.optString("error", "http_$status"), json.optString("message", "The file could not be downloaded. Please try again."), status)
+            throw ApiError(json.optString("error", "http_$status"), json.optString("message", "").ifEmpty { httpWhy(status, "The file could not be downloaded. Please try again.") }, status)
         } finally { c.disconnect() }
     }
 
@@ -96,7 +105,7 @@ object Api {
             val stream = if (status in 200..299) c.inputStream else c.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
             val json = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
-            if (status !in 200..299) throw ApiError(json.optString("error", "http_$status"), json.optString("message", "That could not be sent. Please try again."), status)
+            if (status !in 200..299) throw ApiError(json.optString("error", "http_$status"), json.optString("message", "").ifEmpty { httpWhy(status, "That could not be sent. Please try again.") }, status)
             return json
         } finally { c.disconnect() }
     }
@@ -125,7 +134,7 @@ object Api {
             val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
             val json = try { JSONObject(text) } catch (e: Exception) { JSONObject() }
             if (status !in 200..299 || !json.optBoolean("ok", false)) {
-                throw ApiError(json.optString("error", "http_$status"), json.optString("message", "Something went wrong. Please try again."), status)
+                throw ApiError(json.optString("error", "http_$status"), json.optString("message", "").ifEmpty { httpWhy(status) }, status)
             }
             return json
         } finally {
@@ -154,7 +163,7 @@ object Api {
             if (status !in 200..299 || (needOk && !json.optBoolean("ok", false))) {
                 throw ApiError(
                     json.optString("error", "http_$status"),
-                    json.optString("message", "Something went wrong. Please try again."),
+                    json.optString("message", "").ifEmpty { httpWhy(status) },
                     status
                 )
             }
