@@ -38,6 +38,7 @@ class Listing(
     val bedrooms: Int?, val bathrooms: Int?, val parking: Int?, val size: Double, val sizeUnit: String, val area: String, val cover: String,
     val photos: Int, val verified: Boolean, val featured: Boolean, var saved: Boolean, val ownerName: String, val ownerVerified: Boolean, val slug: String = "",
     val lat: Double? = null, val lng: Double? = null,
+    val alsoListed: Int = 0, // v3.30.3: likely duplicates collapsed into this one by the ranking engine (website phase 628)
 ) {
     val priceText: String get() = money(price, currency)
     val periodText: String get() = if (period.isNotEmpty() && market == "rent") "/" + period else ""
@@ -52,6 +53,7 @@ class Listing(
                 o.str("area"), img(o.str("cover")), o.optInt("photos"), o.optBoolean("verified"), o.optBoolean("featured"), o.optBoolean("saved"),
                 ow.str("name"), ow.optBoolean("verified"), o.str("slug"),
                 if (o.isNull("lat") || !o.has("lat")) null else o.optDouble("lat"), if (o.isNull("lng") || !o.has("lng")) null else o.optDouble("lng"),
+                o.optInt("also_listed", 0),
             )
         }
     }

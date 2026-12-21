@@ -669,8 +669,12 @@ fun RowCard(l: Listing, onClick: () -> Unit, onSave: () -> Unit) {
         Box(Modifier.fillMaxHeight().weight(0.52f).clip(RoundedCornerShape(18.dp)).background(Brand.Bg)) {
             if (l.cover.isNotEmpty()) AsyncImage(model = l.cover, contentDescription = l.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             else Icon(Icons.Outlined.HomeWork, null, Modifier.align(Alignment.Center).size(36.dp), tint = Glass.Text2)
-            if (l.verified) Row(Modifier.padding(8.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF0B6B45)).padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { // v3.30.3: Featured is labelled in words
+                if (l.verified) Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF0B6B45)).padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Icon(Icons.Filled.CheckCircle, null, Modifier.size(13.dp), tint = Color.White); Text("Verified", color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            }
+                if (l.featured) Text("Featured", color = Color(0xFF4C1D95), fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFEDE9FE)).padding(horizontal = 8.dp, vertical = 3.dp))
             }
             Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp).clip(CircleShape).background(Color.White).clickable(onClickLabel = if (l.saved) "Remove from Saved" else "Save") { onSave() }, contentAlignment = Alignment.Center) {
                 Icon(if (l.saved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, if (l.saved) "Saved" else "Save", Modifier.size(20.dp), tint = Color(0xFFDC2626))
@@ -679,7 +683,10 @@ fun RowCard(l: Listing, onClick: () -> Unit, onSave: () -> Unit) {
                 modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xB30F172A)).padding(horizontal = 7.dp, vertical = 2.dp))
         }
         Column(Modifier.weight(0.48f).fillMaxHeight().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Text(l.title, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, lineHeight = 18.sp, color = Brand.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column {
+                Text(l.title, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, lineHeight = 18.sp, color = Brand.Ink, maxLines = if (l.alsoListed > 0) 1 else 2, overflow = TextOverflow.Ellipsis)
+                if (l.alsoListed > 0) Text("Also listed by " + l.alsoListed + " other agent" + (if (l.alsoListed > 1) "s" else ""), fontSize = 11.5.sp, color = Glass.Text2, maxLines = 1)
+            }
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(l.priceText, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0B6B45), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (l.periodText.isNotEmpty()) Text(" / " + l.periodText.removePrefix("/"), fontSize = 12.sp, color = Glass.Text2, maxLines = 1)

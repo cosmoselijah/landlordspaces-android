@@ -307,6 +307,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             "/account/verify" -> "/account/verification"; "/ai" -> "/ask"; "/account/security" -> "/account/profile"; else -> p0 }
         when {
             // v3.30.0: these open native screens (they used to open website pages)
+            Regex("^/account/listings/(\\d+)/still-available$").matches(p) -> push(StillAvailableRoute(p.split("/")[3].toInt())) // v3.30.3
             p == "/account/listings/new" || p == "app:list-property" -> push(NewListingRoute("sell"))
             p == "/account/connect" || p == "app:connect-portal" -> push(ConnectPortalRoute) // v3.30.2: native Connect requests
             p == "/account/rent-loan" -> push(RentLoanApplyRoute)
@@ -409,6 +410,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             path.startsWith("/account/inspect-jobs") -> push(InspectJobsRoute) // v3.28.0
             path.startsWith("/pro/agency") -> push(AgencyRoute)
             path == "/account/connect" -> push(ConnectPortalRoute) // v3.30.2
+            Regex("^/account/listings/(\\d+)/still-available$").matches(path) -> push(StillAvailableRoute(seg[2].toInt())) // v3.30.3: 1-tap availability check
             path.startsWith("/account/connect") || path.startsWith("/account/services") -> push(ConnectRoute)
             path.startsWith("/account/deals/") && n(2) != null -> push(DealRoute(n(2)!!, false))
             path.startsWith("/account/deposits/") && n(2) != null -> push(DealRoute(n(2)!!, true))
@@ -594,6 +596,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 DealsRoute -> DealsGlass(repo, { pop() }, { push(DealRoute(it, false)) }, { push(DealRoute(it, true)) })
                 is DealRoute -> DealDetailGlass(repo, s.id, s.deposit, { pop() })
                 ConnectRoute -> ConnectGlass(repo, { pop() }, openWeb, { tg -> push(MapRoute(tg, true)) })
+                is StillAvailableRoute -> StillAvailableScreen(repo, s.id, { pop() }) { slug -> push(ListingScreen(slug)) } // v3.30.3
                 ConnectPortalRoute -> ConnectPortalScreen(repo, { pop() }, { push(InspectJobsRoute) }, { push(ConnectRoute) }, { go(Env.WORK, "money") }, { openWeb("Verification", "app:verification") }) // v3.30.2
                 is NewListingRoute -> NewListingScreen(session, repo, s.market, { pop() })
                 WantedRoute -> WantedGlass(repo, { pop() }, openListing, { push(NewListingRoute("buy")) })
