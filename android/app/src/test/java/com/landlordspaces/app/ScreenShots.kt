@@ -48,17 +48,17 @@ class ScreenShots {
     }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi")
     fun showroomCover() {
-        val r = repo(); r.session.cachePut("g:/showroom/9", res("showroom650.json"))
+        val r = repo(); r.session.cachePut("g:/showroom/999999999", res("showroom650.json"))
         rule.mainClock.autoAdvance = false
-        rule.setContent { LsTheme { ShowroomScreen(r, 9, {}, {}, {}) {} } }
+        rule.setContent { LsTheme { ShowroomScreen(r, 999999999, {}, {}, {}) {} } }
         settle(7000)
         rule.onRoot().captureRoboImage("build/shots/showroom_cover.png")
     }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h5200dp-hdpi")
     fun showroomLong() {
-        val r = repo(); r.session.cachePut("g:/showroom/9", res("showroom650.json"))
+        val r = repo(); r.session.cachePut("g:/showroom/999999999", res("showroom650.json"))
         rule.mainClock.autoAdvance = false
-        rule.setContent { LsTheme { Box(Modifier.fillMaxSize()) { ShowroomScreen(r, 9, {}, {}, {}) {} } } }
+        rule.setContent { LsTheme { Box(Modifier.fillMaxSize()) { ShowroomScreen(r, 999999999, {}, {}, {}) {} } } }
         settle(9000)
         rule.onRoot().captureRoboImage("build/shots/showroom_long.png")
     }
@@ -73,7 +73,7 @@ class ScreenShots {
     @Test @Config(sdk = [34], qualifiers = "w412dp-h260dp-xhdpi")
     fun places() {
         val l = org.json.JSONArray("[{\"main\":\"12 Rumuekini Road\",\"secondary\":\"Port Harcourt, Rivers\",\"source\":\"yours\"},{\"main\":\"Rumuekini\",\"secondary\":\"Port Harcourt, Rivers, Nigeria\",\"source\":\"map\"}]").objects()
-        rule.setContent { LsTheme { androidx.compose.foundation.layout.Column { l.forEach { PlaceRow(it) {} } } } }
+        rule.setContent { LsTheme { androidx.compose.material3.Surface { androidx.compose.foundation.layout.Column { l.forEach { PlaceRow(it) {} } } } } }
         rule.waitForIdle(); rule.onRoot().captureRoboImage("build/shots/places.png")
     }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h400dp-xhdpi")

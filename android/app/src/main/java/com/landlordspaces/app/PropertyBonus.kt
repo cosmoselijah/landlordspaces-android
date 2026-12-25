@@ -44,7 +44,7 @@ private fun BonusFigure(v: String, label: String, m: Modifier) {
 @Composable
 fun PropertyBonusScreen(repo: Repo, onBack: () -> Unit, openListingKey: (String) -> Unit, addProperty: () -> Unit, verify: (Int) -> Unit, withdraw: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var d by remember { mutableStateOf<JSONObject?>(null) }
+    var d by remember { mutableStateOf(repo.session.peek("/property-bonus")) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     fun load() { busy = true; scope.launch { online { repo.session.call("GET", "/property-bonus") }.onSuccess { d = it; error = "" }.onFailure { error = friendly(it) }; busy = false } }

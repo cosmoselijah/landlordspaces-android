@@ -594,7 +594,7 @@ fun ShowroomScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -
             }
             if (j.str("about").isNotEmpty()) Text(j.str("about"), fontFamily = Serif, fontSize = 18.sp, lineHeight = 28.sp, color = Color(0xFF33433E))
             val n = st.optInt("active"); val c = st.optInt("closed")
-            Text(listOf(if (n == 1) "1 property on the market" else "$n properties on the market", if (c > 0) "$c let or sold" else "").filter { it.isNotEmpty() }.joinToString(", "), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Brand.PrimaryDark)
+            Text(listOf(if (n == 0) "No property on the market right now" else if (n == 1) "1 property on the market" else "$n properties on the market", if (c > 0) "$c let or sold" else "").filter { it.isNotEmpty() }.joinToString(", "), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Brand.PrimaryDark)
         }
     }
     if (sections.size > 1) page("contents") {
@@ -619,8 +619,8 @@ fun ShowroomScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -
     // the back cover
     page("back") {
         Column(Modifier.padding(top = 40.dp).fillMaxWidth().background(Brush.verticalGradient(listOf(Brand.Forest, Brand.Deep))).padding(horizontal = 20.dp, vertical = 34.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (self) (if (sections.isEmpty()) "Your first page is waiting" else "Share your showroom") else "Like what you see?", fontFamily = Serif, fontWeight = FontWeight(SERIF_W), fontSize = 28.sp, lineHeight = 33.sp, color = Color.White)
-            Text(if (self) (if (sections.isEmpty()) "Publish a property and it appears here by itself, with its photos and price." else "New listings appear by themselves. Closed ones move to the back.") else "Talk to " + ag.str("name") + " about any of these properties.", fontSize = 15.sp, lineHeight = 22.sp, color = Color(0xFFD9EFE9))
+            Text(if (self) (if (sections.isEmpty()) "Your first page is waiting" else "Share your showroom") else if (sections.isEmpty()) "Nothing listed today" else "Like what you see?", fontFamily = Serif, fontWeight = FontWeight(SERIF_W), fontSize = 28.sp, lineHeight = 33.sp, color = Color.White)
+            Text(if (self) (if (sections.isEmpty()) "Publish a property and it appears here by itself, with its photos and price." else "New listings appear by themselves. Closed ones move to the back.") else if (sections.isEmpty()) "New properties from " + ag.str("name") + " will appear here." else "Talk to " + ag.str("name") + " about any of these properties.", fontSize = 15.sp, lineHeight = 22.sp, color = Color(0xFFD9EFE9))
             val light = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.Deep); val wide = Modifier.fillMaxWidth().height(52.dp)
             if (self) {
                 Button(addProperty, wide, colors = light, shape = RoundedCornerShape(26.dp)) { Text("Add a property", fontWeight = FontWeight.Bold) }
