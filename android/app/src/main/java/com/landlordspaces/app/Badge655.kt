@@ -233,7 +233,7 @@ internal fun DisplaySheet(repo: Repo, first: List<JSONObject>, onClose: () -> Un
             Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).toggleable(on, enabled = !busy, role = Role.Switch) { v -> busy = true; err = ""; scope.launch {
                 online { repo.session.fresh("POST", "/verification/display", JSONObject().put("key", r.str("key")).put("on", v)) }.onSuccess { rows = it.optJSONArray("display").objects() }.onFailure { err = friendly(it) }; busy = false } }, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text(r.str("label"), color = g.ink, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp); Text(r.str("value"), color = g.muted, fontSize = 13.sp) }
-                Spacer(Modifier.width(12.dp)); Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF0F766E), checkedThumbColor = Color.White))
+                Spacer(Modifier.width(12.dp)); Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF0F766E), checkedThumbColor = Color.White, uncheckedTrackColor = Color(0xFF94A3B8), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent, disabledUncheckedTrackColor = Color(0xFF94A3B8), disabledUncheckedThumbColor = Color.White))
             }
         }
         if (err.isNotEmpty()) Text(err, color = g.bad, fontSize = 13.5.sp)
