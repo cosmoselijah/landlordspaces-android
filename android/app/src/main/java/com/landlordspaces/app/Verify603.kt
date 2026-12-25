@@ -20,23 +20,28 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-/* v3.18.0: verification, natively: where the member stands (identity, business, address, phone, email), the badge and its
-   price (always worked out by the server), the document application with uploads, and the history. */
+/* v3.18.0: verification, natively. v3.30.18: the badge itself (card, actions, plans, sheets) is in Badge655.kt. */
 
 private fun statusLook(s: String): Triple<String, Color, Color> = when (s) {
     "verified" -> Triple("Verified", Color(0xFFE7F6EF), Color(0xFF087D59))
-    "pending" -> Triple("Being checked", Color(0xFFFFF4D6), Color(0xFF9A6700))
+    "pending" -> Triple("Being checked", Color(0xFFFFF4D6), Color(0xFF8A5A00))
     "failed" -> Triple("Not accepted", Color(0xFFFDECEA), Color(0xFFB42318))
-    "onfile" -> Triple("On file", Color(0xFFEFF3F2), Color(0xFF4A5A54))
-    else -> Triple("Not yet", Color(0xFFEFF3F2), Color(0xFF6B7A75))
+    "unconfirmed" -> Triple("Not confirmed", Color(0xFFFFF4D6), Color(0xFF7A4F00))
+    "na" -> Triple("Not applicable", Color(0xFFEFF3F2), Color(0xFF4A5A54))
+    else -> Triple("Not yet", Color(0xFFEFF3F2), Color(0xFF5A6A64))
 }
 
+/* v3.30.18: one screen, two situations.
+ *   An active badge  -> the membership card, four actions, what the badge is doing. No prices: they live only inside Extend or renew.
+ *   No active badge  -> what the badge gives, the plans, and one Get Verified button.
+ * Every price, date and decision comes from the server (src/badge655.js), the same as the website. */
 @Composable
 fun VerificationScreen(repo: Repo, onBack: () -> Unit, apply: () -> Unit, openProfile: () -> Unit) {
     StatusBar(darkBackground = false)
@@ -45,8 +50,9 @@ fun VerificationScreen(repo: Repo, onBack: () -> Unit, apply: () -> Unit, openPr
     var d by remember { mutableStateOf(repo.session.peek("/verification")) }
     var error by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
-    var term by remember { mutableStateOf(0) }
-    var busy by remember { mutableStateOf(false) }
+    var bad by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf("") }
+    var sheet by remember { mutableStateOf("") }
     fun load() { scope.launch { online { repo.session.fresh("GET", "/verification") }.onSuccess { d = it; error = "" }.onFailure { if (d == null) error = friendly(it) } } }
     LaunchedEffect(Refresh6.tick) { load() }
     val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
@@ -54,111 +60,91 @@ fun VerificationScreen(repo: Repo, onBack: () -> Unit, apply: () -> Unit, openPr
         val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) load() }
         owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
     }
+    fun say(t: String, wrong: Boolean = false) { note = t; bad = wrong }
+    fun certificate(code: String) { if (busy.isEmpty()) { busy = "cert"; scope.launch { say(savePdf(ctx, repo.session, "/verification/certificate.pdf", "$code.pdf")); busy = "" } } }
     val j = d
     Box(Modifier.fillMaxSize().glassBackground()) {
         RefreshBox(false, { load() }) {
-            LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                item { BackTitle("Verification", "Your badge, identity and documents", onBack) }
+            LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                val m = j?.optJSONObject("member")
+                val active = m?.str("status") == "active"
+                item { BackTitle("Verification", if (active) "Your badge, certificate and documents" else "Where you stand, and what the badge gives you", onBack) }
                 if (j == null) { item { LoadState(error.isEmpty(), error, false, "") { error = ""; load() } }; return@LazyColumn }
-                item { NoticeBar(note) { note = "" } }
-                val state = j.str("state")
-                item {
-                    val (title, sub, grad) = when (state) {
-                        "verified" -> Triple(j.str("level").ifEmpty { "Verified" }, (if (j.str("until").isNotEmpty()) "Valid until " + shortDate(j.str("until")) + (if (j.optInt("days_left", -1) in 0..60) " · ${j.optInt("days_left")} days left" else "") else "Your verification is active."), listOf(Color(0xFF065F46), Color(0xFF0F766E)))
-                        "pending" -> Triple("Being checked", "Our team is reviewing your request. We will notify you when it is done.", listOf(Color(0xFF8A5A00), Color(0xFFB7791F)))
-                        "rejected" -> Triple("Not approved", j.str("reason").ifEmpty { "Your last request was not approved. You can apply again." }, listOf(Color(0xFF8E1F1F), Color(0xFFB42318)))
-                        "expired" -> Triple("Verification ended", "Renew to show your badge again.", listOf(Color(0xFF7A4A00), Color(0xFFB45309)))
-                        "attention" -> Triple("Needs attention", j.str("reason").ifEmpty { "Something on your account needs updating before verification." }, listOf(Color(0xFF7A4A00), Color(0xFFB45309)))
-                        else -> Triple("Not verified yet", "Verified members get the seal and tick, rank higher nearby and their listings go live straight away.", listOf(Brand.Deep, Brand.Forest))
-                    }
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(grad)).padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Box(Modifier.size(60.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                            Icon(when (state) { "verified" -> Icons.Outlined.Verified; "pending" -> Icons.Outlined.HourglassTop; "rejected" -> Icons.Outlined.ErrorOutline; else -> Icons.Outlined.Shield }, null, Modifier.size(32.dp), tint = Color.White)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(j.str("account_type").uppercase(), color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
-                            Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
-                            Text(sub, color = Color.White.copy(alpha = 0.9f), fontSize = 13.5.sp, lineHeight = 18.sp)
+                if (note.isNotEmpty()) item { NoticeBar(note, bad) { note = "" } }
+                if (m == null) { item { LoadState(false, "This page needs the latest Landlordspaces website update. Please try again later.", false, "") { load() } }; return@LazyColumn }
+                if (active) {
+                    val auto = m.optJSONObject("auto") ?: JSONObject()
+                    item { MemberCard(m.optJSONObject("card") ?: JSONObject(), auto) { on -> if (on) sheet = "auto" else if (busy.isEmpty()) { busy = "auto"; scope.launch {
+                        online { repo.session.fresh("POST", "/verification/auto", JSONObject().put("on", false)) }.onSuccess { say(it.str("message")); load() }.onFailure { say(friendly(it), true) }; busy = "" } } } }
+                    item { BadgeActions(m, busy == "cert", { certificate(m.optJSONObject("card")?.str("certificate").orEmpty().ifEmpty { "certificate" }) }) { sheet = it } }
+                    item { PerksPanel("What your badge is doing", m.optJSONArray("perks").objects()) }
+                } else {
+                    item { StateCard(j) }
+                    if (m.str("status") != "pending") item { PerksPanel("What the badge gives you", m.optJSONArray("perks").objects()) }
+                    val buy = m.optJSONObject("buy")
+                    if (m.str("status") == "pending") item { SolidPanel(Modifier.fillMaxWidth()) { Text("Your payment is received and your request is with our team. We will tell you as soon as it is decided.", color = Brand.Ink, fontSize = 14.sp, lineHeight = 20.sp) } }
+                    else if (buy != null) item {
+                        SolidPanel(Modifier.fillMaxWidth(), 16.dp) {
+                            Text(if (m.str("status") == "expired") "Bring your badge back" else "Choose your plan", fontWeight = FontWeight.Bold, color = Brand.Ink, fontSize = 17.sp)
+                            if (!buy.optBoolean("open")) Text("Badge requests are paused for now. Please try again soon.", color = Glass.Text2, fontSize = 14.sp)
+                            else CompositionLocalProvider(LocalGc provides remember { GcColors(false, false) }) {
+                                val todo = buy.optJSONArray("todo").objects()
+                                BadgePay(repo, buy, "Get Verified", "I understand the badge is approved by Landlordspaces, can be removed if the rules are broken, and is refunded in full if declined.",
+                                    blocked = if (buy.optBoolean("possible")) "" else "First: " + todo.joinToString(", then ") { it.str("label").replaceFirstChar { c -> c.lowercase() } } + ".",
+                                    onBlocked = { if (todo.firstOrNull()?.str("key") == "profile") openProfile() else apply() }) { msg -> say(msg); load() }
+                            }
                         }
                     }
                 }
                 item {
-                    SolidPanel(Modifier.fillMaxWidth()) {
-                        Text("What is confirmed", fontWeight = FontWeight.Bold, color = Brand.Ink)
+                    SolidPanel(Modifier.fillMaxWidth(), 16.dp) {
+                        Text("What is confirmed", fontWeight = FontWeight.Bold, color = Brand.Ink, fontSize = 17.sp)
                         j.optJSONArray("rows").objects().forEach { r ->
                             val (l, bg, fg) = statusLook(r.str("status"))
-                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Box(Modifier.size(38.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) { Icon(rowIcon(r.str("key")), null, Modifier.size(20.dp), tint = fg) }
                                 Column(Modifier.weight(1f)) { Text(r.str("title"), fontWeight = FontWeight.SemiBold, color = Brand.Ink, fontSize = 14.5.sp); Text(r.str("text"), fontSize = 12.5.sp, color = Glass.Text2, lineHeight = 16.sp) }
-                                Pill6(l, bg, fg)
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Pill6(l, bg, fg)
+                                    val go: (() -> Unit)? = if (r.str("status") == "verified") null else when (r.str("key")) { "phone" -> ({ sheet = "phone" }); "email" -> ({ Nav621.open(EmailVerifyRoute) }); else -> null }
+                                    if (go != null) Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { go() }.heightIn(min = 44.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) { Text("Verify now", color = Brand.Primary, fontWeight = FontWeight.Bold, fontSize = 13.5.sp) }
+                                }
                             }
                         }
                     }
                 }
                 val app = j.optJSONObject("application")
                 item {
-                    SolidPanel(Modifier.fillMaxWidth()) {
-                        Text("Documents", fontWeight = FontWeight.Bold, color = Brand.Ink)
+                    SolidPanel(Modifier.fillMaxWidth(), 16.dp) {
+                        Text("Documents", fontWeight = FontWeight.Bold, color = Brand.Ink, fontSize = 17.sp)
                         j.optJSONArray("docs").objects().forEach { r ->
                             val (l, bg, fg) = statusLook(r.str("status"))
-                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) { Text(r.str("title"), fontWeight = FontWeight.SemiBold, color = Brand.Ink, fontSize = 14.sp); Text(r.str("hint"), fontSize = 12.sp, color = Glass.Text2) }
+                            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) { Text(r.str("title"), fontWeight = FontWeight.SemiBold, color = Brand.Ink, fontSize = 14.5.sp); Text(r.str("hint"), fontSize = 12.5.sp, color = Glass.Text2) }
                                 Pill6(l, bg, fg)
                             }
                         }
-                        if (app != null && app.str("status") == "pending") Text("Your application from ${shortDate(app.str("created_at"))} is with our team.", fontSize = 13.sp, color = Brand.Warn)
+                        if (j.str("docs_until").isNotEmpty()) Text("Accepted until ${shortDate(j.str("docs_until"))}. Send newer ones before then to keep your badge.", fontSize = 13.sp, lineHeight = 18.sp, color = Glass.Text2)
+                        if (app != null && app.str("status") == "pending") Text("Your documents from ${shortDate(app.str("created_at"))} are with our team." + if (active) " Your badge stays on meanwhile." else "", fontSize = 13.sp, lineHeight = 18.sp, color = Brand.Warn)
                         else if (app != null && app.str("status") == "failed" && app.str("note").isNotEmpty()) Text("Reviewer's note: " + app.str("note"), fontSize = 13.sp, color = Brand.Danger)
-                        if (app == null || app.str("status") != "pending") PrimaryButton(if (app == null) "Upload documents" else "Send new documents", apply, icon = Icons.Outlined.UploadFile)
-                    }
-                }
-                val b = j.optJSONObject("badge") ?: JSONObject()
-                item {
-                    SolidPanel(Modifier.fillMaxWidth()) {
-                        Text("The Landlordspaces badge", fontWeight = FontWeight.Bold, color = Brand.Ink)
-                        b.optJSONArray("perks").objects().forEach { p ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Icon(Icons.Outlined.CheckCircle, null, Modifier.size(18.dp).padding(top = 2.dp), tint = Brand.Primary)
-                                Column { Text(p.str("title"), fontWeight = FontWeight.SemiBold, color = Brand.Ink, fontSize = 14.sp); if (p.str("text").isNotEmpty()) Text(p.str("text"), fontSize = 12.5.sp, color = Glass.Text2, lineHeight = 17.sp) }
-                            }
-                        }
-                        val terms = b.optJSONArray("terms").objects()
-                        if (terms.isNotEmpty()) {
-                            if (term == 0) term = terms.firstOrNull { it.optInt("months") == b.optInt("months") }?.optInt("months") ?: terms.first().optInt("months")
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                terms.forEach { t ->
-                                    val on = term == t.optInt("months")
-                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) Brand.MintSoft else Color.White).border(if (on) 2.dp else 1.dp, if (on) Brand.Primary else Brand.Line, RoundedCornerShape(14.dp)).clickable { term = t.optInt("months") }.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(t.str("label"), fontSize = 12.5.sp, color = Glass.Text2)
-                                        Text(if (t.optDouble("price", 0.0) > 0) money(t.optDouble("price"), b.str("currency")) else "Free", fontWeight = FontWeight.ExtraBold, color = Brand.Ink, fontSize = 14.5.sp)
-                                    }
-                                }
-                            }
-                        }
-                        when {
-                            b.optBoolean("pending") -> Text("Your badge request is being reviewed.", color = Brand.Warn, fontSize = 13.5.sp)
-                            !b.optBoolean("open") -> Text("Badge requests are paused for now. Please try again soon.", color = Glass.Text2, fontSize = 13.5.sp)
-                            !b.optBoolean("profile_ok") -> { Text("First complete your profile" + (b.optJSONArray("profile_missing").strings().let { if (it.isEmpty()) "." else ": " + it.joinToString(", ") + "." }), color = Glass.Text2, fontSize = 13.5.sp); OutlinedButton(openProfile, shape = RoundedCornerShape(20.dp)) { Text("Complete my profile") } }
-                            !b.optBoolean("docs_ok") -> Text("Your documents must be checked first. Upload them above.", color = Glass.Text2, fontSize = 13.5.sp)
-                            b.optBoolean("can_start") -> PrimaryButton(if (b.optBoolean("has")) "Renew my badge" else "Request my badge", {
-                                if (!busy) { busy = true; scope.launch {
-                                    online { repo.session.fresh("POST", "/verification/badge", JSONObject().put("term", term)) }
-                                        .onSuccess { r -> if (r.str("url").isNotEmpty()) openTab(ctx, r.str("url")) else { note = r.str("message"); load() } }
-                                        .onFailure { note = friendly(it) }
-                                    busy = false } }
-                            }, loading = busy)
-                            b.optBoolean("has") -> Text("Your badge is active. You can renew in the last 60 days.", color = Glass.Text2, fontSize = 13.5.sp)
+                        if (app == null || app.str("status") != "pending") {
+                            if (active) { OutlinedButton(apply, Modifier.fillMaxWidth().heightIn(min = 46.dp), shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Brand.Primary)) { Text("Update documents", color = Brand.Primary, fontWeight = FontWeight.SemiBold) }
+                                Text("Use this to replace an expired document.", fontSize = 12.5.sp, color = Glass.Text2) }
+                            else if (j.optJSONObject("badge")?.optBoolean("docs_ok") == true) OutlinedButton(apply, Modifier.fillMaxWidth().heightIn(min = 46.dp), shape = RoundedCornerShape(12.dp)) { Text("Update documents", color = Brand.Primary, fontWeight = FontWeight.SemiBold) }
+                            else OutlinedButton(apply, Modifier.fillMaxWidth().heightIn(min = 46.dp), shape = RoundedCornerShape(12.dp)) { Text("Upload documents", color = Brand.Primary, fontWeight = FontWeight.SemiBold) }
                         }
                     }
                 }
                 val ev = j.optJSONArray("events").objects()
                 if (ev.isNotEmpty()) item {
-                    SolidPanel(Modifier.fillMaxWidth()) {
-                        Text("History", fontWeight = FontWeight.Bold, color = Brand.Ink)
+                    SolidPanel(Modifier.fillMaxWidth(), 16.dp) {
+                        Text("History", fontWeight = FontWeight.Bold, color = Brand.Ink, fontSize = 17.sp)
                         ev.reversed().forEach { e ->
-                            val c = when (e.str("tone")) { "done" -> Brand.Success; "bad" -> Brand.Danger; "warn" -> Brand.Warn; else -> Brand.Primary }
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            val c = when (e.str("tone")) { "done" -> Brand.Success; "bad" -> Brand.Danger; "warn" -> Brand.Warn; "pay" -> Color(0xFFB8892B); else -> Brand.Primary }
+                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Box(Modifier.padding(top = 5.dp).size(10.dp).clip(CircleShape).background(c))
-                                Column { Text(e.str("title"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Brand.Ink); Text(listOf(shortDate(e.str("at")), e.str("text")).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 12.5.sp, color = Glass.Text2) }
+                                Column(Modifier.weight(1f)) { Text(e.str("title"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Brand.Ink); Text(listOf(shortDate(e.str("at")), e.str("text")).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 12.5.sp, lineHeight = 17.sp, color = Glass.Text2) }
+                                if (e.str("ref").isNotEmpty()) Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(enabled = busy.isEmpty(), role = Role.Button) { busy = "rec"; scope.launch { say(receiptPdf(ctx, repo.session, e.str("ref"))); busy = "" } }.heightIn(min = 44.dp).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) { Text("Receipt →", color = Brand.Primary, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
                             }
                         }
                     }
@@ -166,6 +152,17 @@ fun VerificationScreen(repo: Repo, onBack: () -> Unit, apply: () -> Unit, openPr
                 item { Spacer(Modifier.height(30.dp)) }
             }
         }
+    }
+    val m = j?.optJSONObject("member")
+    if (m != null) when (sheet) {
+        "extend" -> ExtendSheet(repo, m.optJSONObject("renew") ?: JSONObject(), j.str("docs_until"), { sheet = "" }) { msg -> sheet = ""; say(msg); load() }
+        "receipts" -> ReceiptsSheet(repo, m.optJSONArray("receipts").objects(), m.optJSONObject("card")?.optBoolean("awarded") == true) { sheet = "" }
+        "display" -> DisplaySheet(repo, m.optJSONArray("display").objects()) { sheet = ""; load() }
+        "phone" -> PhoneSheet(repo, m.optJSONObject("phone") ?: JSONObject(), openProfile, { sheet = "" }) { msg -> sheet = ""; say(msg); load() }
+        "auto" -> { val a = m.optJSONObject("auto") ?: JSONObject()
+            GlassAction("Turn on auto-renew?", "${a.optInt("days_before")} days before your badge ends we take ${a.str("amount_text")} from your wallet for ${a.str("label")}. You have ${a.str("available_text")} now. If the price goes up we ask you first.", "Turn on",
+                { if (busy.isEmpty()) { busy = "auto"; scope.launch { online { repo.session.fresh("POST", "/verification/auto", JSONObject().put("on", true).put("term", a.optInt("months"))) }.onSuccess { say(it.str("message")); load() }.onFailure { say(friendly(it), true) }; busy = ""; sheet = "" } } },
+                { sheet = "" }, icon = Icons.Outlined.Autorenew, busy = busy == "auto") }
     }
 }
 private fun rowIcon(k: String): ImageVector = when (k) { "identity" -> Icons.Outlined.Badge; "business" -> Icons.Outlined.BusinessCenter; "address" -> Icons.Outlined.Place; "phone" -> Icons.Outlined.Phone; else -> Icons.Outlined.Email }

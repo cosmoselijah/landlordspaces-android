@@ -64,6 +64,23 @@ class ScreenShots {
         settle(1500)
         rule.onRoot().captureRoboImage("build/shots/$name.png")
     }
+    // v3.30.18: Verification with an active badge, ready to buy, not ready, expired; and the two main sheets
+    private fun badge(name: String, k: String, big: Boolean = false) {
+        val r = repo(); r.session.cachePut("g:/verification", res("verify655_$k.json")); if (big) org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { VerificationScreen(r, {}, {}, {}) } }
+        settle(3000)
+        rule.onRoot().captureRoboImage("build/shots/$name.png")
+    }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h2300dp-hdpi") fun badgeActive() = badge("badge_active", "a")
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h1500dp-hdpi") fun badgeActiveBig() = badge("badge_active_big", "a", true)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h2000dp-hdpi") fun badgeBuy() = badge("badge_buy", "r")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h2000dp-hdpi") fun badgeNone() = badge("badge_none", "n")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1500dp-hdpi") fun badgeExpired() = badge("badge_expired", "e")
+    private fun badgeSheet(name: String, dark: Boolean, body: @androidx.compose.runtime.Composable (org.json.JSONObject) -> Unit) = glass(name, dark) { androidx.compose.runtime.CompositionLocalProvider(LocalNoWindow provides true) { body(org.json.JSONObject(res("verify655_a.json")).getJSONObject("member")) } }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-hdpi") fun badgeExtend() = badgeSheet("badge_extend", false) { ExtendSheet(repo(), it.getJSONObject("renew"), "", {}) {} }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-hdpi") fun badgeReceipts() = badgeSheet("badge_receipts", true) { ReceiptsSheet(repo(), it.optJSONArray("receipts").objects(), false) {} }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-hdpi") fun badgeDisplay() = badgeSheet("badge_display", false) { DisplaySheet(repo(), it.optJSONArray("display").objects()) {} }
     // v3.30.16: campaign windows, a sponsored card and the assistant opened from a property
     private fun camp(kind: String, title: String, body: String, cta: String, image: String = "") = org.json.JSONObject().put("kind", kind).put("title", title).put("body", body).put("cta", cta).put("url", if (cta.isEmpty()) "" else "/services").put("image", image)
     @Test @Config(sdk = [34], qualifiers = "w412dp-h800dp-xhdpi") fun campDaily() = glass("camp_daily", true) { CampaignCard(camp("daily", "Rent receipts are now automatic", "Every confirmed rent payment makes its own receipt.\nYou will find it in your wallet.", "Open my wallet"), false, false, "", {}, {}, {}) }
