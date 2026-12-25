@@ -2,6 +2,8 @@
     <style name="Theme.LandlordSpaces" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">#0F766E</item>
         <item name="android:windowBackground">#000000</item>
-        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+        <!-- v3.30.10: black, like the first frame of the opening film, with the house alone -->
+        <item name="android:windowSplashScreenBackground">#000000</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ls_splash</item>
     </style>
 </resources>
