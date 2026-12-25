@@ -584,7 +584,7 @@ private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -
                 Switch(keep, { keep = it }, colors = SwitchDefaults.colors(checkedTrackColor = P.teal)); Spacer(Modifier.width(8.dp)); Text("Use fingerprint next time", color = LocalGc.current.ink, fontSize = 13.sp)
             }
         }) else null) { send(it) }
-        else GlassAction("Withdraw " + money2(amt, c) + "?", line, "Withdraw", { send("") }, { asking = false; msg = "" }, icon = Icons.Outlined.AccountBalance, busy = busy, error = msg)
+        else GlassAction("Withdraw " + money2(amt, c) + "?", line, "Withdraw", { send("") }, { asking = false; msg = "" }, icon = Gi.Payments, busy = busy, error = msg)
     }
     ModalBottomSheet(onDismissRequest = { onDone("") }, containerColor = P.card, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
