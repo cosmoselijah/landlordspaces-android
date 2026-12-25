@@ -269,20 +269,20 @@ fun ListScreen(
             Box(Modifier.fillMaxWidth().statusBarsPadding()) {
                 Column(Modifier.padding(bottom = 14.dp)) {
                     Row(Modifier.padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Menu, "Menu", Modifier.clickable { openMenu() }.padding(6.dp).size(24.dp), tint = Color.White)
+                        Icon(Icons.Filled.Menu, "Menu", Modifier.clickable { openMenu() }.padding(6.dp).size(24.dp), tint = Brand.Ink)
                         LsLogo(40.dp)
                         Column(Modifier.padding(start = 8.dp).weight(1f)) {
-                            LsWordmark(17.sp, Color.White)
-                            Text("My Workspace · Properties", color = Color.White.copy(alpha = 0.9f), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            LsWordmark(17.sp, Brand.Ink)
+                            Text("My Workspace · Properties", color = Brand.Muted, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Surface(onClick = openAi, shape = RoundedCornerShape(20.dp), color = Color.Transparent, border = BorderStroke(1.5.dp, Brand.Gold), modifier = Modifier.height(40.dp)) {
                             Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Outlined.AutoAwesome, "Ask AI", Modifier.size(16.dp), tint = Brand.Gold)
-                                Text(" AI", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(" AI", color = Brand.Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             }
                         }
                         Box(Modifier.padding(start = 6.dp).clickable { openNotifications() }.padding(6.dp)) {
-                            Icon(Icons.Outlined.Notifications, "Notifications", Modifier.size(24.dp), tint = Color.White)
+                            Icon(Icons.Outlined.Notifications, "Notifications", Modifier.size(24.dp), tint = Brand.Ink)
                             if (unread > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp).defaultMinSize(minWidth = 16.dp, minHeight = 16.dp).clip(CircleShape).background(Brand.Danger), contentAlignment = Alignment.Center) {
                                 Text(if (unread > 99) "99+" else "$unread", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
                             }
@@ -294,13 +294,13 @@ fun ListScreen(
                     }
                     Row(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Property Studio", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 27.sp)
-                            Text("Create, manage and publish your properties.", color = Color.White.copy(alpha = 0.92f), fontSize = 14.sp, lineHeight = 18.sp)
+                            Text("Property Studio", color = Brand.Ink, fontWeight = FontWeight.Bold, fontSize = 27.sp)
+                            Text("Create, manage and publish your properties.", color = Brand.Muted, fontSize = 14.sp, lineHeight = 18.sp)
                         }
-                        Surface(onClick = { helpOpen = true }, shape = RoundedCornerShape(22.dp), color = Color.Transparent, border = BorderStroke(1.5.dp, Color.White), modifier = Modifier.padding(start = 8.dp).height(42.dp)) {
+                        Surface(onClick = { helpOpen = true }, shape = RoundedCornerShape(22.dp), color = Color.Transparent, border = BorderStroke(1.5.dp, Brand.Line), modifier = Modifier.padding(start = 8.dp).height(42.dp)) {
                             Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.AutoMirrored.Outlined.HelpOutline, null, Modifier.size(20.dp), tint = Color.White)
-                                Text(" Help", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Icon(Icons.AutoMirrored.Outlined.HelpOutline, null, Modifier.size(20.dp), tint = Brand.Ink)
+                                Text(" Help", color = Brand.Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                             }
                         }
                     }

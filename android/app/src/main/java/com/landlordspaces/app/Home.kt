@@ -1,6 +1,5 @@
 package com.landlordspaces.app
 
-import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -131,10 +130,11 @@ private val TOOLS = listOf(
     Tool(Icons.Outlined.Layers, "Property\nPerformance", "Property Performance", "/account/performance"),
 )
 
+/** v3.30.9: the official house with nothing behind it (no white tile, no shadow box), so it sits straight on the screen.
+ *  onDark = true on green or dark headers: the same colours a little brighter, so the teal walls stay visible. */
 @Composable
-fun LsLogo(size: Dp) {
-    // v3.13.0: the official multicolour house on a white tile, with a soft edge so it reads on white and on dark screens alike.
-    Image(painterResource(R.drawable.ls_logo), BrandId.NAME, Modifier.size(size).shadow(size * 0.08f, androidx.compose.foundation.shape.RoundedCornerShape(23)).clip(androidx.compose.foundation.shape.RoundedCornerShape(23)))
+fun LsLogo(size: Dp, onDark: Boolean = false) {
+    Image(painterResource(if (onDark) R.drawable.ls_logo_dark else R.drawable.ls_logo), BrandId.NAME, Modifier.size(size))
 }
 
 @Composable
@@ -308,7 +308,7 @@ fun HomeScreen(
         GreenHeader {
             Row(Modifier.padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Menu, "Menu", Modifier.clickable { openWorkspace() }.padding(6.dp).size(24.dp), tint = Color.White)
-                LsLogo(38.dp)
+                LsLogo(38.dp, onDark = true)
                 Column(Modifier.padding(start = 8.dp).weight(1f)) {
                     LsWordmark(17.sp, Color.White)
                     Text("WORLD SMARTEST REAL ESTATE MARKETPLACE", color = Color.White.copy(alpha = 0.85f), fontSize = 7.sp, lineHeight = 9.sp, maxLines = 2, letterSpacing = 0.2.sp)

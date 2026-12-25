@@ -236,7 +236,7 @@ fun BrowseScreen(
             GreenHeader {
                 Column(Modifier.padding(bottom = 28.dp)) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        LsLogo(30.dp)
+                        LsLogo(30.dp, onDark = true)
                         Column(Modifier.padding(start = 8.dp).weight(1f)) {
                             LsWordmark(15.sp, Color.White)
                             Text("World Smartest Real Estate Marketplace", color = Color.White.copy(alpha = 0.75f), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

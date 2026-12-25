@@ -104,7 +104,7 @@ private fun AuthHeader(onBack: () -> Unit) {
         Column(Modifier.statusBarsPadding().height(168.dp).padding(horizontal = 12.dp)) {
             IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
             Row(Modifier.padding(start = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                LsLogo(46.dp)
+                LsLogo(46.dp, onDark = true)
                 Column(Modifier.padding(start = 10.dp)) {
                     LsWordmark(20.sp, Color.White)
                     Text("List • Rent • Buy • Invest • Manage", color = Brand.Gold, fontSize = 10.sp)
@@ -385,7 +385,7 @@ fun BiometricGate(onUnlocked: () -> Unit, onPassword: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(Brand.Hero)) {
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            LsLogo(64.dp)
+            LsLogo(64.dp, onDark = true)
             LsWordmark(22.sp, Color.White, Modifier.padding(top = 8.dp))
             Text("List • Rent • Buy • Invest • Manage", color = Brand.Gold, fontSize = 11.sp)
         }

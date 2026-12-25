@@ -73,7 +73,7 @@ import org.json.JSONObject
 fun LsTopBar(avatar: String, name: String, unread: Int, onMenu: () -> Unit, onAi: () -> Unit, onBell: () -> Unit, onAvatar: () -> Unit, online: Boolean = true) {
     Row(Modifier.padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.Menu, "Menu", Modifier.clickable { onMenu() }.padding(6.dp).size(24.dp), tint = Color.White)
-        LsLogo(40.dp)
+        LsLogo(40.dp, onDark = true)
         Column(Modifier.padding(start = 8.dp).weight(1f)) {
             LsWordmark(17.sp, Color.White)
             Text("World Smartest Real Estate Marketplace", color = Color.White.copy(alpha = 0.9f), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

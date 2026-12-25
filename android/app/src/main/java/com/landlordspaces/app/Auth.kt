@@ -66,8 +66,8 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 @Composable
-fun LogoMark(size: Int = 84) {
-    LsLogo(size.dp)
+fun LogoMark(size: Int = 84, onDark: Boolean = false) {
+    LsLogo(size.dp, onDark)
 }
 
 @Composable
@@ -81,7 +81,7 @@ fun Splash(onDone: () -> Unit) {
     }
     Box(Modifier.fillMaxSize().background(Brand.Hero), contentAlignment = Alignment.Center) {
         Column(Modifier.alpha(a.value), horizontalAlignment = Alignment.CenterHorizontally) {
-            LogoMark(92)
+            LogoMark(92, onDark = true)
             LsWordmark(32.sp, Color.White, Modifier.padding(top = 18.dp))
             Text("Buy  •  Rent  •  Invest  •  Manage", color = Brand.Mint, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             Text("Africa's Smart Real Estate Marketplace", color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp, modifier = Modifier.padding(top = 28.dp))
