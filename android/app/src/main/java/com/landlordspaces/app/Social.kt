@@ -65,7 +65,19 @@ fun SocialButtons(busy: Boolean) {
     var on by remember { mutableStateOf<Pair<Boolean, Boolean>?>(null) }
     var err by remember { mutableStateOf("") }
     val go: (String) -> Unit = { pr -> err = if (Social.start(ctx, pr)) "" else "No web browser was found on this phone to open the sign-in. Install or enable Chrome and try again." }
-    LaunchedEffect(Unit) { online { Api.request("GET", "/auth/providers") }.onSuccess { on = Pair(it.optBoolean("google"), it.optBoolean("facebook")) } }
+    // v3.30.8: the last answer is remembered, so the buttons show at once and never vanish when the server is briefly unreachable;
+    // the app keeps asking (every 5 s, then less often) until the server answers, and updates them if an admin switched one off.
+    val prefs = remember { ctx.getSharedPreferences("ls_social", android.content.Context.MODE_PRIVATE) }
+    LaunchedEffect(Unit) {
+        if (prefs.contains("google")) on = Pair(prefs.getBoolean("google", false), prefs.getBoolean("facebook", false))
+        var gap = 5000L
+        while (true) {
+            val r = online { Api.request("GET", "/auth/providers") }
+            val j = r.getOrNull()
+            if (j != null) { on = Pair(j.optBoolean("google"), j.optBoolean("facebook")); prefs.edit().putBoolean("google", on!!.first).putBoolean("facebook", on!!.second).apply(); break }
+            kotlinx.coroutines.delay(gap); gap = minOf(gap * 2, 60000L)
+        }
+    }
     val p = on ?: return
     if (!p.first && !p.second) return
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {

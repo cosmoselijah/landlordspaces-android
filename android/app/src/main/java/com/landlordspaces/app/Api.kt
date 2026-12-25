@@ -20,7 +20,7 @@ private val OUTBOX_LOCK = Any()
 /** An error answer from the Landlordspaces server (message is safe to show to the person). */
 /** v3.30.4: when the server answers with an error page instead of data, say what kind of problem it was. */
 fun httpWhy(status: Int, fallback: String = "Something went wrong. Please try again."): String = when (status) {
-    502, 503 -> "Landlordspaces is restarting or busy. Please try again in a moment."
+    502, 503 -> "We could not reach Landlordspaces just now. Check your connection, then tap again."
     504 -> "Landlordspaces took too long to answer. Please try again in a moment."
     404 -> "This part of the app is not available on the server yet. Please try again later."
     429 -> "Too many tries. Please wait a minute and try again."
@@ -175,7 +175,26 @@ object Api {
         }
     }
 
+    // v3.30.8: when the server is restarting (nginx answers 502/503, or the connection is refused) the request never reached it, so it is
+    // tried again by itself after 1.5 s and 4 s before any error is shown. A 504 (the server may have done it) is retried only for reads.
     private fun exec(url: String, method: String, body: JSONObject?, token: String?, needOk: Boolean): JSONObject {
+        val wait = longArrayOf(1500L, 4000L)
+        var i = 0
+        while (true) {
+            try {
+                return exec1(url, method, body, token, needOk)
+            } catch (e: ApiError) {
+                val again = e.status == 502 || e.status == 503 || (e.status == 504 && method == "GET")
+                if (!again || i >= wait.size) throw e
+            } catch (e: java.net.ConnectException) {
+                if (i >= wait.size) throw e
+            }
+            try { Thread.sleep(wait[i]) } catch (x: InterruptedException) { throw ApiError("interrupted", httpWhy(503), 503) }
+            i++
+        }
+    }
+
+    private fun exec1(url: String, method: String, body: JSONObject?, token: String?, needOk: Boolean): JSONObject {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.requestMethod = method
