@@ -41,6 +41,12 @@ jobs:
           $j = Get-Content "$s\result.json" -Raw; $j
           $r = $j | ConvertFrom-Json
           if ($r.error -or -not $r.bridge -or $r.node -ne 'undefined' -or $r.url -notlike 'https://landlordspaces.com/*' -or $r.ua -notmatch 'LandlordspaceDesktop/\d') { throw 'The app did not open the site correctly' }
+          # the same silent install the app uses to update itself: it must put the app back and open it again
+          Remove-Item Env:LS_SMOKE
+          Start-Process -Wait dist\Landlordspaces-Setup.exe -ArgumentList '--updated','/S','--force-run'; Start-Sleep 12
+          $again = @(Get-Process Landlordspaces -ErrorAction SilentlyContinue).Count
+          "After an update the app opens again: $($again -gt 0)"; if ($again -eq 0) { throw 'The app did not open after an update' }
+          Get-Process Landlordspaces | Stop-Process -Force; Start-Sleep 2
           $u = Get-ChildItem (Split-Path $exe) -Filter 'Uninstall*.exe' | Select-Object -First 1
           Start-Process -Wait $u.FullName -ArgumentList '/S'; Start-Sleep 8
           "Removed cleanly: $(-not (Test-Path $exe))"
@@ -50,7 +56,12 @@ jobs:
           Add-Type -AssemblyName System.Drawing
           $i = [Drawing.Image]::FromFile("$env:RUNNER_TEMP\smoke\window.png"); $w = 900; $h = [int]($i.Height * $w / $i.Width)
           $b = New-Object Drawing.Bitmap $i, $w, $h; $b.Save("$env:RUNNER_TEMP\w.jpg", [Drawing.Imaging.ImageFormat]::Jpeg)
-          "SHOT " + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:RUNNER_TEMP\w.jpg"))
+          $t = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:RUNNER_TEMP\w.jpg"))
+          for ($k = 0; $k -lt $t.Length; $k += 3000) { "SHOT " + $t.Substring($k, [Math]::Min(3000, $t.Length - $k)) }
+      - name: The website's publish script accepts this installer
+        env:
+          LS_DOWNLOADS: ${{ runner.temp }}\downloads
+        run: node scripts/publish-desktop.js dist/Landlordspaces-Setup.exe
       - name: File details
         shell: pwsh
         run: Get-FileHash dist\Landlordspaces-Setup.exe | Format-List; (Get-Item dist\Landlordspaces-Setup.exe).Length; (Get-Item dist\Landlordspaces-Setup.exe).VersionInfo | Format-List FileVersion,ProductVersion,ProductName
