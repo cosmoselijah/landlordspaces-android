@@ -264,4 +264,18 @@ class ScreenShots {
         rule.setContent { LsTheme { androidx.compose.foundation.layout.Column { OfflineBanner(); HomeFull(r, false, { _, _ -> }, {}, {}, null, {}) } } }
         settle(4000); rule.onRoot().captureRoboImage("build/shots/home_offline.png")
     }
+
+    // ---- v3.30.20: the Online switch ends only when it is switched off, and every part of the app shares one set of sign-in keys
+    @Test @Config(sdk = [34]) fun oneSetOfKeys() {
+        val c = ApplicationProvider.getApplicationContext<android.content.Context>(); val a = Session(c); val b = Session(c)
+        try { a.access = "one"; check(b.access == "one"); b.access = "two"; b.refresh = "r2"; check(a.access == "two" && a.refresh == "r2") } finally { a.clear() }
+        check(!b.signedIn())
+    }
+    @Test @Config(sdk = [34]) fun staysOnline() {
+        val c = ApplicationProvider.getApplicationContext<android.content.Context>()
+        fun later() = org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(20))
+        later(); ProOnline.goOnline(c); check(ProOnline.isOn(c) && !ProOnline.told(c)); later(); ProOnline.follow(c, false); check(ProOnline.isOn(c)) { "went off before the website knew" }
+        ProOnline.setTold(c); ProOnline.follow(c, true); check(ProOnline.isOn(c)); ProOnline.follow(c, false); check(!ProOnline.isOn(c)) { "did not follow the other device" }
+        ProOnline.follow(c, true); check(!ProOnline.isOn(c)) { "an old answer undid the last change" }; later(); ProOnline.follow(c, true); check(ProOnline.isOn(c) && ProOnline.told(c)); ProOnline.offHere(c); check(!ProOnline.isOn(c))
+    }
 }

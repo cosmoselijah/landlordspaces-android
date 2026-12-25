@@ -30,30 +30,73 @@ object ProOnline {
     val on = mutableStateOf(false)
     val note = mutableStateOf("")
     private var loaded = false
+    @Volatile private var changedAt = -60_000L
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     fun load(c: Context): Boolean { if (!loaded) { on.value = prefs(c).getBoolean("on", false); loaded = true }; return on.value }
     fun isOn(c: Context): Boolean = load(c)
 
     /** Switch on: remember it and start the background service (call while the app is on screen). */
-    fun goOnline(c: Context) {
-        prefs(c).edit().putBoolean("on", true).apply(); on.value = true; loaded = true; note.value = ""
+    fun goOnline(c: Context, known: Boolean = false) {
+        // "told": the website already knows. Until then every signal is a switch-on; afterwards it is only a sign of life.
+        changedAt = android.os.SystemClock.elapsedRealtime()
+        prefs(c).edit().putBoolean("on", true).putBoolean("told", known).putBoolean("off_due", false).apply(); on.value = true; loaded = true; note.value = ""
         try { ContextCompat.startForegroundService(c, Intent(c, OnlineService::class.java)) } catch (e: Exception) { note.value = "Could not stay online in the background on this phone: " + (e.message ?: "") }
     }
 
-    /** Switch off: forget it, stop the service and tell the server at once. */
-    fun goOffline(c: Context, reason: String = "") {
-        prefs(c).edit().putBoolean("on", false).apply(); on.value = false; loaded = true; note.value = reason
+    fun told(c: Context): Boolean = prefs(c).getBoolean("told", false)
+    fun setTold(c: Context) { if (prefs(c).getBoolean("on", false)) prefs(c).edit().putBoolean("told", true).apply() }
+    fun offDue(c: Context): Boolean = prefs(c).getBoolean("off_due", false)
+    fun offDone(c: Context) { prefs(c).edit().putBoolean("off_due", false).apply() }
+
+    /** Switch off on this phone only: the website already says offline (switched off on another device, or signed out). */
+    fun offHere(c: Context, reason: String = "") {
+        changedAt = android.os.SystemClock.elapsedRealtime()
+        prefs(c).edit().putBoolean("on", false).putBoolean("told", false).apply(); on.value = false; loaded = true; note.value = reason
         try { c.stopService(Intent(c, OnlineService::class.java)) } catch (e: Exception) { }
+        try { NotificationManagerCompat.from(c).cancel(OnlineService.STILL_ID) } catch (e: Exception) { }
+    }
+
+    /** Switch off: forget it, stop the service and tell the server at once; with no connection the message is sent as soon as there is one. */
+    fun goOffline(c: Context, reason: String = "") {
+        offHere(c, reason)
+        prefs(c).edit().putBoolean("off_due", true).apply()
         val app = c.applicationContext
-        Thread { try { Session(app).callSite("POST", "/api/services/pro/beat", JSONObject().put("online", false)) } catch (e: Exception) { } }.start()
+        Thread { if (!OfflineSender.send(app)) OfflineSender.start(app) }.start()
+    }
+
+    /** What the website says about the switch, so every phone and the website show the same thing. */
+    fun follow(c: Context, stay: Boolean) {
+        if (offDue(c) || android.os.SystemClock.elapsedRealtime() - changedAt < 10_000) return // an answer asked for before the last tap is not news
+        if (stay && !isOn(c)) goOnline(c, known = true) else if (!stay && isOn(c) && told(c)) offHere(c, "You went offline on another device.")
     }
 
     /** When the app comes to the front: if the switch was left on (for example after the phone restarted), carry on. */
     fun resume(c: Context) {
+        if (offDue(c)) OfflineSender.start(c.applicationContext)
         if (!isOn(c)) return
-        if (!Session(c).signedIn()) { goOffline(c); return }
+        if (!Session(c).signedIn()) { offHere(c); return }
         try { ContextCompat.startForegroundService(c, Intent(c, OnlineService::class.java)) } catch (e: Exception) { }
+    }
+}
+
+/** Delivers a switch-off that could not be sent, once the phone has a connection again. */
+class OfflineSender(private val ctx: Context, params: androidx.work.WorkerParameters) : androidx.work.Worker(ctx, params) {
+    override fun doWork(): Result = if (send(ctx)) Result.success() else Result.retry()
+    companion object {
+        /** True when there is nothing left to send. */
+        fun send(c: Context): Boolean {
+            if (!ProOnline.offDue(c)) return true
+            val s = Session(c); if (!s.signedIn()) { ProOnline.offDone(c); return true }
+            return try { s.callSite("POST", "/api/services/pro/beat", JSONObject().put("online", false)); ProOnline.offDone(c); true }
+            catch (e: ApiError) { if (e.status == 400 || e.status == 401) { ProOnline.offDone(c); true } else false } catch (e: Exception) { false }
+        }
+        fun start(c: Context) {
+            val req = androidx.work.OneTimeWorkRequest.Builder(OfflineSender::class.java)
+                .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build())
+                .setBackoffCriteria(androidx.work.BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS).build()
+            try { androidx.work.WorkManager.getInstance(c).enqueueUniqueWork("ls_go_offline", androidx.work.ExistingWorkPolicy.REPLACE, req) } catch (e: Exception) { }
+        }
     }
 }
 
@@ -67,12 +110,27 @@ class OnlineService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { ProOnline.goOffline(this, "You went offline."); stopSelf(); return START_NOT_STICKY }
         if (!ProOnline.isOn(this)) { stopSelf(); return START_NOT_STICKY }
-        try { foreground() } catch (e: Exception) { stopSelf(); return START_NOT_STICKY } // Android refused (for example started from the background)
+        try { foreground() } catch (e: Exception) { still(); stopSelf(); return START_NOT_STICKY } // Android refused (for example started from the background): still online, the website keeps the switch
+        try { NotificationManagerCompat.from(this).cancel(STILL_ID) } catch (e: Exception) { }
         if (worker == null) {
             running = true
             worker = Thread { loop() }.apply { name = "ls-online"; isDaemon = true; start() }
         }
         return START_STICKY // if Android stops the service to free memory, it brings it back
+    }
+
+    /** Android 15 lets this kind of service run 6 hours a day when location is not allowed. The service rests, the professional stays online. */
+    override fun onTimeout(startId: Int, fgsType: Int) { still(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+
+    /** The reminder that stays when the background service rests: still online, offers arrive as notifications, one tap to switch off. */
+    private fun still() {
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        channels()
+        val stop = PendingIntent.getService(this, 2, Intent(this, OnlineService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(this, CH_ONLINE).setSmallIcon(R.drawable.ic_stat).setColor(0xFF0F766E.toInt()).setContentTitle("You're still online")
+            .setContentText("Job offers arrive as notifications. Open the app to share your location again.").setOngoing(true).setOnlyAlertOnce(true)
+            .setContentIntent(openApp("/services/pro", 1)).addAction(0, "Go offline", stop).build()
+        try { NotificationManagerCompat.from(this).notify(STILL_ID, n) } catch (e: SecurityException) { }
     }
 
     override fun onDestroy() { running = false; worker?.interrupt(); worker = null; super.onDestroy() }
@@ -119,22 +177,26 @@ class OnlineService : Service() {
         var failures = 0
         while (running && ProOnline.isOn(this)) {
             try {
-                if (!session.signedIn()) { ProOnline.goOffline(this, "Signed out, so you are offline."); stopSelf(); return }
+                if (!session.signedIn()) { ProOnline.offHere(this, "Signed out, so you are offline."); stopSelf(); return }
                 val b = JSONObject().put("online", true).put("sticky", true)
+                if (ProOnline.told(this)) b.put("keep", true)
                 position()?.let { b.put("lat", it.first).put("lng", it.second) }
-                session.callSite("POST", "/api/services/pro/beat", b)
+                if (!running || !ProOnline.isOn(this)) return // switched off while the position was being read
+                val r = session.callSite("POST", "/api/services/pro/beat", b)
+                if (r.optBoolean("switched_off")) { ProOnline.offHere(this, "You went offline on another device."); stopSelf(); return }
+                ProOnline.setTold(this)
                 failures = 0
                 checkOffers(session)
             } catch (e: ApiError) {
-                // The server says this person cannot be online (not a professional, identity not verified, signed out): switch off and say why.
-                if (e.status in 400..499 && e.status != 429 && e.status != 408) {
+                // Only a clear answer from the server ends it (not a professional, identity not verified). Any other error is waited out.
+                if (e.status == 400) {
                     ProOnline.goOffline(this, e.message ?: "You are offline.")
                     tell("You are offline", e.message ?: "Open the Pro console to go online again.")
                     stopSelf(); return
                 }
                 failures++
-            } catch (e: Exception) { failures++ } // no connection: keep trying; the server keeps you online for a while
-            try { Thread.sleep(if (failures == 0) BEAT_MS else minOf(BEAT_MS * 2, 15000L * failures)) } catch (e: InterruptedException) { return }
+            } catch (e: Exception) { failures++ } // no connection: keep trying; the server keeps the switch on
+            try { Thread.sleep(if (failures == 0) BEAT_MS else minOf(BEAT_MS * 4, 15000L * failures)) } catch (e: InterruptedException) { return }
         }
     }
 
@@ -168,6 +230,7 @@ class OnlineService : Service() {
         const val ACTION_STOP = "com.landlordspaces.app.GO_OFFLINE"
         private const val CH_ONLINE = "online"
         private const val NOTE_ID = 4711
+        const val STILL_ID = 4713
         private const val BEAT_MS = 30000L
     }
 }

@@ -516,7 +516,7 @@ fun ProConsoleScreen(repo: Repo, onBack: () -> Unit, openOrder: (String) -> Unit
     var here by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var tick by remember { mutableIntStateOf(0) }
     val seen = remember { HashSet<Int>() }
-    fun load() { scope.launch { online { repo.session.callSite("GET", "/api/services/pro") }.onSuccess { j -> d = j; error = ""; if (tick == 0) on = ProOnline.isOn(ctx)
+    fun load() { scope.launch { online { repo.session.callSite("GET", "/api/services/pro") }.onSuccess { j -> d = j; error = ""; j.optJSONObject("presence")?.let { if (it.has("stay")) ProOnline.follow(ctx, it.optBoolean("stay")) }; if (tick == 0) on = ProOnline.isOn(ctx)
         j.optJSONArray("offers").objects().forEach { if (seen.add(it.optInt("invite_id"))) { try { android.media.RingtoneManager.getRingtone(ctx, android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION))?.play() } catch (e: Exception) { } } } }.onFailure { if (d == null) error = friendly(it) } } }
     LaunchedEffect(Unit) { while (true) { load(); delay(5000); tick++ } }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
@@ -530,7 +530,7 @@ fun ProConsoleScreen(repo: Repo, onBack: () -> Unit, openOrder: (String) -> Unit
             if (!LocationSync.granted(ctx)) ask.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
             if (android.os.Build.VERSION.SDK_INT >= 33) askNotes.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             ProOnline.goOnline(ctx); on = true
-            scope.launch { online { repo.session.callSite("POST", "/api/services/pro/beat", JSONObject().put("online", true).put("sticky", true)) }.onFailure { notice = friendly(it); ProOnline.goOffline(ctx, notice); on = false }; load() }
+            scope.launch { online { repo.session.callSite("POST", "/api/services/pro/beat", JSONObject().put("online", true).put("sticky", true)) }.onSuccess { ProOnline.setTold(ctx) }.onFailure { if (it is ApiError && it.status == 400) { notice = friendly(it); ProOnline.goOffline(ctx, notice); on = false } else notice = "You will be online as soon as there is a connection." }; load() }
         } else { ProOnline.goOffline(ctx); on = false; scope.launch { delay(800); load() } }
     }
     val j = d

@@ -538,7 +538,7 @@ fun ProfileGlass(
             start = { LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { GlassTitle("Profile") }; if (error.isNotEmpty()) item { GlassMessage("Your profile did not load", error, "Try again") { load() } }; item { head() }; item { account() }; item { security() } } },
             end = { LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { money() }; item { support() }; item { Text("Landlordspaces " + BuildConfig.VERSION_NAME, fontSize = 11.5.sp, color = Glass.Text2) } } })
     }
-    if (signingOut) GlassAction("Sign out?", "You can sign in again at any time.", "Sign out", { signingOut = false; onSignOut() }, { signingOut = false }, icon = Gi.ExitToApp)
+    if (signingOut) GlassAction("Sign out?", if (ProOnline.on.value) "You are online for jobs. Signing out also takes you offline, because offers could not ring on this phone." else "You can sign in again at any time.", "Sign out", { signingOut = false; onSignOut() }, { signingOut = false }, icon = Gi.ExitToApp)
     if (deleting) DeleteAccountDialog(repo, { deleting = false }, onDeleted)
 }
 

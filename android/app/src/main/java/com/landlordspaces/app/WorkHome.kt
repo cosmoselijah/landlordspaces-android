@@ -242,7 +242,7 @@ fun WorkHome(
                                         if (want) ProOnline.goOnline(ctx) else ProOnline.goOffline(ctx) // v3.30.6: stays on until switched off
                                         scope.launch { online { repo.session.fresh("POST", "/workspace616/online", JSONObject().put("online", want).put("sticky", true)) }
                                             .onSuccess { r -> onlineNote = r.str("note"); online { repo.session.fresh("GET", "/workspace616?mode=pro") }.onSuccess { brief = it } }
-                                            .onFailure { e -> onlineNote = friendly(e); if (want) ProOnline.goOffline(ctx, onlineNote) }; onlineBusy = false }
+                                            .onFailure { e -> onlineNote = friendly(e); if (want && e is ApiError && e.status == 400) ProOnline.goOffline(ctx, onlineNote) else if (want) onlineNote = "You will be online as soon as there is a connection." }; onlineBusy = false }
                                     }, enabled = verified && !onlineBusy, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A)))
                                 }
                                 Text(if (on) k.str("text").ifEmpty { "Online" } else "Offline", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Glass.Text)

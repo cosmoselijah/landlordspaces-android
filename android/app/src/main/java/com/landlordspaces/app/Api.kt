@@ -230,6 +230,7 @@ object Api {
 
 /** Holds the signed-in tokens (private app storage) and renews the short access token when it expires. */
 class Session(context: Context) {
+    private companion object { @Volatile var sharedAccess: String? = null; @Volatile var sharedRefresh: String? = null }
     private val prefs = context.applicationContext.getSharedPreferences("ls_session", Context.MODE_PRIVATE)
     init { Net.start(context) }
 
@@ -245,8 +246,10 @@ class Session(context: Context) {
     fun peek(path: String): JSONObject? = try { cacheGet("g:$path")?.let { JSONObject(it) } } catch (e: Exception) { null }
 
     // Tokens are encrypted with an Android Keystore key before they touch the disk; a copy lives in memory while the app runs.
-    private var memAccess: String? = null
-    private var memRefresh: String? = null
+    // v3.30.20: one copy for the whole app. The background service and the screens used to hold their own; after one renewed the keys,
+    // the other still used the old ones and the member was signed out.
+    private var memAccess: String? get() = sharedAccess; set(v) { sharedAccess = v }
+    private var memRefresh: String? get() = sharedRefresh; set(v) { sharedRefresh = v }
 
     private fun readSecret(k: String): String? {
         val v = prefs.getString(k, null) ?: return null

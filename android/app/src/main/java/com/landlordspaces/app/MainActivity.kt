@@ -229,7 +229,7 @@ fun App(session: Session, link: MutableState<String?>, opened: androidx.compose.
             }
             // v3.30.16: location is never required. It is asked for only when somebody taps a location button, starts navigation, books a pro or pins a property.
             else -> if (emailAsk && !SvcDraft.live) EmailVerifyScreen(session, { emailAsk = false }, { emailAsk = false })
-                else MainShell(session, link) { Drafts.clearAll(context); SvcDraft.clear(context); EmailGate.asked = false; Launch.signedIn = false; Launch.notice = ""; Guest.forget(); phase = "browse" }
+                else MainShell(session, link) { ProOnline.offHere(context); Drafts.clearAll(context); SvcDraft.clear(context); EmailGate.asked = false; Launch.signedIn = false; Launch.notice = ""; Guest.forget(); phase = "browse" }
         }
         // v3.30.5: update check right after sign-in (ignores the 6-hour pause) and on cold start; the prompt sits above everything
         if (phase == "main") {
