@@ -127,24 +127,48 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
         }
     }
 
+    // v3.30.7: four ways to add media. Camera photos and videos are labelled cam_ (they can go live at once), gallery ones gal_ (a quick team check).
+    val photoCount = { photos.count { !Drafts.isVideo(it) } }
+    val videoCount = { photos.count { Drafts.isVideo(it) } }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isNotEmpty()) scope.launch {
             adding = true
-            val room = 20 - photos.size
-            val paths = withContext(Dispatchers.IO) { uris.take(room).mapNotNull { Drafts.addPhoto(ctx, it) } }
+            val room = 20 - photoCount()
+            val paths = withContext(Dispatchers.IO) { uris.take(room).mapNotNull { Drafts.addPhoto(ctx, it, false) } }
             paths.forEach { photos.add(it); addedNow.add(it) }
             adding = false
         }
     }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            adding = true; error = ""
+            for (u in uris.take(MAX_VIDEOS - videoCount())) {
+                val (path, why) = withContext(Dispatchers.IO) { Drafts.addVideo(ctx, u, false) }
+                if (path != null) { photos.add(path); addedNow.add(path) } else error = why
+            }
+            adding = false
+        }
+    }
 
-    // Native camera: the photo is written to the app's private cache, then resized and kept with the draft like a gallery photo.
+    // Native camera: written to the app's private cache, then kept with the draft and labelled as taken with the camera.
     var shot by remember { mutableStateOf<android.net.Uri?>(null) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val u = shot
-        if (ok && u != null && photos.size < 20) scope.launch {
+        if (ok && u != null && photoCount() < 20) scope.launch {
             adding = true
-            val path = withContext(Dispatchers.IO) { Drafts.addPhoto(ctx, u) }
+            val path = withContext(Dispatchers.IO) { Drafts.addPhoto(ctx, u, true) }
             if (path != null) { photos.add(path); addedNow.add(path) }
+            try { ctx.contentResolver.delete(u, null, null) } catch (e: Exception) { }
+            adding = false
+        }
+    }
+    var clip by remember { mutableStateOf<android.net.Uri?>(null) }
+    val recorder = rememberLauncherForActivityResult(RecordVideo()) { ok ->
+        val u = clip
+        if (ok && u != null && videoCount() < MAX_VIDEOS) scope.launch {
+            adding = true; error = ""
+            val (path, why) = withContext(Dispatchers.IO) { Drafts.addVideo(ctx, u, true) }
+            if (path != null) { photos.add(path); addedNow.add(path) } else error = why
             try { ctx.contentResolver.delete(u, null, null) } catch (e: Exception) { }
             adding = false
         }
@@ -156,6 +180,14 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
             shot = u
             camera.launch(u)
         } catch (e: Exception) { error = "The camera could not open on this phone." }
+    }
+    fun recordVideo() {
+        try {
+            val f = File(ctx.cacheDir, "vid_" + System.currentTimeMillis() + ".mp4")
+            val u = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+            clip = u
+            recorder.launch(u)
+        } catch (e: Exception) { error = "The video camera could not open on this phone." }
     }
 
     fun cancel() {
@@ -197,8 +229,8 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
         onClose()
     }
 
-    val steps = if (market == "buy") listOf("Listing type", "Details & budget", "Location", "Photos", "Review & publish")
-        else listOf("Listing type", "Details & price", "Location & pin", "Photos", "Ownership documents", "Review & publish")
+    val steps = if (market == "buy") listOf("Listing type", "Details & budget", "Location", "Photos & videos", "Review & publish")
+        else listOf("Listing type", "Details & price", "Location & pin", "Photos & videos", "Ownership documents", "Review & publish")
     val last = steps.size - 1
     if (step > last) step = last
     val name = steps[step]
@@ -276,32 +308,14 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
                     if (market != "buy") PinSection(session, pinLat, pinLng, listOf(address, city).filter { it.isNotBlank() }.joinToString(", "), privacy, pinConfirmed,
                         { p -> pinLat = p.lat; pinLng = p.lng; pinConfirmed = false }, { privacy = it }, { pinConfirmed = it })
                 }
-                "Photos" -> {
-                    Text("Photos (${photos.size}/20)", fontWeight = FontWeight.SemiBold, color = Brand.Ink)
-                    Text("Bright, sharp photos of every room get the most enquiries. Blurry or very small photos are refused when sent.", color = Brand.Muted, fontSize = 13.sp)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(Modifier.size(88.dp).clickable { if (!adding && photos.size < 20) takePhoto() }, shape = RoundedCornerShape(12.dp), color = Brand.Primary) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Icon(Icons.Filled.AddAPhoto, null, tint = Color.White); Text("Camera", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Surface(Modifier.size(88.dp).clickable { if (!adding && photos.size < 20) picker.launch("image/*") }, shape = RoundedCornerShape(12.dp), color = Brand.MintSoft) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                if (adding) Text("...", color = Brand.Primary) else { Icon(Icons.Filled.Collections, null, tint = Brand.Primary); Text("Gallery", color = Brand.Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
-                            }
-                        }
-                        photos.toList().forEach { p ->
-                            Box(Modifier.size(88.dp)) {
-                                AsyncImage(File(p), null, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
-                                Surface(Modifier.align(Alignment.TopEnd).padding(4.dp).size(22.dp).clickable {
-                                    photos.remove(p)
-                                    if (addedNow.contains(p)) { addedNow.remove(p); try { File(p).delete() } catch (e: Exception) { } } else removedOld.add(p)
-                                }, shape = RoundedCornerShape(11.dp), color = Color(0xAA000000)) {
-                                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Close, "Remove", Modifier.size(14.dp), tint = Color.White) }
-                                }
-                            }
-                        }
-                    }
+                "Photos & videos" -> {
+                    MediaStep(photos.toList(), adding, photoCount(), videoCount(),
+                        onCamera = { if (!adding && photoCount() < 20) takePhoto() },
+                        onRecord = { if (!adding && videoCount() < MAX_VIDEOS) recordVideo() else if (videoCount() >= MAX_VIDEOS) error = "You can add up to $MAX_VIDEOS videos." },
+                        onPhotos = { if (!adding && photoCount() < 20) picker.launch("image/*") },
+                        onVideos = { if (!adding && videoCount() < MAX_VIDEOS) videoPicker.launch("video/*") else if (videoCount() >= MAX_VIDEOS) error = "You can add up to $MAX_VIDEOS videos." },
+                        onRemove = { p -> photos.remove(p); if (addedNow.contains(p)) { addedNow.remove(p); try { File(p).delete() } catch (e: Exception) { } } else removedOld.add(p) },
+                        onCover = { p -> photos.remove(p); photos.add(0, p) })
                 }
                 "Ownership documents" -> {
                     Text("Who owns the property, and which title document does it have?", fontWeight = FontWeight.SemiBold, color = Brand.Ink)
@@ -333,12 +347,14 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
                         (if (market == "buy") "Budget" else "Price") to (if (n != null) currency + " " + String.format(java.util.Locale.UK, "%,.0f", n) + (if (market == "rent") " per $period" else "") else "missing"),
                         "Location" to listOf(address, city, state).filter { it.isNotBlank() }.joinToString(", ").ifEmpty { "missing" },
                         "Map pin" to (if (market == "buy") "not needed" else if (pinLat != null) (if (pinConfirmed) "set and confirmed" else "set") else "not set"),
-                        "Photos" to (photos.size.toString() + " of 20"),
+                        "Photos & videos" to (photos.count { !Drafts.isVideo(it) }.toString() + " photos · " + photos.count { Drafts.isVideo(it) } + " videos · " + photos.count { Drafts.sourceOf(it) == "camera" } + " from the camera"),
                     ).plus(if (market != "buy") listOf("Ownership documents" to (if (docs.isEmpty()) "none yet" else docs.size.toString() + " to send")) else emptyList()).forEach { (k, v) ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text(k, Modifier.weight(0.42f), color = Brand.Muted, fontSize = 13.5.sp); Text(v, Modifier.weight(0.58f), color = if (v == "missing") Brand.Danger else Brand.Ink, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold) }
                     }
                     Text("Publish now uploads it and puts it live with the same checks as the website (at least one photo" + (if (market != "buy") " and a confirmed map pin, if you placed one" else "") + "). With no connection it waits and publishes by itself when you are back online. A listing flagged by our checks is held for a quick team review.", color = Brand.Muted, fontSize = 12.5.sp)
-                    if (market != "buy" && photos.isEmpty()) Text("Add at least one photo to publish.", color = Brand.Danger, fontSize = 13.sp)
+                    if (market != "buy" && photos.none { !Drafts.isVideo(it) }) Text("Add at least one photo to publish.", color = Brand.Danger, fontSize = 13.sp)
+                    if (photos.isNotEmpty()) Text(if (photos.all { Drafts.sourceOf(it) == "camera" }) "⚡ Every photo and video was taken with the camera here, so it goes live as soon as it is published."
+                        else "Some photos or videos come from the gallery, so our team gives the listing a quick check before it goes live.", color = Brand.Muted, fontSize = 12.5.sp)
                     if (market != "buy" && pinLat != null && !pinConfirmed) Text("Tick \"I confirm this pin is the exact property\" on the Location step, or the listing stays a draft.", color = Brand.Danger, fontSize = 13.sp)
                 }
             }

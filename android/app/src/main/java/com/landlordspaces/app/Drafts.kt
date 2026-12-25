@@ -105,7 +105,31 @@ object Drafts {
         if (f.length() in 1..(12L * 1024 * 1024)) f.path else { f.delete(); null }
     } catch (e: Exception) { null }
 
-    fun addPhoto(c: Context, uri: Uri): String? {
+    // v3.30.7: every file of a draft is named cam_… (taken with the in-app camera) or gal_… (chosen from the gallery), photo or video.
+    fun isVideo(path: String): Boolean = Regex("\\.(mp4|mov|3gp|webm|mkv)$", RegexOption.IGNORE_CASE).containsMatchIn(path)
+    fun sourceOf(path: String): String? { val n = File(path).name; return if (n.startsWith("cam_")) "camera" else if (n.startsWith("gal_")) "gallery" else null }
+    const val MAX_VIDEO_SECONDS = 300
+    const val MAX_VIDEO_MB = 400
+
+    /** Copies a video into the draft (no re-encoding: the server makes the web version). Returns the path, or an error message. */
+    fun addVideo(c: Context, uri: Uri, camera: Boolean): Pair<String?, String> {
+        return try {
+            val cr = c.contentResolver
+            val r = android.media.MediaMetadataRetriever()
+            val secs = try { r.setDataSource(c, uri); (r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) / 1000 } catch (e: Exception) { 0L } finally { try { r.release() } catch (e: Exception) { } }
+            if (secs > MAX_VIDEO_SECONDS + 1) return null to "Videos can be up to ${MAX_VIDEO_SECONDS / 60} minutes. Trim it and try again."
+            val mime = cr.getType(uri) ?: "video/mp4"
+            val ext = when { mime.contains("quicktime") -> "mov"; mime.contains("3gp") -> "3gp"; mime.contains("webm") -> "webm"; else -> "mp4" }
+            val dir = File(c.filesDir, "drafts"); dir.mkdirs()
+            val out = File(dir, (if (camera) "cam_" else "gal_") + UUID.randomUUID().toString() + "." + ext)
+            cr.openInputStream(uri)?.use { i -> out.outputStream().use { o -> i.copyTo(o) } } ?: return null to "That video could not be opened."
+            if (out.length() > MAX_VIDEO_MB * 1024L * 1024L) { out.delete(); return null to "That video is larger than $MAX_VIDEO_MB MB. Record a shorter one." }
+            out.absolutePath to ""
+        } catch (e: Exception) { null to "That video could not be added." }
+    }
+
+    fun addPhoto(c: Context, uri: Uri): String? = addPhoto(c, uri, false)
+    fun addPhoto(c: Context, uri: Uri, camera: Boolean): String? {
         try {
             val cr = c.contentResolver
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -126,8 +150,16 @@ object Drafts {
             if (!m.isIdentity) bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
             val dir = File(c.filesDir, "drafts")
             dir.mkdirs()
-            val out = File(dir, UUID.randomUUID().toString() + ".jpg")
+            val out = File(dir, (if (camera) "cam_" else "gal_") + UUID.randomUUID().toString() + ".jpg")
             out.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            // v3.30.7: resizing drops the photo's details, so a camera photo gets its capture time back (the server checks it is recent)
+            if (camera) try {
+                val now = java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date())
+                val ex = android.media.ExifInterface(out.absolutePath)
+                ex.setAttribute(android.media.ExifInterface.TAG_DATETIME_ORIGINAL, now); ex.setAttribute(android.media.ExifInterface.TAG_DATETIME, now)
+                ex.setAttribute(android.media.ExifInterface.TAG_SOFTWARE, "Landlordspaces camera")
+                ex.saveAttributes()
+            } catch (e: Exception) { }
             return out.absolutePath
         } catch (e: Exception) {
             return null
@@ -159,11 +191,15 @@ object Drafts {
                     var stopped = false
                     while (d.uploaded < d.photos.size) {
                         if (d.state == "draft") { stopped = true; break } // the member tapped "Stop sending"
-                        update(c, id) { it.note = "Sending photo " + (it.uploaded + 1) + " of " + it.photos.size }
                         val f = File(d.photos[d.uploaded])
+                        val video = isVideo(f.name)
+                        update(c, id) { it.note = (if (video) "Sending video " else "Sending photo ") + (it.uploaded + 1) + " of " + it.photos.size }
                         if (f.exists()) {
                             try {
-                                session.upload("/listings/${d.serverId}/photos", f)
+                                val src = sourceOf(f.absolutePath)
+                                if (src == null) session.upload("/listings/${d.serverId}/photos", f) // a photo kept by an older version of the app
+                                else session.uploadMedia("/listings/${d.serverId}/media", f, if (video) "videos" else "photos",
+                                    if (!video) "image/jpeg" else if (f.name.endsWith(".mov")) "video/quicktime" else if (f.name.endsWith(".3gp")) "video/3gpp" else if (f.name.endsWith(".webm")) "video/webm" else "video/mp4", src)
                             } catch (e: ApiError) {
                                 // A photo the server refuses (too small or blurry) is skipped; connection trouble stops here.
                                 if (e.status == 401 || e.status == 429 || e.status >= 500) throw e

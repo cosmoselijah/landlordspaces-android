@@ -142,6 +142,39 @@ object Api {
         }
     }
 
+    /** v3.30.7: one photo or video for a listing, with where it came from ("camera" or "gallery"); videos may take a while on slow networks. */
+    fun uploadMedia(path: String, file: java.io.File, field: String, mime: String, source: String, token: String?): JSONObject {
+        val boundary = "ls" + UUID.randomUUID().toString().replace("-", "")
+        val c = URL(BASE + path).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.connectTimeout = 15000
+            c.readTimeout = if (field == "videos") 300000 else 90000
+            c.doOutput = true
+            c.setChunkedStreamingMode(0)
+            c.setRequestProperty("Accept", "application/json")
+            c.setRequestProperty("User-Agent", "LandlordspacesApp/" + BuildConfig.VERSION_NAME)
+            if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
+            c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            c.outputStream.use { o ->
+                o.write(("--$boundary\r\nContent-Disposition: form-data; name=\"source\"\r\n\r\n" + source + "\r\n").toByteArray())
+                o.write(("--$boundary\r\nContent-Disposition: form-data; name=\"" + field + "\"; filename=\"" + file.name + "\"\r\nContent-Type: " + mime + "\r\n\r\n").toByteArray())
+                file.inputStream().use { it.copyTo(o) }
+                o.write(("\r\n--$boundary--\r\n").toByteArray())
+            }
+            val status = c.responseCode
+            val stream = if (status in 200..299) c.inputStream else c.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+            val json = try { JSONObject(text) } catch (e: Exception) { JSONObject() }
+            if (status !in 200..299 || !json.optBoolean("ok", false)) {
+                throw ApiError(json.optString("error", "http_$status"), json.optString("message", "").ifEmpty { httpWhy(status) }, status)
+            }
+            return json
+        } finally {
+            c.disconnect()
+        }
+    }
+
     private fun exec(url: String, method: String, body: JSONObject?, token: String?, needOk: Boolean): JSONObject {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
@@ -330,6 +363,19 @@ class Session(context: Context) {
             if (e.status == 401 && refresh != null) {
                 renew(used)
                 return Api.upload(path, file, access)
+            }
+            throw e
+        }
+    }
+
+    fun uploadMedia(path: String, file: java.io.File, field: String, mime: String, source: String): JSONObject {
+        val used = access
+        try {
+            return Api.uploadMedia(path, file, field, mime, source, used)
+        } catch (e: ApiError) {
+            if (e.status == 401 && refresh != null) {
+                renew(used)
+                return Api.uploadMedia(path, file, field, mime, source, access)
             }
             throw e
         }

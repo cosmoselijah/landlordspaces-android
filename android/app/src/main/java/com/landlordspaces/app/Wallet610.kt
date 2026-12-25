@@ -80,6 +80,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -519,21 +520,27 @@ private fun W10Vault(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -> U
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -> Unit, setPin: () -> Unit, startAmount: Double = 0.0, startBank: Int = 0, changeBank: () -> Unit = {}) {
+    // v3.30.7: the same calm sheet as the website, from the same server data (/wallet/withdraw/sheet and /summary): balance, accounts with
+    // ONE status line each, one channel notice, amount with 25% / 50% / All, a live summary (fee, you receive, arrival), a full-width PIN.
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val c = sum.str("currency").ifEmpty { "NGN" }
-    val banks = sum.optJSONArray("banks").objects()
-    val lim = sum.optJSONObject("limits")
-    val pinSet = sum.optJSONObject("pin")?.optBoolean("set") == true
-    val pinNeeded = sum.optJSONObject("pin")?.optBoolean("required", true) != false
-    val avail = sum.optJSONObject("balances")?.optDouble("available", 0.0) ?: 0.0
-    var bankId by remember { mutableIntStateOf(banks.firstOrNull { it.optInt("id") == startBank }?.optInt("id") ?: (banks.firstOrNull { it.optBoolean("is_default") } ?: banks.firstOrNull())?.optInt("id") ?: 0) }
+    var sh by remember { mutableStateOf<JSONObject?>(null) }
+    var loadErr by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { online { repo.session.fresh("GET", "/wallet/withdraw/sheet?currency=$c") }.onSuccess { sh = it }.onFailure { loadErr = friendly(it) } }
+    val accounts = sh?.optJSONArray("accounts").objects()
+    val pinObj = sh?.optJSONObject("pin") ?: sum.optJSONObject("pin")
+    val pinSet = pinObj?.optBoolean("set") == true
+    val pinNeeded = pinObj?.optBoolean("required", true) != false
+    val avail = sh?.optDouble("available", 0.0) ?: (sum.optJSONObject("balances")?.optDouble("available", 0.0) ?: 0.0)
+    var bankId by remember { mutableIntStateOf(0) }
+    LaunchedEffect(sh) { if (bankId == 0 && accounts.isNotEmpty()) bankId = accounts.firstOrNull { it.optInt("id") == startBank }?.optInt("id") ?: (accounts.firstOrNull { it.optBoolean("is_default") } ?: accounts.first()).optInt("id") }
     var amount by remember { mutableStateOf(if (startAmount > 0) (if (startAmount % 1.0 == 0.0) startAmount.toLong().toString() else startAmount.toString()) else "") }
-    var check by remember { mutableStateOf<JSONObject?>(null) }   // v3.25.0: pre-flight: the account checked with the payout gateway again
-    var checking by remember { mutableStateOf(false) }
+    var pfBad by remember { mutableStateOf(setOf<Int>()) }      // accounts the bank says cannot receive money right now
+    var pfName by remember { mutableStateOf(setOf<Int>()) }     // accounts whose name differs at the bank
     var pin by remember { mutableStateOf("") }
-    var preview by remember { mutableStateOf<JSONObject?>(null) }
-    var perr by remember { mutableStateOf("") }
+    var showPin by remember { mutableStateOf(false) }
+    var summ by remember { mutableStateOf<JSONObject?>(null) }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
     var keep by remember { mutableStateOf(false) }
@@ -542,17 +549,19 @@ private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -
     val bioReady = stored != null && Bio.available(ctx)
     val amt = amount.replace(",", "").toDoubleOrNull() ?: 0.0
     LaunchedEffect(amt, bankId) {
-        preview = null; perr = ""
+        summ = null
         if (amt <= 0 || bankId == 0) return@LaunchedEffect
-        delay(350)
-        online { repo.session.fresh("POST", "/wallet/withdraw/preview", JSONObject().put("amount", amt).put("bank_id", bankId).put("currency", c)) }
-            .onSuccess { preview = it }.onFailure { perr = friendly(it) }
+        delay(300)
+        online { repo.session.fresh("POST", "/wallet/withdraw/summary", JSONObject().put("amount", amt).put("bank_id", bankId).put("currency", c).put("pin_ok", true)) }
+            .onSuccess { summ = it }.onFailure { e -> summ = JSONObject().put("can", false).put("button", friendly(e)) }
     }
     LaunchedEffect(bankId) {
-        check = null; if (bankId == 0) return@LaunchedEffect
-        checking = true
-        online { repo.session.fresh("POST", "/wallet/withdraw/check", JSONObject().put("bank_id", bankId)) }.onSuccess { check = it }.onFailure { e -> check = JSONObject().put("valid", true).put("warnings", org.json.JSONArray().put(friendly(e))) }
-        checking = false
+        if (bankId == 0) return@LaunchedEffect
+        val id = bankId
+        online { repo.session.fresh("POST", "/wallet/withdraw/check", JSONObject().put("bank_id", id)) }.onSuccess { r ->
+            if (!r.optBoolean("valid", true)) pfBad = pfBad + id
+            else if ((r.optJSONArray("warnings")?.length() ?: 0) > 0) pfName = pfName + id
+        }
     }
     fun send(p: String) {
         busy = true; msg = ""
@@ -568,93 +577,100 @@ private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -
     }
     ModalBottomSheet(onDismissRequest = { onDone("") }, containerColor = P.card, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Withdraw to your bank", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = P.ink)
-            if (banks.isEmpty()) Text("Add a bank account in your own name to withdraw.", color = P.muted)
-            banks.forEach { b ->
-                val on = b.optInt("id") == bankId
-                val mono = b.optJSONObject("mono")
-                // v3.25.0: banks that end in the same digits are told apart by the bank's monogram, its full name and the account name
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.5.dp, if (on) P.teal else P.line, RoundedCornerShape(14.dp)).clickable { bankId = b.optInt("id") }.padding(10.dp),
-                    verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RadioButton(on, { bankId = b.optInt("id") })
-                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(runCatching { Color(android.graphics.Color.parseColor(mono?.str("color") ?: "#0f766e")) }.getOrDefault(P.teal)), contentAlignment = Alignment.Center) {
-                        Text(mono?.str("text")?.ifEmpty { null } ?: b.str("bank").take(2).uppercase(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+            // 1. header + available
+            Column {
+                Text("Withdraw to your bank", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = P.ink)
+                Text(buildString { append("Available: "); append(money2(avail, c)) }, color = P.muted, fontSize = 14.sp, style = Tnum)
+            }
+            if (loadErr.isNotEmpty()) Text(loadErr, color = P.bad, fontSize = 13.sp)
+            sh?.optJSONObject("notice")?.let { n -> Text(n.str("text"), color = P.wait, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.waitBg).padding(10.dp)) }
+            // 2. accounts, one status line each
+            if (sh != null && accounts.isEmpty()) Text("Add a bank account in your own name to withdraw.", color = P.muted)
+            accounts.forEach { a ->
+                val id = a.optInt("id"); val on = id == bankId
+                val mono = a.optJSONObject("mono")
+                val status = if (id in pfBad) "Cannot receive money right now · change account" else if (id in pfName) "Name differs at the bank · 1-day review" else a.str("status")
+                val tone = if (id in pfBad) "bad" else if (id in pfName) "wait" else a.str("tone")
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.5.dp, if (on) P.teal else P.line, RoundedCornerShape(14.dp)).clickable { bankId = id }.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    RadioButton(on, { bankId = id })
+                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(runCatching { Color(android.graphics.Color.parseColor(mono?.str("color") ?: "#0f766e")) }.getOrDefault(P.teal)), contentAlignment = Alignment.Center) {
+                        Text(mono?.str("text")?.ifEmpty { null } ?: a.str("bank").take(2).uppercase(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(b.str("bank_full").ifEmpty { b.str("bank") }, color = P.ink, fontWeight = FontWeight.Bold)
-                        Text(b.str("account") + " · " + b.str("name"), color = P.muted, fontSize = 12.5.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (b.optBoolean("fintech")) W10Badge(P, "Fintech wallet", "act")
-                            if (b.optBoolean("name_matched")) W10Badge(P, "✓ Name Matched", "ok") else W10Badge(P, "Name differs · one check", "wait")
-                            if (b.optBoolean("new")) W10Badge(P, "New · ${b.optInt("new_hours_left")}h wait", "wait")
-                        }
-                        b.optJSONObject("last_fail")?.let { f -> Text("Last withdrawal failed: " + f.str("gateway").ifEmpty { f.str("reason") }, color = P.bad, fontSize = 12.sp) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(a.str("bank"), color = P.ink, fontWeight = FontWeight.Bold)
+                        Text(a.str("account") + " · " + a.str("holder"), color = P.muted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(status, color = when (tone) { "ok" -> P.ok; "bad" -> P.bad; else -> P.wait }, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
-            val ck = check
-            if (checking) Text("Checking the account with the bank…", color = P.muted, fontSize = 12.5.sp)
-            if (ck != null) {
-                if (!ck.optBoolean("valid", true)) W10Box(P.badBg, P.bad, "This account cannot receive money right now", ck.str("problem"))
-                else if (ck.has("resolved_name") || ck.optJSONObject("gateway") != null) W10Box(P.okBg, P.ok, "✓ Account confirmed with the bank" + (ck.str("resolved_name").let { if (it.isNotEmpty() && it != "null") ": $it" else "" }), "")
-                ck.optJSONArray("warnings")?.let { a -> (0 until a.length()).forEach { W10Box(P.waitBg, P.wait, a.optString(it), "") } }
-                ck.optJSONArray("notes")?.let { a -> (0 until a.length()).forEach { W10Box(P.soft, P.ink, a.optString(it), "") } }
-                if (!ck.optBoolean("valid", true)) TextButton({ changeBank() }) { Text("Change bank", color = P.teal, fontWeight = FontWeight.Bold) }
-            }
+            Text("+ Add another bank", color = P.teal, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, modifier = Modifier.clickable { changeBank() }.padding(vertical = 2.dp))
+            // 3. amount + live summary
             OutlinedTextField(amount, { amount = it.filter { ch -> ch.isDigit() || ch == '.' } }, Modifier.fillMaxWidth(), label = { Text("Amount ($c)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, textStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum", color = P.ink))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(25, 50, 100).forEach { pc -> Text(if (pc == 100) "All" else "$pc%", color = P.ink, fontSize = 12.5.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(P.soft).clickable { amount = (Math.floor(avail * pc / 100.0 * 100) / 100).let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } }.padding(horizontal = 12.dp, vertical = 6.dp)) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(25, 50, 100).forEach { pc -> Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp)).background(P.soft).clickable { amount = String.format(java.util.Locale.US, "%.2f", Math.floor(avail * pc / 100.0 * 100) / 100) }, contentAlignment = Alignment.Center) {
+                    Text(if (pc == 100) "All" else "$pc%", color = P.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) } }
             }
-            val daily = lim?.optDouble("daily", 0.0) ?: 0.0
-            val used = lim?.optDouble("used", 0.0) ?: 0.0
-            if (daily > 0) Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row { Text("Instant payouts today", color = P.muted, fontSize = 12.sp, modifier = Modifier.weight(1f)); Text(money2(used, c) + " of " + money2(daily, c) + "/day", color = P.muted, fontSize = 12.sp, style = Tnum) }
-                Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(9.dp)).background(P.soft)) {
-                    val a = (used / daily).toFloat().coerceIn(0f, 1f); val b = ((used + amt) / daily).toFloat().coerceIn(0f, 1f) - a
-                    if (a > 0f) Box(Modifier.weight(a).height(8.dp).background(P.teal))
-                    if (b > 0f) Box(Modifier.weight(b).height(8.dp).background(if (used + amt > daily) P.bad else Gold1))
-                    if (1f - a - b > 0.001f) Spacer(Modifier.weight(1f - a - b))
+            val sel = accounts.firstOrNull { it.optInt("id") == bankId }
+            val sm = summ
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.soft).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("Fee" to money2(sm?.optDouble("fee", 0.0) ?: 0.0, c),
+                    "You receive" to (if (sm?.optBoolean("can") == true) money2(sm.optDouble("receive", 0.0), c) else "—"),
+                    "Arrival" to (sm?.str("arrival")?.ifEmpty { null } ?: if (sel?.str("payoutSpeed") == "manual_review") "Up to 1 working day · Security check" else "Minutes · Instant")).forEach { (k, v) ->
+                    Row { Text(k, color = P.muted, fontSize = 13.sp, modifier = Modifier.weight(1f)); Text(v, color = P.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, style = Tnum) }
                 }
             }
-            val pv = preview
-            if (perr.isNotEmpty()) W10Box(P.badBg, P.bad, perr, "")
-            if (pv != null) {
-                val probs = pv.optJSONArray("problems")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
-                val reasons = pv.optJSONArray("reasons")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
-                when {
-                    !pv.optBoolean("can") -> W10Box(P.badBg, P.bad, probs.joinToString("\n").ifEmpty { "This withdrawal cannot be sent." }, "")
-                    pv.optBoolean("instant") -> W10Box(P.okBg, P.ok, "⚡ Instant Payout", "Usually reaches your bank within minutes.")
-                    else -> W10Box(P.waitBg, P.wait, "Manual Review: up to 1 working day", reasons.joinToString(". ") + ".")
+            val lim = sm?.optJSONObject("limits") ?: sh?.optJSONObject("limits")
+            val max = lim?.optDouble("max", 0.0) ?: 0.0; val used = lim?.optDouble("used", 0.0) ?: 0.0
+            if (max > 0) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(9.dp)).background(P.soft)) {
+                    val x = (used / max).toFloat().coerceIn(0f, 1f); val y = ((used + amt) / max).toFloat().coerceIn(0f, 1f) - x
+                    if (x > 0f) Box(Modifier.weight(x).height(6.dp).background(P.teal))
+                    if (y > 0f) Box(Modifier.weight(y).height(6.dp).background(if (used + amt > max) P.bad else Gold1))
+                    if (1f - x - y > 0.001f) Spacer(Modifier.weight(1f - x - y))
                 }
-                pv.optJSONObject("gateway")?.let { g -> if (g.str("warning").isNotEmpty() && ck?.optJSONObject("gateway") == null) W10Box(if (g.optBoolean("outage")) P.waitBg else P.soft, if (g.optBoolean("outage")) P.wait else P.ink, g.str("warning"), "") }
+                Text(money2(used, c) + " / " + money2(max, c) + " used today", color = P.muted, fontSize = 12.sp, style = Tnum)
             }
+            sel?.str("helper")?.takeIf { it.isNotEmpty() }?.let { Text(it, color = P.muted, fontSize = 12.sp) }
+            // 4. full-width PIN, fingerprint, one anti-scam note
             if (pinNeeded && !pinSet) {
-                W10Box(P.waitBg, P.wait, "Set your Wallet PIN first", "You need it for every withdrawal.")
+                Text("Set your 4-digit Wallet PIN first. You need it for every withdrawal.", color = P.wait, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.waitBg).padding(10.dp))
                 TextButton(setPin) { Text("Set PIN", color = P.teal, fontWeight = FontWeight.Bold) }
             } else if (pinNeeded) {
-                OutlinedTextField(pin, { pin = it.filter { ch -> ch.isDigit() }.take(6) /* older PINs may be 5–6 digits */ }, Modifier.widthIn(max = 260.dp), label = { Text("Wallet PIN") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                OutlinedTextField(pin, { pin = it.filter { ch -> ch.isDigit() }.take(6) /* older PINs may be 5–6 digits */ }, Modifier.fillMaxWidth(), label = { Text("Wallet PIN") }, singleLine = true,
+                    visualTransformation = if (showPin) VisualTransformation.None else PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    trailingIcon = { TextButton({ showPin = !showPin }) { Text(if (showPin) "Hide" else "Show", color = P.teal, fontWeight = FontWeight.Bold) } })
                 if (!bioReady && Bio.available(ctx)) Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(keep, { keep = it }, colors = SwitchDefaults.colors(checkedTrackColor = P.teal))
                     Spacer(Modifier.width(8.dp)); Text("Use fingerprint next time on this phone", color = P.ink, fontSize = 13.sp)
                 }
             }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.waitBg).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.Shield, null, Modifier.size(16.dp), tint = P.wait)
-                Text("Never share your PIN. Landlordspaces never charges a fee to release your money.", color = P.wait, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
+                Icon(Icons.Outlined.Shield, null, Modifier.size(15.dp), tint = P.muted)
+                Text(sh?.str("scam")?.ifEmpty { null } ?: "Never share your PIN or OTP. Landlordspaces never charges a fee to release withdrawals.", color = P.muted, fontSize = 12.sp)
             }
             if (msg.isNotEmpty()) Text(msg, color = P.bad, fontSize = 13.sp)
-            val can = pv?.optBoolean("can") == true && !busy && (!pinNeeded || pinSet) && check?.optBoolean("valid", true) != false
+            // 5. the button says what is missing, or the exact amount
+            val bad = bankId in pfBad
+            val ready = sm?.optBoolean("can") == true && !busy && !bad && sh?.optBoolean("frozen") != true
+            val label = when {
+                sel == null -> "Choose an account"
+                bad -> "Choose another account"
+                pinNeeded && !pinSet -> "Set your Wallet PIN first"
+                amt <= 0 -> if (pinNeeded) "Enter amount & PIN" else "Enter amount"
+                sm != null && !sm.optBoolean("can") -> sm.str("button").ifEmpty { "Check the amount" }
+                pinNeeded && pin.length < 4 && !bioReady -> "Enter your PIN"
+                else -> sm?.str("button")?.ifEmpty { null } ?: ("Withdraw " + money2(amt, c))
+            }
             if (bioReady && pinNeeded) Button({
                 Bio.prompt(ctx, "Confirm withdrawal", money2(amt, c), "Use PIN", { SecureStore.decrypt(stored ?: "")?.let { send(it) } ?: run { msg = "Enter your PIN." } }, { _, e -> if (e.isNotEmpty()) msg = e })
-            }, Modifier.fillMaxWidth().height(52.dp), enabled = can, shape = RoundedCornerShape(99.dp), colors = ButtonDefaults.buttonColors(containerColor = P.teal)) {
-                Icon(Icons.Outlined.Fingerprint, null); Spacer(Modifier.width(8.dp)); Text("Withdraw " + (if (amt > 0) money2(amt, c) else "") + " with fingerprint", fontWeight = FontWeight.Bold)
+            }, Modifier.fillMaxWidth().height(52.dp), enabled = ready, shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = P.teal)) {
+                Icon(Icons.Outlined.Fingerprint, null); Spacer(Modifier.width(8.dp)); Text("Use fingerprint", fontWeight = FontWeight.Bold)
             }
-            Button({ send(pin) }, Modifier.fillMaxWidth().height(52.dp), enabled = can && (!pinNeeded || pin.length >= 4), shape = RoundedCornerShape(99.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Gold2, contentColor = Color(0xFF2B1D00))) {
-                if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color(0xFF2B1D00), strokeWidth = 2.dp) else Text("Withdraw " + (if (amt > 0) money2(amt, c) else ""), fontWeight = FontWeight.ExtraBold)
+            Button({ send(pin) }, Modifier.fillMaxWidth().height(52.dp), enabled = ready && (!pinNeeded || pin.length >= 4), shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = P.teal, contentColor = Color.White)) {
+                if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp) else Text(label, fontWeight = FontWeight.ExtraBold)
             }
         }
     }
