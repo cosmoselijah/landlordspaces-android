@@ -636,7 +636,7 @@ fun ShowroomScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -
     Box(Modifier.fillMaxSize().background(Paper)) {
         LazyColumn(Modifier.fillMaxSize(), state = list) {
             item(key = "cover") {
-                Box(Modifier.fillMaxWidth().heightIn(max = 860.dp).fillParentMaxHeight(if (spot != null) 0.9f else 0.55f).background(Brush.verticalGradient(listOf(Brand.Forest, Brand.Deep))).clickable(enabled = spot != null) { spot?.let { openListing(it.optInt("id")) } }) {
+                Box(Modifier.fillMaxWidth().height(minOf(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * (if (spot != null) 0.9f else 0.55f), 860f).dp).background(Brush.verticalGradient(listOf(Brand.Forest, Brand.Deep))).clickable(enabled = spot != null) { spot?.let { openListing(it.optInt("id")) } }) {
                     if (spot != null) {
                         AsyncImage(img(spot.optJSONArray("gallery").strings().firstOrNull() ?: spot.str("cover")), spot.str("title"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0xB3071F1B), 0.34f to Color(0x26071F1B), 0.55f to Color(0x26071F1B), 1f to Color(0xF2071F1B))))
