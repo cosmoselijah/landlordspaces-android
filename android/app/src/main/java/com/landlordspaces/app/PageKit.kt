@@ -189,7 +189,7 @@ fun PageScreen(repo: Repo, title0: String, path0: String, onBack: () -> Unit, on
             if (r.optBoolean("moved") && at != path) { if (route(at)) { onDone(); return@onSuccess } }
             r.optJSONObject("flash")?.let { note = it.str("text"); noteBad = it.str("type") == "error" }
             if (r.optInt("status", 200) == 404) { page = null; error = "This page is not available." } else show(r)
-        }.onFailure { busy = false; error = if (it is ApiError && it.status == 404) "This screen needs the latest website update. Please try again later." else friendly(it) }
+        }.onFailure { busy = false; if (it is ApiError && it.status == 401 && Guest.ask != null) { onDone(); Guest.path = path; Guest.ask?.invoke(); return@onFailure }; error = if (it is ApiError && it.status == 404) "This screen needs the latest website update. Please try again later." else friendly(it) }
     }
 
     fun follow(url: String, label: String) {

@@ -151,10 +151,9 @@ fun App(session: Session, link: MutableState<String?>) {
         0
     }
     var phase by remember {
-        mutableStateOf(if (session.signedIn()) (if (session.bio && !Launch.signedIn && Bio.available(context)) "bio" else "main") else if (OnboardingSeen.done(context) || link.value != null) "auth" else "intro") // v3.19.0: the introduction is shown once
+        mutableStateOf(if (session.signedIn()) (if (session.bio && !Launch.signedIn && Bio.available(context)) "bio" else "main") else if (OnboardingSeen.done(context) || link.value != null) "browse" else "intro") // v3.19.0: the introduction is shown once
     }
-    // v3.20.0: opened from a shared link while signed out: sign in first, then the app goes straight to that page (kept in memory only).
-    remember { if (!session.signedIn() && link.value != null && Launch.notice.isEmpty()) Launch.notice = "Sign in to open the page you were sent. We will take you straight there."; 0 }
+    // v3.30.12: browsing needs no account. The homepage, search, map and property pages are open; anything personal asks for sign-in and then continues.
     // The opening film plays once, on the first start after installing. Every later start opens straight away.
     var film by remember { mutableStateOf(!Launch.played && !reducedMotion(context) && !context.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).getBoolean("film_seen_v2", false)) }
     // If the server ends this session for good (password changed, signed out elsewhere), return to the sign-in screen.
@@ -192,15 +191,19 @@ fun App(session: Session, link: MutableState<String?>) {
     LaunchedEffect(Unit) { online { Repo(session).listings("", "", "", "", "", 1) } }
     Box(Modifier.fillMaxSize()) {
         when (phase) {
-            "intro" -> { val sc by Social.pending.collectAsState(); if (sc != null) phase = "auth"; Onboarding { phase = "auth" } }
+            "intro" -> { val sc by Social.pending.collectAsState(); if (sc != null) phase = "auth"; Onboarding { phase = "browse" } }
             "bio" -> BiometricGate(onUnlocked = { Launch.signedIn = true; phase = "main" }, onPassword = { phase = "auth" })
-            // v3.30.11: services are open to everyone; signing in is the last step and the filled form comes back
-            "guest" -> GuestServices(session, { phase = "auth" }) { Launch.notice = "Last step: create a free account or sign in. Your booking is saved and opens again right after."; phase = "auth" }
-            "auth" -> AuthScreen(session, startRegister = false, onGuest = { phase = "guest" }, onDone = { Launch.signedIn = true; Launch.notice = ""; AppUpdate.justSignedIn = true; phase = "main" }, onBack = { phase = "intro" }, notice = Launch.notice)
+            "browse" -> { val sc by Social.pending.collectAsState(); if (sc != null) phase = "auth"
+                MainShell(session, link, guest = true, onSignIn = { note -> Launch.notice = note; phase = "auth" }) { phase = "browse" } }
+            "auth" -> {
+                BackHandler { Launch.notice = ""; Guest.after = null; Guest.tab = null; Guest.path = null; phase = "browse" }
+                AuthScreen(session, startRegister = false, onGuest = { Launch.notice = ""; Guest.after = null; Guest.tab = null; Guest.path = null; phase = "browse" },
+                    onDone = { Launch.signedIn = true; Launch.notice = ""; Guest.justIn = true; AppUpdate.justSignedIn = true; phase = "main" }, onBack = { Launch.notice = ""; Guest.after = null; Guest.tab = null; Guest.path = null; phase = "browse" }, notice = Launch.notice)
+            }
             // v3.13.0: location first. Until it is allowed and switched on, the member sees only the location step (or signs out).
             else -> if (emailAsk && !SvcDraft.live) EmailVerifyScreen(session, { emailAsk = false }, { emailAsk = false })
                 else if (!gateOk && !SvcDraft.live) LocationGate(session, onSignOut = { session.signOut(); Alerts.stop(context); Push.forget(context); Drafts.clearAll(context); Launch.signedIn = false; Launch.notice = ""; phase = "auth" }) { gateOk = true }
-                else MainShell(session, link) { Drafts.clearAll(context); SvcDraft.clear(context); EmailGate.asked = false; Launch.signedIn = false; Launch.notice = ""; phase = "auth" }
+                else MainShell(session, link) { Drafts.clearAll(context); SvcDraft.clear(context); EmailGate.asked = false; Launch.signedIn = false; Launch.notice = ""; Guest.forget(); phase = "browse" }
         }
         // v3.30.5: update check right after sign-in (ignores the 6-hour pause) and on cold start; the prompt sits above everything
         if (phase == "main") {
@@ -253,26 +256,29 @@ data class MapRoute(val target: MapTarget, val auto: Boolean) : Screen
  *  Details open on top of the destination and keep it as it was underneath. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> Unit) {
+fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = false, onSignIn: (String) -> Unit = {}, onSignedOut: () -> Unit) {
     val repo = remember { Repo(session) }
     LaunchedEffect(session) { NavGoogle.session = session } // v3.21.0: Google routes for in-app navigation
     val context = LocalContext.current
     val size = widthClass()
     val hinge = rememberHinge()
-    var env by rememberSaveable { mutableStateOf(Env.get(context)) }
-    var dest by rememberSaveable { mutableStateOf(Env.lastDest(context, Env.get(context)) ?: homeOf(Env.get(context))) }
+    var env by rememberSaveable { mutableStateOf(if (guest) Env.MARKET else Env.get(context)) }
+    var dest by rememberSaveable { mutableStateOf(if (guest) Guest.openTab else Env.lastDest(context, Env.get(context)) ?: homeOf(Env.get(context))) }
     if (destsOf(env).none { it.key == dest }) dest = homeOf(env)
-    val stack = remember { mutableStateListOf<Screen>() }
+    val stack = remember { mutableStateListOf<Screen>().also { l -> if (guest) l.addAll(Guest.open) } }
     var bMarket by remember { mutableStateOf("") }
     var reserveHint by remember { mutableStateOf(false) } // v3.30.0: Fund escrow → Reservation deposit
     var bCat by remember { mutableStateOf("") }
     var bQuery by remember { mutableStateOf("") }
     var bCity by remember { mutableStateOf("") }
+    var bMin by remember { mutableStateOf("") }
+    var bMax by remember { mutableStateOf("") }
+    var bSort by remember { mutableStateOf("") }
     val compare = remember { mutableStateListOf<Listing>() }
     var unreadMsgs by remember { mutableIntStateOf(0) }
     var unreadNotes by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
-        while (true) {
+        while (!guest) {
             online { repo.home() }.onSuccess { unreadMsgs = it.optJSONObject("kpi")?.optInt("unread_messages") ?: 0; unreadNotes = it.optJSONObject("kpi")?.optInt("unread_notifications") ?: 0 }
             delay(30000)
         }
@@ -286,21 +292,26 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         }
     }
     // Location in step with the website: a reading now and every 10 minutes while the app is open.
-    LaunchedEffect(Unit) { while (true) { LocationSync.sync(context, session); delay(10 * 60_000L) } }
+    LaunchedEffect(Unit) { while (!guest) { LocationSync.sync(context, session); delay(10 * 60_000L) } }
     // Keep the listing form's choices on the phone so the form opens with no connection.
-    LaunchedEffect(Unit) { online { repo.listingForm() } }
+    LaunchedEffect(Unit) { if (!guest) online { repo.listingForm() } }
     val askNotify = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
+        if (guest) return@LaunchedEffect
         Alerts.setup(context)
         if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
-    fun push(s: Screen) { stack.add(s) }
+    // v3.30.12: a visitor is asked to sign in only when something needs an account; the wanted screen opens right after.
+    fun signIn(note: String = "Sign in or create a free account to continue. We will take you straight back to what you were doing.") { Guest.open = stack.toList(); Guest.openTab = dest; onSignIn(note) }
+    fun push(s: Screen) { if (guest && !Guest.may(s)) { Guest.after = s; Guest.tab = null; signIn() } else stack.add(s) }
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
     fun go(e: String, d: String) {
+        if (guest && (e == Env.WORK || d == "saved" || d == "profile")) { Guest.tab = Pair(e, d); Guest.after = null; signIn(); return }
         stack.clear(); env = e; dest = d
+        if (guest) return
         Env.set(context, e); Env.setLastDest(context, e, d)
     }
     fun pick(d: String) { go(env, d) }
@@ -309,15 +320,35 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     // Pages that have a native screen open natively; every other website page opens inside the signed-in web view.
     var creatingHub by remember { mutableStateOf(false) }
     var newChat by remember { mutableStateOf(false) } // v3.26.0
-    DisposableEffect(Unit) { Nav621.push = { push(it) }; onDispose { Nav621.push = null } }
+    DisposableEffect(Unit) { Nav621.push = { push(it) }; if (guest) Guest.ask = { if (Guest.after == null && Guest.path == null) { Guest.after = stack.lastOrNull(); if (stack.isEmpty()) Guest.tab = Pair(Env.MARKET, dest) }; signIn() }; onDispose { Nav621.push = null; if (guest) Guest.ask = null } }
     // Display currency and exchange rates for "≈" prices, from the account and the website.
-    LaunchedEffect(Unit) { online { Money.refresh(context, session) } }
+    LaunchedEffect(Unit) { if (!guest) online { Money.refresh(context, session) } }
     /** Opens the app's own screen for a website address; false when the app has no screen of its own for it. */
     fun nativeFor(t: String, p0: String): Boolean {
         // Old app links that do not exist on the website go to the right page (they used to open "Page not found").
         val p = when (p0) { "/wanted", "/requests" -> "/buy"; "/pro/tenants" -> "/tenant-management"; // v3.23.1: website phase 612 names
             "/account/verify" -> "/account/verification"; "/ai" -> "/ask"; else -> p0 }.let { if (it.startsWith(SITE)) it.removePrefix(SITE).ifEmpty { "/" } else it }
         val q0 = p.substringBefore("#").substringBefore("?")
+        // v3.30.12: homepage links. Search addresses open the app's own search with the same place, type, price and order.
+        if (guest && (q0 == "/login" || q0 == "/register")) { val nx = Uri.parse("https://x$p").getQueryParameter("next"); if (nx != null && nx.startsWith("/") && !nx.startsWith("//")) Guest.path = nx; signIn(); return true }
+        if (p.startsWith("person:")) { p.removePrefix("person:").toIntOrNull()?.let { push(PersonRoute(it)) }; return true }
+        if (q0 == "/") { go(Env.MARKET, "home"); return true }
+        if (q0 in listOf("/search", "/for-rent", "/for-sale", "/find-property") && p != "/search?view=map" && !p.startsWith("/search?view=map&")) {
+            val u = Uri.parse("https://x$p"); fun g(k: String) = u.getQueryParameter(k)?.trim() ?: ""
+            bMarket = if (q0 == "/for-rent") "rent" else if (q0 == "/for-sale") "sell" else when (g("market")) { "rent" -> "rent"; "sell", "sale", "buy" -> "sell"; else -> "" }
+            val ty = u.getQueryParameters("type"); bCat = if (ty.size > 1) ty.joinToString(",") + "," else ty.firstOrNull() ?: ""
+            bQuery = g("q"); bCity = g("city"); bMin = g("min_price").filter { it.isDigit() }; bMax = g("max_price").filter { it.isDigit() }; bSort = g("sort")
+            go(Env.MARKET, "search"); return true
+        }
+        // A visitor reads the public page about a tool or service; a member opens the tool itself.
+        if (guest && q0 in listOf("/tenant-management", "/rent-savings", "/rent-loans", "/floor-plans", "/list-property", "/help", "/relocate", "/contact", "/support")) { push(PageRoute(t, p)); return true }
+        when (q0) {
+            "/list-property" -> { push(NewListingRoute("sell")); return true }
+            "/tenant-management" -> { push(TenantsRoute); return true }
+            "/rent-savings" -> { push(RentSavingsRoute); return true }
+            "/rent-loans" -> { push(RentLoanApplyRoute); return true }
+            "/tools/property-valuation" -> if (!guest) { push(ValuationsRoute); return true }
+        }
         when {
             // v3.30.11: every remaining money, saved, viewing, profile and security address has its own screen
             q0 == "/account" || q0 == "/account/dashboard" -> go(Env.WORK, "overview")
@@ -469,17 +500,26 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     }
     val openNotice: (String, String) -> Unit = { t, u -> if (!routeNative(u)) openWeb(t, u) }
     // v3.30.11: a booking filled in before signing in opens again, ready for the last tap; the account step (if any) comes on top of it.
-    LaunchedEffect(Unit) { SvcDraft.load(context)?.let { d -> push(ServiceRequestRoute(d.str("category"), d.str("mode").ifEmpty { "express" })) } }
-    LaunchedEffect(Unit) { if (Social.needsDetails) { Social.needsDetails = false; push(PageRoute("Complete your account", "/complete-registration")) } }
+    LaunchedEffect(Unit) { if (!guest) SvcDraft.load(context)?.let { d -> push(ServiceRequestRoute(d.str("category"), d.str("mode").ifEmpty { "express" })) } }
+    // v3.30.12: just signed in: continue with what was wanted, otherwise open the main dashboard.
+    LaunchedEffect(Unit) {
+        if (guest || !Guest.justIn) return@LaunchedEffect
+        Guest.justIn = false
+        val a = Guest.after; val tb = Guest.tab; val pt = Guest.path; Guest.forget()
+        if (link.value != null || SvcDraft.live) return@LaunchedEffect
+        if (tb != null) go(tb.first, tb.second) else if (a != null || pt != null) go(Env.MARKET, "home") else go(Env.WORK, "overview")
+        if (a != null) push(a) else if (pt != null) openWeb("Landlordspaces", pt)
+    }
+    LaunchedEffect(Unit) { if (guest) return@LaunchedEffect; if (Social.needsDetails) { Social.needsDetails = false; push(PageRoute("Complete your account", "/complete-registration")) } }
     val toggleCompare: (Listing) -> Unit = { l ->
         val at = compare.indexOfFirst { it.id == l.id }
         if (at >= 0) compare.removeAt(at) else if (compare.size < 3) compare.add(l)
     }
     // Push notifications: this phone's token goes to the server after every sign-in and start.
-    LaunchedEffect(Unit) { Push.channels(context); Push.register(context, session) }
+    LaunchedEffect(Unit) { if (!guest) { Push.channels(context); Push.register(context, session) } }
 
     var bFilters by remember { mutableStateOf(false) }
-    val openBrowse: (String, String, String) -> Unit = { m, c, q -> bMarket = m; bCat = c; bQuery = q; go(Env.MARKET, "search") }
+    val openBrowse: (String, String, String) -> Unit = { m, c, q -> bMarket = m; bCat = c; bQuery = q; bMin = ""; bMax = ""; bSort = ""; go(Env.MARKET, "search") }
     // v3.20.0: a landlordspaces.com address (shared link, notification, QR code) opens the same page natively; anything the app has no
     // screen for opens as that website page inside the app. Unknown, deleted or private pages get a clear answer, never a blank screen.
     val linkScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -552,13 +592,10 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             val inner = if (band) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
             Box(Modifier.weight(1f).fillMaxWidth().then(inner)) {
                 when (dest) {
-                    "home" -> MarketHome(repo, size != WidthClass.Compact, paneHinge, env, { switchEnv(it) }, openListing, openBrowse, openWeb, { push(NotificationsRoute) }, openMessages, { pick("map") }, { push(WalletRoute) },
-                        { push(DealsRoute) }, { push(NewListingRoute("sell")) }, { go(Env.MARKET, "profile") },
-                        openFilters = { bFilters = true; openBrowse("", "", "") }, openSavings = { push(RentSavingsRoute) }, openConnect = { push(ConnectRoute) },
-                        openWanted = { push(WantedRoute) }, openMortgage = { push(MortgageRoute(0.0, "")) }, openPrefs = { push(PrefsRoute) },
-                        openPerson = { push(PersonRoute(it)) }, openGuide = { push(GuideRoute(it)) }, openSaved = { pick("saved") })
+                    // v3.30.12: the website's homepage, top to bottom without its footer; open to everyone
+                    "home" -> HomeFull(repo, size != WidthClass.Compact, { u, t -> openWeb(t, u) }, openListing, { signIn("") }, if (guest) null else ({ go(Env.WORK, "overview") }), { push(NotificationsRoute) })
                     "search" -> Box(Modifier.fillMaxSize()) {
-                        key(bMarket, bCat, bQuery) { SearchGlass(repo, size != WidthClass.Compact, paneHinge, bMarket, bCat, bQuery, openListing, bFilters, { bFilters = false }, openWeb, { push(PersonRoute(it)) }, { pick("map") }, bCity) }
+                        key(bMarket, bCat, bQuery, bCity, bMin, bMax, bSort) { SearchGlass(repo, size != WidthClass.Compact, paneHinge, bMarket, bCat, bQuery, openListing, bFilters, { bFilters = false }, openWeb, { push(PersonRoute(it)) }, { pick("map") }, bCity, bMin, bMax, bSort) }
                         if (reserveHint) ReserveHintBanner(bMarket, { bMarket = if (bMarket == "sell") "rent" else "sell" }, { reserveHint = false }, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
                     }
                     "map" -> ExploreMapScreen(repo, size != WidthClass.Compact, openListing)
@@ -675,7 +712,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 ProjectsRoute -> ProjectsScreen(repo, { pop() })
                 // v3.21.0: P2P services and navigation to a client
                 ServicesRoute -> ServicesScreen(repo, { pop() }, { c, m -> push(ServiceRequestRoute(c, m)) }, { push(ServiceOrderRoute(it)) }, { push(ProConsoleRoute) }, openWeb)
-                is ServiceRequestRoute -> ServiceRequestScreen(repo, s.category, s.mode, { pop() }, { ref -> pop(); push(EscrowRoomRoute(ref)) }, { push(WalletRoute) }) // v3.28.0: every escrow checkout ends in the Order Room
+                is ServiceRequestRoute -> ServiceRequestScreen(repo, s.category, s.mode, { pop() }, { ref -> pop(); push(EscrowRoomRoute(ref)) }, { push(WalletRoute) }, onSignIn = if (guest) ({ signIn("Last step: create a free account or sign in. Your booking is saved and opens again right after.") }) else null) // v3.28.0: every escrow checkout ends in the Order Room
                 EscrowRoute -> EscrowScreen(repo, { pop() }, { push(EscrowRoomRoute(it)) }, { m -> push(ServiceRequestRoute("", m)) }, openWeb, { push(WalletRoute) }) // v3.23.0
                 // v3.26.0: Report Center and money screens
                 is ReportSubmitRoute -> SubmitReportScreen(repo, s.type, s.id, s.ref, { pop() }) { t -> pop(); push(ReportDoneRoute(t)) }

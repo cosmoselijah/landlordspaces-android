@@ -336,8 +336,8 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
                         modifier = Modifier.clickable { register = !register; error = ""; info = "" },
                     )
                 }
-                if (onGuest != null && !SvcDraft.live) OutlineButton("Book a professional without signing in", onGuest, Modifier.fillMaxWidth())
-                Text("Back to intro", color = Brand.Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().clickable { onBack() }.padding(8.dp))
+                if (onGuest != null) OutlineButton("Keep browsing without signing in", onGuest, Modifier.fillMaxWidth())
+                else Text("Back", color = Brand.Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().clickable { onBack() }.padding(8.dp))
             }
         }
     }

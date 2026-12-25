@@ -137,7 +137,8 @@ object RecentSearches {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, startCat: String, startQuery: String, openListing: (Int) -> Unit,
-                startFilters: Boolean = false, filtersShown: () -> Unit = {}, openWeb: (String, String) -> Unit = { _, _ -> }, openPerson: (Int) -> Unit = {}, openMap: () -> Unit = {}, startCity: String = "") {
+                startFilters: Boolean = false, filtersShown: () -> Unit = {}, openWeb: (String, String) -> Unit = { _, _ -> }, openPerson: (Int) -> Unit = {}, openMap: () -> Unit = {}, startCity: String = "",
+                startMin: String = "", startMax: String = "", startSort: String = "") {
     StatusBar(darkBackground = false)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -145,12 +146,12 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
     var market by rememberSaveable { mutableStateOf(if (startMarket == "verified") "" else startMarket) }
     var verifiedOnly by rememberSaveable { mutableStateOf(startMarket == "verified") }
     var type by rememberSaveable { mutableStateOf(when (startCat.lowercase()) { "land" -> "Plot"; "commercial" -> "Commercial"; else -> startCat }) }
-    var sort by rememberSaveable { mutableStateOf("relevance") }
+    var sort by rememberSaveable { mutableStateOf(startSort.ifEmpty { "relevance" }) }
     var beds by rememberSaveable { mutableIntStateOf(0) }
     var baths by rememberSaveable { mutableIntStateOf(0) }
-    var minPrice by rememberSaveable { mutableStateOf("") }
-    var maxPrice by rememberSaveable { mutableStateOf("") }
-    var city by rememberSaveable { mutableStateOf("") }
+    var minPrice by rememberSaveable { mutableStateOf(startMin) }
+    var maxPrice by rememberSaveable { mutableStateOf(startMax) }
+    var city by rememberSaveable { mutableStateOf(startCity) }
     var types by remember { mutableStateOf<List<String>>(emptyList()) }
     var rows by remember { mutableStateOf<List<Listing>>(emptyList()) }
     var total by remember { mutableIntStateOf(0) }
@@ -169,7 +170,7 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
 
     fun extra(): String {
         val b = StringBuilder()
-        if (type.isNotEmpty()) b.append("&type=").append(URLEncoder.encode(type, "UTF-8"))
+        type.split(",").filter { it.isNotEmpty() }.forEach { b.append("&type=").append(URLEncoder.encode(it, "UTF-8")) } // v3.30.12: a homepage category can hold several types
         if (verifiedOnly) b.append("&verified=1")
         if (beds > 0) b.append("&bedrooms=").append(beds)
         if (baths > 0) b.append("&bathrooms=").append(baths)

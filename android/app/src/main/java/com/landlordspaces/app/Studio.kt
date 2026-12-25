@@ -99,7 +99,7 @@ private fun MenuItem(text: @Composable () -> Unit, onClick: () -> Unit) {
     DropdownMenuItem(text, { close(); onClick() })
 }
 
-private val TABS = listOf("drafts" to "Drafts", "published" to "Published", "pending" to "Pending Sync", "archived" to "Archived")
+private val TABS = listOf("live" to "Live", "closed" to "Rented / Sold", "paused" to "Paused / Expired", "drafts" to "Drafts") // v3.30.12: the website's tabs
 
 /** Progress of a draft from what is really saved: photos, description, pricing, location. */
 private class Progress(val photos: Int, val description: Boolean, val pricing: Boolean, val location: Boolean) {
@@ -142,9 +142,9 @@ fun ListScreen(
     var creating by remember { mutableStateOf(false) }
     var form by remember { mutableStateOf<JSONObject?>(null) }
     var formError by remember { mutableStateOf("") }
-    var tab by remember { mutableStateOf(if (Drafts.all(ctx).isEmpty()) "published" else "drafts") }
+    var tab by remember { mutableStateOf(if (Drafts.all(ctx).isEmpty()) "live" else "drafts") }
     var expanded by remember { mutableStateOf(false) }
-    var counts by remember { mutableStateOf(readCache(ctx, "counts")?.let { JSONObject(it) } ?: JSONObject()) }
+    var counts by remember { mutableStateOf(readCache(ctx, "counts649")?.let { JSONObject(it) } ?: JSONObject()) }
     var server by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var serverNote by remember { mutableStateOf("") }
     var avatar by remember { mutableStateOf("") }
@@ -158,20 +158,22 @@ fun ListScreen(
     var previewing by remember { mutableStateOf<Draft?>(null) }
     var message by remember { mutableStateOf("") }
     var syncing by remember { mutableStateOf(false) }
+    var reminder by remember { mutableStateOf<Boolean?>(null) } // the optional "relist in one tap" reminder
 
     fun loadServer() {
         scope.launch {
-            online { repo.studio(if (tab == "drafts") "draft" else tab) }
+            online { repo.session.fresh("GET", "/my-properties?tab=" + (if (tab == "drafts") "draft" else tab)) }
                 .onSuccess { j ->
-                    counts = j.optJSONObject("counts") ?: counts
+                    counts = JSONObject().put("views", j.optInt("views")).also { c -> j.optJSONArray("tabs").objs().forEach { t -> c.put(t.optString("key"), t.optInt("count")) } }
+                    if (j.has("reminder")) reminder = j.optBoolean("reminder")
                     server = j.optJSONArray("items").objs()
-                    writeCache(ctx, "counts", counts.toString())
-                    writeCache(ctx, "items:$tab", (j.optJSONArray("items") ?: JSONArray()).toString())
+                    writeCache(ctx, "counts649", counts.toString())
+                    writeCache(ctx, "items649:$tab", (j.optJSONArray("items") ?: JSONArray()).toString())
                     serverNote = ""
                 }
                 .onFailure {
-                    server = readCache(ctx, "items:$tab")?.let { c -> try { JSONArray(c).objs() } catch (e: Exception) { emptyList() } } ?: emptyList()
-                    serverNote = "Offline. Showing what was last saved on this phone."
+                    server = readCache(ctx, "items649:$tab")?.let { c -> try { JSONArray(c).objs() } catch (e: Exception) { emptyList() } } ?: emptyList()
+                    serverNote = if (it is ApiError) friendly(it) else "Offline. Showing what was last saved on this phone."
                 }
         }
     }
@@ -226,7 +228,7 @@ fun ListScreen(
     val failed = local.filter { it.state == "failed" }
     val draftCount = unsent.size + counts.optInt("draft")
     val pendingSync = waiting.size + failed.size
-    val published = counts.optInt("published")
+    val published = counts.optInt("live")
     val views = counts.optInt("views")
     val recent = unsent.firstOrNull() ?: waiting.firstOrNull()
 
@@ -254,6 +256,15 @@ fun ListScreen(
             online { repo.session.call("POST", "/listings/$id/publish", JSONObject()) }
                 .onSuccess { message = it.optString("message").ifBlank { "Your listing is live." }; loadServer() }
                 .onFailure { e -> message = friendly(e); if (e is ApiError && e.code == "pin") openWeb("Map pin", "app:loc:$id") else if (e is ApiError && e.code == "photos") openWeb("Edit property", "/account/listings/$id/edit") }
+        }
+    }
+    // v3.30.12: puts a closed listing back on the market on the same page address; anything missing opens the edit page
+    fun relistNow(id: Int) {
+        message = "Relisting…"
+        scope.launch {
+            online { repo.session.fresh("POST", "/listings/$id/relist", JSONObject()) }
+                .onSuccess { message = it.optString("message").ifBlank { "Relisted." }; tab = if (it.optString("status") == "published") "live" else "drafts"; loadServer() }
+                .onFailure { e -> message = friendly(e); if (e is ApiError && e.status == 422) { if (e.code == "pin") openWeb("Map pin", "app:loc:$id") else if (e.code == "photos") openWeb("Relist", "/account/listings/$id/edit?relist=1") } }
         }
     }
     fun statusChange(id: Int, status: String, done: String) {
@@ -376,12 +387,12 @@ fun ListScreen(
                 item(key = "stats1") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Stat(Icons.Outlined.EditNote, two(draftCount), "Draft properties", Modifier.weight(1f)) { tab = "drafts"; expanded = true }
-                        Stat(Icons.Outlined.CheckCircleOutline, two(published), "Published properties", Modifier.weight(1f)) { tab = "published"; expanded = true }
+                        Stat(Icons.Outlined.CheckCircleOutline, two(published), "Live properties", Modifier.weight(1f)) { tab = "live"; expanded = true }
                     }
                 }
                 item(key = "stats2") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Stat(Icons.Outlined.CloudUpload, two(pendingSync), "Pending sync", Modifier.weight(1f)) { tab = "pending"; expanded = true }
+                        Stat(Icons.Outlined.CloudUpload, two(pendingSync), "Pending sync", Modifier.weight(1f)) { tab = "drafts"; expanded = true }
                         Stat(Icons.Outlined.Visibility, views.toString(), "Total property views", Modifier.weight(1f)) { openWeb("Property Performance", "/account/performance") }
                     }
                 }
@@ -390,7 +401,7 @@ fun ListScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                when (tab) { "published" -> "Published (" + published + ")"; "pending" -> "Pending Sync (" + pendingSync + ")"; "archived" -> "Archived (" + counts.optInt("archived") + ")"; else -> "My Drafts (" + draftCount + ")" },
+                                when (tab) { "live" -> "Live (" + published + ")"; "closed" -> "Rented / Sold (" + counts.optInt("closed") + ")"; "paused" -> "Paused / Expired (" + counts.optInt("paused") + ")"; else -> "Drafts (" + (draftCount + waiting.size) + ")" },
                                 fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Glass.Text, modifier = Modifier.weight(1f),
                             )
                             Row(Modifier.clickable { expanded = !expanded }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -408,6 +419,15 @@ fun ListScreen(
                 when (tab) {
                     "drafts" -> {
                         val shown = unsent + waiting
+                        val q = waiting + failed
+                        if (q.isNotEmpty()) item(key = "retry") {
+                            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = Color.White, border = BorderStroke(1.dp, Brand.Line)) {
+                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(if (syncing) "Synchronising…" else "${q.size} " + (if (q.size == 1) "property" else "properties") + " not yet on the server", Modifier.weight(1f), fontSize = 13.sp, color = Brand.Ink)
+                                    Pill(if (syncing) "Sending…" else "Retry all", true, { if (!syncing) { q.forEach { it.state = "queued"; it.note = ""; Drafts.save(ctx, it) }; syncNow() } })
+                                }
+                            }
+                        }
                         val all = shown.size + server.size
                         if (all == 0) item(key = "empty") { EmptyState("No drafts yet", "Tap Create New Property. Photos and details are saved on this phone.") }
                         val limit = if (expanded) Int.MAX_VALUE else 3
@@ -417,30 +437,23 @@ fun ListScreen(
                             }, { Drafts.stop(ctx, d.id); refreshAll(); message = "Stopped. Photos already sent are kept." })
                         }
                         items(server.take(maxOf(0, limit - shown.size)), key = { "s" + it.optInt("id") }) { s ->
-                            ServerCard(s, tab, { openWeb("Edit property", "/account/listings/" + s.optInt("id") + "/edit") }, openWeb, { st, done -> statusChange(s.optInt("id"), st, done) }, { publishNow(s.optInt("id")) })
-                        }
-                    }
-                    "pending" -> {
-                        val q = waiting + failed
-                        if (q.isEmpty()) item(key = "empty") { EmptyState("Nothing waiting", "Everything on this phone has been sent.") }
-                        else item(key = "retry") {
-                            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = Color.White, border = BorderStroke(1.dp, Brand.Line)) {
-                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(if (syncing) "Synchronising…" else "${q.size} " + (if (q.size == 1) "property" else "properties") + " not yet on the server", Modifier.weight(1f), fontSize = 13.sp, color = Brand.Ink)
-                                    Pill(if (syncing) "Sending…" else "Retry all", true, { if (!syncing) { q.forEach { it.state = "queued"; it.note = ""; Drafts.save(ctx, it) }; syncNow() } })
-                                }
-                            }
-                        }
-                        items(q.take(if (expanded) Int.MAX_VALUE else 3), key = { "l" + it.id }) { d ->
-                            LocalDraftCard(d, { editing = d }, { editing = d }, { duplicate(d) }, { previewing = d }, { renaming = d }, { deleting = d }, {
-                                d.state = "queued"; d.note = ""; Drafts.save(ctx, d); syncNow()
-                            }, { Drafts.stop(ctx, d.id); refreshAll(); message = "Stopped. Photos already sent are kept." })
+                            ServerCard(s, tab, { openWeb("Edit property", "/account/listings/" + s.optInt("id") + "/edit") }, openWeb, { st, done -> statusChange(s.optInt("id"), st, done) }, { publishNow(s.optInt("id")) }, { relistNow(s.optInt("id")) })
                         }
                     }
                     else -> {
-                        if (server.isEmpty()) item(key = "empty") { EmptyState(if (tab == "published") "No published properties" else "No archived properties", "Properties you " + (if (tab == "published") "publish from My Properties" else "archive") + " appear here.") }
+                        if (server.isEmpty()) item(key = "empty") { when (tab) {
+                            "live" -> EmptyState("No live properties", "Properties you publish appear here.")
+                            "closed" -> EmptyState("Nothing rented or sold yet", "When you mark a property as rented or sold it moves here, ready to relist in one tap.")
+                            else -> EmptyState("Nothing paused", "Properties you pause or archive appear here.")
+                        } }
                         items(server.take(if (expanded) Int.MAX_VALUE else 3), key = { "s" + it.optInt("id") }) { s ->
-                            ServerCard(s, tab, { openWeb("Edit property", "/account/listings/" + s.optInt("id") + "/edit") }, openWeb, { st, done -> statusChange(s.optInt("id"), st, done) }, { publishNow(s.optInt("id")) })
+                            ServerCard(s, tab, { openWeb("Edit property", "/account/listings/" + s.optInt("id") + "/edit") }, openWeb, { st, done -> statusChange(s.optInt("id"), st, done) }, { publishNow(s.optInt("id")) }, { relistNow(s.optInt("id")) })
+                        }
+                        if (tab == "closed" && server.isNotEmpty() && reminder != null) item(key = "reminder") {
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Remind me now and then: \"If any past listing is available again, relist it in one tap.\"", Modifier.weight(1f).padding(end = 10.dp), fontSize = 13.sp, color = Brand.Ink)
+                                androidx.compose.material3.Switch(reminder == true, { on -> reminder = on; scope.launch { online { repo.session.fresh("POST", "/my-properties/reminder", JSONObject().put("on", on)) }.onFailure { reminder = !on; message = friendly(it) } } })
+                            }
                         }
                     }
                 }
@@ -648,7 +661,7 @@ private fun LocalDraftCard(
 }
 
 @Composable
-private fun ServerCard(s: JSONObject, tab: String, onEdit: () -> Unit, openWeb: (String, String) -> Unit, change: (String, String) -> Unit, publish: () -> Unit = {}) {
+private fun ServerCard(s: JSONObject, tab: String, onEdit: () -> Unit, openWeb: (String, String) -> Unit, change: (String, String) -> Unit, publish: () -> Unit = {}, relist: () -> Unit = {}) {
     val ctx = LocalContext.current
     val p = Progress(s.optInt("photos"), s.optBoolean("has_description"), s.optBoolean("has_price"), s.optBoolean("has_location"))
     val cover = img(s.optString("cover"))
@@ -658,16 +671,23 @@ private fun ServerCard(s: JSONObject, tab: String, onEdit: () -> Unit, openWeb: 
         "published" -> "Published" to Color(0xFFD5F2E3)
         "pending" -> "In review" to Color(0xFFDDEBFF)
         "archived" -> "Archived" to Color(0xFFE6E6E6)
+        "paused" -> "Paused" to Color(0xFFE6E6E6)
+        "expired" -> "Expired" to Color(0xFFE6E6E6)
+        "rented" -> "Rented" to Color(0xFFFFE3A3)
+        "sold" -> "Sold" to Color(0xFFFFE3A3)
         else -> "Draft" to Color(0xFFFFE3A3)
     }
+    val again = s.optBoolean("can_relist") // rented, sold, paused or archived: one tap puts the same listing back
+    val note = listOf(s.str("reason"), s.str("unit_label").let { if (it.isEmpty()) "" else "Unit: $it" }, historyLine(s)).filter { it.isNotEmpty() }.joinToString("\n")
     val line = money(s.optDouble("price", 0.0), s.optString("currency").ifEmpty { "NGN" })
     DraftShell(
         s.optString("title").ifBlank { "Untitled property" }, badge, color, line + " · " + s.optInt("views") + " views", s.optInt("photos"),
         { if (cover.isNotEmpty()) AsyncImage(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) },
-        p, "", Brand.Muted, when (status) { "published" -> "View property"; "draft" -> "Publish now"; "pending" -> "In review"; else -> "Continue editing" },
-        { if (status == "published" && slug.isNotEmpty()) openWeb("Property", "/property/$slug") else if (status == "draft") publish() else onEdit() },
+        p, note, Brand.Muted, if (again) "Relist" else when (status) { "published" -> "View property"; "draft" -> "Publish now"; "pending" -> "In review"; else -> "Continue editing" },
+        { if (again) relist() else if (status == "published" && slug.isNotEmpty()) openWeb("Property", "/property/$slug") else if (status == "draft") publish() else onEdit() },
     ) {
-        if (status == "draft" || status == "archived") MenuItem({ Text("Publish now") }, { publish() })
+        if (again) MenuItem({ Text("Edit, then relist") }, { openWeb("Relist", "/account/listings/" + s.optInt("id") + "/edit?relist=1") })
+        if (status == "draft") MenuItem({ Text("Publish now") }, { publish() })
         MenuItem({ Text("Edit") }, { onEdit() })
         MenuItem({ Text("Preview") }, { openWeb("Preview", "/account/listings/" + s.optInt("id") + "/preview") })
         if (status == "published") {
@@ -678,7 +698,7 @@ private fun ServerCard(s: JSONObject, tab: String, onEdit: () -> Unit, openWeb: 
             MenuItem({ Text("View performance") }, { openWeb("Listing performance", "app:perf:" + s.optInt("id")) }) // v3.27.0: per listing, native
             MenuItem({ Text(if (s.optBoolean("featured")) "Featured · extend" else "Feature (boost)") }, { openWeb("Feature this listing", "app:boost:" + s.optInt("id")) })
             MenuItem({ Text(if (s.optString("market") == "rent") "Mark as rented" else "Mark as sold") }, { change(if (s.optString("market") == "rent") "rented" else "sold", "Marked as " + (if (s.optString("market") == "rent") "rented." else "sold.")) })
-            MenuItem({ Text("Pause (back to draft)") }, { change("draft", "Property paused and moved to drafts.") })
+            MenuItem({ Text("Pause") }, { change("paused", "Property paused. Relist it in one tap from Paused / Expired.") })
         }
         if (s.optString("market") != "buy") MenuItem({ Text("Ownership documents") }, { openWeb("Ownership documents", "app:docs:" + s.optInt("id")) })
         if (status == "archived") MenuItem({ Text("Restore as draft") }, { change("draft", "Restored as a draft.") })

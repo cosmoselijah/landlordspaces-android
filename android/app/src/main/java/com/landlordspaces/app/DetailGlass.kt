@@ -271,6 +271,7 @@ internal fun EnquiryDialog(repo: Repo, propertyId: Int, onClose: () -> Unit, onS
     var text by remember { mutableStateOf("Hello, I am interested in this property. Is it still available?") }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { if (Guest.ask != null) { onClose(); Guest.ask?.invoke() } } // v3.30.12: visitors sign in first
     AlertDialog(onDismissRequest = { if (!sending) onClose() }, title = { Text("Message the lister", fontWeight = FontWeight.Bold) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { LsField(text, { text = it }, "Your message", singleLine = false, minLines = 3); if (error.isNotEmpty()) Text(error, color = Brand.Danger, fontSize = 13.sp) } },
         confirmButton = { TextButton({ sending = true; error = ""; scope.launch { online { repo.enquire(propertyId, text.trim()) }.onSuccess { cid -> sending = false; onSent(cid) }.onFailure { e -> sending = false; error = friendly(e) } } }, enabled = !sending && text.trim().length >= 2) {
@@ -289,6 +290,7 @@ internal fun ViewingDialog(repo: Repo, propertyId: Int, onClose: () -> Unit, onB
     var visitors by remember { mutableIntStateOf(1) }
     var busy by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
+        if (Guest.ask != null) { onClose(); Guest.ask?.invoke(); return@LaunchedEffect } // v3.30.12: visitors sign in first
         online { repo.session.callSite("GET", "/api/viewing/$propertyId/availability?days=14").optJSONObject("availability") }
             .onSuccess { avail = it ?: JSONObject() }.onFailure { error = friendly(it) }
     }

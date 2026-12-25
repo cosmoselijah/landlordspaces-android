@@ -336,6 +336,8 @@ class Session(context: Context) {
     }
 
     private fun live(site: Boolean, method: String, path: String, body: JSONObject?): JSONObject {
+        // v3.30.12: a visitor tapped something that needs an account (save, message, book): ask for sign-in
+        if (refresh == null && method != "GET") Guest.ask?.let { a -> android.os.Handler(android.os.Looper.getMainLooper()).post { a() }; throw ApiError("unauthorized", "Sign in to continue.", 401) }
         val used = access
         try {
             return if (site) Api.site(method, path, body, used) else Api.request(method, path, body, used)

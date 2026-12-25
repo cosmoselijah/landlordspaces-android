@@ -20,6 +20,8 @@ let S = {}; const save = p => { Object.assign(S, p); try { fs.writeFileSync(SF()
 
 function show() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 const go = url => { wanted = url; return win.loadURL(url).catch(() => {}); }; // failures are handled by did-fail-load
+// the marketplace homepage: the referrer tells the site this is a click inside the app, not a new launch
+const home = () => { wanted = ORIGIN + '/'; return win.loadURL(ORIGIN + '/', { httpReferrer: ORIGIN + '/' }).catch(() => {}); };
 const openOutside = url => { if (rules.external(url)) shell.openExternal(url).catch(() => {}); };
 function signIn(s) { social.start({ origin: ORIGIN, provider: s.provider, next: s.next, openBrowser: openOutside, finish: url => { show(); go(url); } }); }
 
@@ -109,6 +111,7 @@ function trayMenu() {
   const login = app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin, perm = (k, label) => (S['allow_' + k] === undefined ? [] : [{ label, type: 'checkbox', checked: S['allow_' + k], click: i => save({ ['allow_' + k]: i.checked }) }]);
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Landlordspaces', click: show },
+    { label: 'Marketplace', click: () => { show(); home(); } }, { label: 'My dashboard', click: () => { show(); go(ORIGIN + '/account/dashboard'); } },
     { label: 'Messages', click: () => { show(); go(ORIGIN + '/messages'); } }, { type: 'separator' },
     { label: 'Keep running when I close the window', type: 'checkbox', checked: S.background !== false, click: i => save({ background: i.checked }) },
     { label: 'Open when Windows starts', type: 'checkbox', checked: login, click: i => app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--hidden'] }) },
@@ -121,7 +124,7 @@ const checkUpdate = manual => win && update.check({ origin: ORIGIN, win, manual,
 function appMenu() {
   const nav = f => () => { const w = BrowserWindow.getFocusedWindow(); if (w) f(w.webContents); };
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'Landlordspaces', submenu: [{ label: 'Home', accelerator: 'Alt+Home', click: () => go(ORIGIN + '/') }, { label: 'Print…', accelerator: 'Ctrl+P', click: nav(w => w.print()) }, { label: 'Check for updates', click: () => checkUpdate(true) }, { type: 'separator' }, { label: 'Quit', accelerator: 'Ctrl+Q', click: () => { quitting = true; app.quit(); } }] },
+    { label: 'Landlordspaces', submenu: [{ label: 'Home', accelerator: 'Alt+Home', click: () => home() }, { label: 'My dashboard', accelerator: 'Alt+D', click: () => go(ORIGIN + '/account/dashboard') }, { label: 'Print…', accelerator: 'Ctrl+P', click: nav(w => w.print()) }, { label: 'Check for updates', click: () => checkUpdate(true) }, { type: 'separator' }, { label: 'Quit', accelerator: 'Ctrl+Q', click: () => { quitting = true; app.quit(); } }] },
     { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'View', submenu: [{ label: 'Back', accelerator: 'Alt+Left', click: nav(w => w.navigationHistory.canGoBack() && w.navigationHistory.goBack()) }, { label: 'Forward', accelerator: 'Alt+Right', click: nav(w => w.navigationHistory.canGoForward() && w.navigationHistory.goForward()) }, { role: 'reload' }, { role: 'reload', accelerator: 'F5', visible: false }, { type: 'separator' }, { role: 'zoomIn' }, { role: 'zoomIn', accelerator: 'Ctrl+=', visible: false }, { role: 'zoomOut' }, { role: 'resetZoom' }, { role: 'togglefullscreen' }] },
   ]));

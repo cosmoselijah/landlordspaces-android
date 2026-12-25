@@ -117,6 +117,10 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
     var error by remember { mutableStateOf("") }
     // v3.27.0: the List Property wizard, one step at a time; ownership documents travel with the draft and go up after it is sent
     var step by rememberSaveable { mutableIntStateOf(0) }
+    // v3.30.12: a similar listing this member closed before is offered for reuse once type, bedrooms and place are known. It never blocks.
+    var similar by remember { mutableStateOf<JSONObject?>(null) }
+    var different by remember { mutableStateOf(f.optBoolean("different_unit")) }
+    var unitLabel by remember { mutableStateOf(f.optString("unit_label")) }
     var ownership by remember { mutableStateOf(f.optString("ownership_info")) }
     val docs = remember { mutableStateListOf<Pair<String, String>>().also { l -> f.optJSONArray("_docs")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { o -> l.add(o.optString("path") to o.optString("type")) } } } }
     var docType by remember { mutableStateOf(DOC_TYPES622.first()) }
@@ -195,6 +199,13 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
         onClose()
     }
 
+    val firstPhoto = photos.firstOrNull { !Drafts.isVideo(it) }
+    LaunchedEffect(type, beds, market, pinLat, pinLng, address, city, step >= 2, firstPhoto, different) {
+        if (step < 2 || different || (existing?.serverId ?: 0) > 0) { similar = null; return@LaunchedEffect }
+        delay(900)
+        online { findRelist(session, type, beds, market, pinLat, pinLng, address, city, firstPhoto) }.onSuccess { similar = it }
+    }
+
     fun commit(send: Boolean, publish: Boolean = false) {
         val n = price.replace(",", "").trim().toDoubleOrNull()
         error = when {
@@ -217,6 +228,7 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
         if (docs.isNotEmpty() && market != "buy") j.put("_docs", JSONArray(docs.map { JSONObject().put("path", it.first).put("type", it.second) }))
         j.put("location_privacy", privacy)
         if (pinLat != null && pinLng != null) { j.put("lat", pinLat).put("lng", pinLng); if (pinConfirmed) j.put("loc_consent", true) }
+        if (different) { j.put("different_unit", true); if (unitLabel.isNotBlank()) j.put("unit_label", unitLabel.trim()) }
         if (send && publish) j.put("_publish", true) // v3.30.6: publish as soon as it is uploaded
         removedOld.forEach { try { File(it).delete() } catch (e: Exception) { } }
         val d = existing ?: Draft(java.util.UUID.randomUUID().toString(), j, mutableListOf(), "draft", 0, 0, "", 0L)
@@ -256,6 +268,11 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
             LinearProgressIndicator(progress = { (step + 1f) / steps.size }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp), color = Brand.Primary, trackColor = Brand.MintSoft)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            similar?.let { m -> if (step >= 2) RelistPrompt(m, { cancel(); Nav621.open(PageRoute("Relist", "/account/listings/" + m.optInt("id") + "/edit?relist=1")) }) { different = true; similar = null } }
+            if (different && step >= 2 && market != "buy") {
+                LsField(unitLabel, { unitLabel = it.take(40) }, "Unit name (optional), for example Flat 2B")
+                Text("Only you see the unit name.", color = Brand.Muted, fontSize = 12.5.sp)
+            }
             when (name) {
                 "Listing type" -> {
                     Text("Saved on this phone as you go. Nothing needs a connection until you press Save and send.", color = Brand.Muted, fontSize = 13.sp)
