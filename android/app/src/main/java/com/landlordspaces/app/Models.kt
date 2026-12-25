@@ -39,6 +39,7 @@ class Listing(
     val photos: Int, val verified: Boolean, val featured: Boolean, var saved: Boolean, val ownerName: String, val ownerVerified: Boolean, val slug: String = "",
     val lat: Double? = null, val lng: Double? = null,
     val moveIn: Double = 0.0, val unitTypes: Int = 0, val unitsOpen: Int = 0, val unitsTotal: Int = 0, // v3.30.21: true cost and free units (website phase 659)
+    val pics: List<String> = emptyList(), val video: String = "", // v3.30.22: the other photos and the video of a card
     val alsoListed: Int = 0, // v3.30.3: likely duplicates collapsed into this one by the ranking engine (website phase 628)
 ) {
     val priceText: String get() = money(price, currency)
@@ -58,6 +59,7 @@ class Listing(
                 ow.str("name"), ow.optBoolean("verified"), o.str("slug"),
                 if (o.isNull("lat") || !o.has("lat")) null else o.optDouble("lat"), if (o.isNull("lng") || !o.has("lng")) null else o.optDouble("lng"),
                 o.optDouble("move_in", 0.0).let { if (it.isNaN()) 0.0 else it }, o.optInt("unit_types"), o.optInt("units_open"), o.optInt("units_total"),
+                o.optJSONArray("pics").strings().map { img(it) }, img(o.str("video")),
                 o.optInt("also_listed", 0),
             )
         }
@@ -67,7 +69,7 @@ class Listing(
 class Detail(
     val base: Listing, val description: String, val photos: List<String>, val amenities: List<String>, val furnishing: String, val yearBuilt: Int?,
     val condition: String, val address: String, val views: Int, val url: String, val floorPlanUrl: String, val hasFloorPlan: Boolean, val own: Boolean,
-    val phone: String, val whatsapp: String, val toilets: Int?, val ref: String, val ownerType: String, val similar: List<Listing>, val structured: JSONObject? = null,
+    val phone: String, val whatsapp: String, val toilets: Int?, val ref: String, val ownerType: String, val similar: List<Listing>, val structured: JSONObject? = null, val videos: List<Pair<String, String>> = emptyList(),
 ) {
     companion object {
         fun from(root: JSONObject): Detail {
@@ -79,6 +81,7 @@ class Detail(
                 o.str("furnishing"), o.intOrNull("year_built"), o.str("condition"), o.str("address"), o.optInt("views"), o.str("url"), o.str("floor_plan_url"),
                 o.optBoolean("has_floor_plan"), o.optBoolean("own"), c?.str("phone") ?: "", c?.str("whatsapp") ?: "", o.intOrNull("toilets"), o.str("ref"),
                 ow.str("type"), root.optJSONArray("similar").objects().map { Listing.from(it) }, o.optJSONObject("structured"),
+                o.optJSONArray("videos").objects().map { img(it.str("url")) to img(it.str("poster")) }.filter { it.first.isNotEmpty() },
             )
         }
     }

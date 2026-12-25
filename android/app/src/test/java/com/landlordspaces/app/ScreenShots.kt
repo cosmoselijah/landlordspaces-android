@@ -300,4 +300,22 @@ class ScreenShots {
         val r = repo(); val c = ApplicationProvider.getApplicationContext<android.content.Context>(); rule.mainClock.autoAdvance = false
         rule.setContent { LsTheme { ListingEditor(r.session, org.json.JSONObject("{\"types\":[\"House\",\"Apartment\",\"Flat\",\"Room\",\"Land\",\"Shop\"],\"structured\":true,\"min_photos\":4}"), null, c, {}, "rent") } }; settle(2500); rule.onRoot().captureRoboImage("build/shots/list_form.png")
     }
+
+    // v3.30.22: videos first, then photos; cards know their pictures and place
+    private val card660 = "{\"id\":7,\"title\":\"2 bedroom flat\",\"market\":\"rent\",\"price\":2000000,\"cover\":\"/uploads/a.webp\",\"pics\":[\"/uploads/b.webp\",\"/uploads/c.webp\"],\"video\":\"/uploads/v.mp4\",\"lat\":4.84,\"lng\":7.03,\"photos_list\":[\"/uploads/a.webp\",\"/uploads/b.webp\"],\"videos\":[{\"url\":\"/uploads/v.mp4\",\"poster\":\"\"}]}"
+    @Test @Config(sdk = [34]) fun movingMedia() {
+        val x = Detail.from(org.json.JSONObject().put("listing", org.json.JSONObject(card660))); val s = shotsOf(x)
+        check(s.map { it.video } == listOf(true, false, false)) { "order" }; check(s[0].url == SITE + "/uploads/v.mp4" && s[0].poster == SITE + "/uploads/a.webp"); check(x.base.pics.size == 2 && x.base.lat == 4.84 && x.base.lng == 7.03)
+        check(nextIndex(2, 3) == 0 && nextIndex(0, 3) == 1 && nextIndex(0, 0) == 0); val old = Listing.from(org.json.JSONObject("{\"id\":1}")); check(old.pics.isEmpty() && old.video.isEmpty())
+    }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h320dp-xhdpi") fun galleryMoves() {
+        val shots = listOf(Shot660("", true), Shot660("", false), Shot660("", false)); var page = -1; rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { val p = androidx.compose.foundation.pager.rememberPagerState { shots.size }; page = p.currentPage; androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { MovingGallery(shots, p, "Flat") {} } } }
+        settle(1000); rule.onRoot().captureRoboImage("build/shots/gallery_moves.png")
+    }
+    @Test @Config(sdk = [34]) fun photosSlide() {
+        val shots = List(3) { Shot660("", false) }; var page = -1; rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { val p = androidx.compose.foundation.pager.rememberPagerState { shots.size }; page = p.settledPage; androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { MovingGallery(shots, p, "Flat") {} } } }
+        settle(1500); check(page == 0) { "moved too early" }; settle(6000); check(page == 1) { "photos did not slide: $page" }
+    }
 }

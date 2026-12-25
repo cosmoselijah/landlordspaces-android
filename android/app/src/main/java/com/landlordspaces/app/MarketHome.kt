@@ -83,7 +83,7 @@ fun HomeCard(l: Listing, onClick: () -> Unit, onSave: () -> Unit, modifier: Modi
     Surface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(12.dp), color = Color.White, border = BorderStroke(1.dp, Brand.Line)) {
         Column {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f).background(Brand.Bg)) {
-                AsyncImage(model = l.cover, contentDescription = l.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                CardMedia(l, Modifier.fillMaxSize())
                 Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (l.verified) Tag("Verified", Brand.SuccessSoft, Brand.Success)
                     if (l.featured) Tag("Featured", Color(0xFFEDE9FE), Color(0xFF6D28D9))
@@ -670,7 +670,7 @@ private fun SpecIcon(icon: ImageVector, n: Int, what: String) {
 fun RowCard(l: Listing, onClick: () -> Unit, onSave: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(138.dp).shadow(3.dp, RoundedCornerShape(18.dp), ambientColor = Color(0x22000000), spotColor = Color(0x22000000)).clip(RoundedCornerShape(18.dp)).background(Color.White).clickable(onClickLabel = l.title) { onClick() }) {
         Box(Modifier.fillMaxHeight().weight(0.52f).clip(RoundedCornerShape(18.dp)).background(Brand.Bg)) {
-            if (l.cover.isNotEmpty()) AsyncImage(model = l.cover, contentDescription = l.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (l.cover.isNotEmpty()) CardMedia(l, Modifier.fillMaxSize())
             else Icon(Icons.Outlined.HomeWork, null, Modifier.align(Alignment.Center).size(36.dp), tint = Glass.Text2)
             Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { // v3.30.3: Featured is labelled in words
                 if (l.verified) Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF0B6B45)).padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

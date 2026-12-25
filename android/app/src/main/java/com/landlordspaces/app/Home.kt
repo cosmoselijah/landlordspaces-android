@@ -173,7 +173,7 @@ private fun PropCard(l: Listing, onClick: () -> Unit, onSave: () -> Unit, modifi
     Surface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(16.dp), color = Color.White, shadowElevation = 3.dp) {
         Column {
             Box(Modifier.fillMaxWidth().height(118.dp).background(Brand.Line)) {
-                if (l.cover.isNotEmpty() && !l.cover.endsWith(".svg")) AsyncImage(l.cover, l.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (l.cover.isNotEmpty() && !l.cover.endsWith(".svg")) CardMedia(l, Modifier.fillMaxSize())
                 Surface(Modifier.align(Alignment.TopStart).padding(8.dp), shape = RoundedCornerShape(8.dp), color = if (l.market == "rent") Brand.Primary else Brand.Violet) {
                     Text(l.badge, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                 }

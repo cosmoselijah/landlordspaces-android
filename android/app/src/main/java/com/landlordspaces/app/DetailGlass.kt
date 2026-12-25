@@ -127,17 +127,17 @@ fun DetailGlass(
         val target = MapTarget(l.title, place, l.area, l.cover, l.lat, l.lng)
 
         val gallery: @Composable (Modifier) -> Unit = { m ->
-            val photos = x.photos.ifEmpty { listOf(l.cover) }
-            val pager = rememberPagerState(pageCount = { photos.size })
+            val shots = remember(x) { shotsOf(x) }
+            val pager = rememberPagerState(pageCount = { shots.size })
             Box(m.clip(RoundedCornerShape(if (wide) 20.dp else 0.dp))) {
-                HorizontalPager(pager, Modifier.fillMaxSize()) { i -> AsyncImage(model = photos[i], contentDescription = l.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().background(Glass.E2).clickable { Nav621.open(GalleryRoute(photos, i, l.title)) }) } // v3.27.0: tap for the full-screen gallery
+                MovingGallery(shots, pager, l.title) { i -> Nav621.open(GalleryRoute(shots.map { it.url }, i, l.title)) } // v3.30.22: videos play, pictures slide; tap for full screen
                 Box(Modifier.fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color(0x99041F1C), Color.Transparent))))
                 Row(Modifier.fillMaxWidth().then(if (wide) Modifier else Modifier.statusBarsPadding()).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back", onBack, night = true)
                     Spacer(Modifier.weight(1f))
                     GlassIconButton(Icons.Outlined.Download, "Save photo to phone", {
-                        val url = photos.getOrNull(pager.currentPage) ?: ""
-                        if (url.isNotEmpty()) scope.launch { android.widget.Toast.makeText(ctx, PhoneStorage.savePhoto(ctx, url, l.title), android.widget.Toast.LENGTH_SHORT).show() }
+                        val url = shots.getOrNull(pager.currentPage)?.takeIf { !it.video }?.url ?: ""
+                        if (url.isEmpty()) android.widget.Toast.makeText(ctx, "Swipe to a photo to save it.", android.widget.Toast.LENGTH_SHORT).show() else scope.launch { android.widget.Toast.makeText(ctx, PhoneStorage.savePhoto(ctx, url, l.title), android.widget.Toast.LENGTH_SHORT).show() }
                     }, night = true)
                     GlassIconButton(Icons.Outlined.Share, "Share", {
                         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, l.title + "\n" + SITE + x.url), "Share property"))
@@ -146,9 +146,6 @@ fun DetailGlass(
                     GlassIconButton(if (saved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, if (saved) "Saved" else "Save", {
                         saved = !saved; scope.launch { online { repo.toggleSave(l.id) }.onSuccess { saved = it } }
                     }, night = true)
-                }
-                Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x99000000)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                    Text("${pager.currentPage + 1} / ${photos.size}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

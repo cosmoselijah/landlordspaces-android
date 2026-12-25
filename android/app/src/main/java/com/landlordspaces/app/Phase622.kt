@@ -75,6 +75,7 @@ fun GalleryLightboxScreen(photos: List<String>, start: Int, title: String, onBac
     var zoomed by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !zoomed, key = { photos[it] }) { i ->
+            if (Drafts.isVideo(photos[i])) { FilmPage(photos[i], pager.settledPage == i); return@HorizontalPager }
             var scale by remember { mutableFloatStateOf(1f) }
             var offset by remember { mutableStateOf(Offset.Zero) }
             LaunchedEffect(pager.currentPage) { if (pager.currentPage != i) { scale = 1f; offset = Offset.Zero } }
@@ -105,7 +106,7 @@ fun GalleryLightboxScreen(photos: List<String>, start: Int, title: String, onBac
             Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text("${pager.currentPage + 1} / ${photos.size}", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(end = 12.dp))
         }
-        Text("Pinch or double-tap to zoom", color = Color(0xB3FFFFFF), fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
+        if (!Drafts.isVideo(photos.getOrElse(pager.currentPage) { "" })) Text("Pinch or double-tap to zoom", color = Color(0xB3FFFFFF), fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
     }
 }
 

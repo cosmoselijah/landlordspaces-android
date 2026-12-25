@@ -433,7 +433,7 @@ private fun BrowseCard(l: Listing, onOpen: () -> Unit, onSave: () -> Unit, onCon
     Surface(onClick = onOpen, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Color.White, shadowElevation = 2.dp) {
         Column {
             Box(Modifier.fillMaxWidth().height(200.dp)) {
-                if (l.cover.isNotEmpty()) AsyncImage(model = l.cover, contentDescription = l.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                if (l.cover.isNotEmpty()) CardMedia(l, Modifier.fillMaxSize())
                 else Box(Modifier.fillMaxSize().background(Brand.MintSoft))
                 Surface(Modifier.padding(10.dp).align(Alignment.TopStart), shape = RoundedCornerShape(8.dp), color = if (l.market == "rent") Brand.Primary else Brand.Violet) {
                     Text(l.badge, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))

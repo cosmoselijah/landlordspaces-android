@@ -133,7 +133,7 @@ fun ListingCard(l: Listing, onClick: () -> Unit, onSave: () -> Unit, modifier: M
     ) {
         Column {
             Box(Modifier.fillMaxWidth().height(if (compact) 120.dp else 190.dp)) {
-                if (l.cover.isNotEmpty()) AsyncImage(model = l.cover, contentDescription = l.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                if (l.cover.isNotEmpty()) CardMedia(l, Modifier.fillMaxSize())
                 else Box(Modifier.fillMaxSize().background(Brand.MintSoft))
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0x33000000)))))
                 Surface(Modifier.padding(10.dp).align(Alignment.TopStart), shape = RoundedCornerShape(8.dp), color = if (l.market == "rent") Brand.Primary else Brand.Violet) {
