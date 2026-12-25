@@ -136,12 +136,12 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
                 if (h == null) { item { if (error.isEmpty()) Box(Modifier.fillMaxWidth().padding(80.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Brand.Primary) } else Box(Modifier.padding(16.dp)) { StateLine(error, true) { tick += 1 } } }; return@LazyColumn }
                 val pad = Modifier.fillMaxWidth().padding(horizontal = side)
                 val ads = h.optJSONObject("ads") ?: JSONObject()
-                item(key = "hero") { Hero(h, wide, open) }
-                item(key = "where") { Box(pad) {
+                item(key = "where") { Box(pad.padding(top = 10.dp)) {
                     HomeLocationCard(if (browse.explore) (browse.flag + " " + browse.label).trim() else placeNow?.label.orEmpty(),
                         if (browse.explore) "Exploring" else if (locStatus == "locating") "Finding you" else if (device != null) "Near you, updating live" else "Homes near you",
                         !browse.explore && locStatus == "locating", !browse.explore && device != null, { switching = true }, { if (browse.explore) scope.launch { LocationContext.useHere(ctx, repo.session) } else detect(true) })
                 } }
+                item(key = "hero") { Hero(h, wide, open) }
                 // categories
                 item(key = "cats") {
                     LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = side), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
