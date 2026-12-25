@@ -495,6 +495,7 @@ fun SupportTicketsScreen(repo: Repo, onBack: () -> Unit, openTicket: (String) ->
             Row(Modifier.horizontalScroll621(), horizontalArrangement = Arrangement.spacedBy(6.dp)) { x.optJSONArray("categories").objects().forEach { c -> Pill(c.str("label"), cat == c.str("key"), { cat = c.str("key") }) } }
             OutlinedTextField(subject, { subject = it.take(140) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Subject") })
             OutlinedTextField(body, { body = it.take(4000) }, Modifier.fillMaxWidth(), minLines = 4, label = { Text("What happened?") })
+            HelpFirst(repo.session, "$subject $body") { slug -> Nav621.open(GuideRoute(slug)) }
             if (err.isNotEmpty()) Text(err, color = Brand.Danger, fontSize = 13.sp)
             if (retry) Text("If you already have an open request about this, you can reply there instead of opening a new one.", color = Brand.Muted, fontSize = 12.sp)
         } }, confirmButton = { TextButton({ send(retry) }, enabled = !sending && subject.trim().length >= 3 && body.trim().length >= 10) { Text(if (retry) "Send anyway" else "Send", fontWeight = FontWeight.Bold) } },

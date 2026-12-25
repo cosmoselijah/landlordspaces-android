@@ -63,6 +63,17 @@ class ScreenShots {
         settle(1500)
         rule.onRoot().captureRoboImage("build/shots/$name.png")
     }
+    // v3.30.16: campaign windows, a sponsored card and the assistant opened from a property
+    private fun camp(kind: String, title: String, body: String, cta: String, image: String = "") = org.json.JSONObject().put("kind", kind).put("title", title).put("body", body).put("cta", cta).put("url", if (cta.isEmpty()) "" else "/services").put("image", image)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h800dp-xhdpi") fun campDaily() = glass("camp_daily", true) { CampaignCard(camp("daily", "Rent receipts are now automatic", "Every confirmed rent payment makes its own receipt.\nYou will find it in your wallet.", "Open my wallet"), false, false, "", {}, {}, {}) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h800dp-xhdpi") fun campForce() = glass("camp_force", false) { CampaignCard(camp("force", "Update your bank details by Friday", "Check your bank account so your withdrawals are not delayed.", "Check my bank details"), false, false, "", {}, {}, {}) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h800dp-xhdpi") fun campHero() = glass("camp_hero", false) { CampaignCard(camp("hero", "Find a home near your work", "Search by travel time on the new map.", "Open the map", "https://example.invalid/a.jpg"), false, false, "", {}, {}, {}) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h800dp-xhdpi") fun askAbout() {
+        val r = repo(); rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { androidx.compose.foundation.layout.Column { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) { AiScreen(r, {}, { _, _ -> }, {}, AskAiRoute("property", "1", "3 bedroom flat, Lekki Phase 1")) }
+            AdCard(org.json.JSONObject().put("title", "Moving house this month?").put("body", "Verified movers in your city.").put("cta", "Book a mover").put("advertiser", "Swift Movers").put("image", ""), androidx.compose.ui.Modifier, {}) {} } } }
+        settle(1500); rule.onRoot().captureRoboImage("build/shots/ask_about.png")
+    }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h700dp-xhdpi") fun glassCode() = glass("glass_code", false) { GlassCodePreview(false, "Confirm it is you", "Enter the 6-digit code from your authenticator app to continue.", "Continue", "", "You will be asked again after a period of inactivity.") }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h700dp-xhdpi") fun glassPin() = glass("glass_pin", true) { GlassCodePreview(true, "Release the payment?", "\u20A6150,000 goes to Ada Homes. This cannot be undone.", "Release payment", "Wrong PIN. 4 tries left.", "") }
     @Test @Config(sdk = [34], qualifiers = "w360dp-h560dp-xhdpi") fun glassDelete() = glass("glass_delete", false) { GlassCard(androidx.compose.material.icons.Icons.Outlined.DeleteOutline, "Delete this catalogue?", "The link stops working for anyone you sent it to. Your listings are not affected.", "Delete", {}, {}, danger = true, cancel = "Keep") }

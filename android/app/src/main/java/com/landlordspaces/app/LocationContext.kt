@@ -51,8 +51,8 @@ data class Browse(val explore: Boolean, val country: String = "", val iso: Strin
 
 object LocationContext {
     private const val P = "ls_ctx"
-    private const val MIN_GAP_MS = 60_000L          // at most one fresh reading a minute
-    private const val MOVE_M = 300.0                // movement that counts as "moved"
+    private const val MIN_GAP_MS = 20 * 60_000L     // v3.30.16: a reading is good for 20 minutes unless the phone moves 500 m or somebody taps the location button
+    private const val MOVE_M = 500.0                // movement that counts as "moved"
     private const val CACHE_OK_MS = 15 * 60_000L    // a stored reading shown at once if younger than this
     private const val MAX_ACC_M = 2_000f            // readings rougher than this are not used
 
@@ -151,7 +151,7 @@ object LocationContext {
     @Volatile private var lastSyncAt = 0L
     @Volatile private var lastSynced: Pair<Double, Double>? = null
 
-    // v3.15.0: live location while the app is open. The phone keeps reporting its position (every few seconds when moving),
+    // v3.15.0: live location while the app is open. The phone keeps reporting its position (when it has moved 500 m),
     // and Home, Search, Map and "services near you" follow it. It stops the moment the app leaves the screen: never in the background.
     val live = MutableStateFlow(false)
     private var callback: com.google.android.gms.location.LocationCallback? = null
@@ -160,9 +160,8 @@ object LocationContext {
     fun startLive(c: Context, session: Session) {
         if (callback != null || !LocationSync.granted(c)) return
         val app = c.applicationContext
-        val precise = androidx.core.content.ContextCompat.checkSelfPermission(app, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        val req = com.google.android.gms.location.LocationRequest.Builder(if (precise) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY, 10_000L)
-            .setMinUpdateIntervalMillis(5_000L).setMinUpdateDistanceMeters(10f).setWaitForAccurateLocation(false).build()
+        val req = com.google.android.gms.location.LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 2 * 60_000L)
+            .setMinUpdateIntervalMillis(60_000L).setMinUpdateDistanceMeters(MOVE_M.toFloat()).setWaitForAccurateLocation(false).build()
         val cb = object : com.google.android.gms.location.LocationCallback() {
             override fun onLocationResult(r: com.google.android.gms.location.LocationResult) {
                 val l = r.lastLocation ?: return
@@ -212,7 +211,7 @@ object LocationContext {
             val quick = current(c, false, false, 6_000)
             if (valid(quick)) accept(c, session, quick!!, true)
             // 2) a brand-new GPS fix for the exact place
-            val fresh = if (precise) current(c, true, true, 25_000) else null
+            val fresh = if (precise && force) current(c, true, true, 25_000) else null // the exact fix only when somebody asked for it
             lastFresh = System.currentTimeMillis()
             if (valid(fresh) && (!valid(quick) || fresh!!.accuracy <= quick!!.accuracy)) accept(c, session, fresh!!, true)
             status.value = if (device.value?.fresh == true || valid(fresh) || valid(quick)) "ready" else if (device.value != null) "ready" else "unavailable"
@@ -231,10 +230,10 @@ object LocationContext {
         online { Api.request("POST", "/geo/resolve", JSONObject().put("lat", l.latitude).put("lng", l.longitude).put("accuracy", l.accuracy.toDouble())) }
             .onSuccess { r -> r.optJSONObject("place")?.let { p -> place.value = placeOf(p); prefs(c).edit().putString("place", p.toString()).apply() } }
         // The website keeps the same current location (its own rules, history and privacy settings apply there).
-        // Live updates arrive every few seconds; the website is only told when the phone moved 300 m or every 5 minutes.
+        // Live updates arrive every few seconds; the website is only told when the phone moved 500 m or every 20 minutes.
         val now = System.currentTimeMillis()
         val far = lastSynced?.let { metres(it.first, it.second, l.latitude, l.longitude) > MOVE_M } ?: true
-        if (fresh && session.signedIn() && (far || now - lastSyncAt > 5 * 60_000L)) {
+        if (fresh && session.signedIn() && (far || now - lastSyncAt > 20 * 60_000L)) {
             lastSyncAt = now; lastSynced = Pair(l.latitude, l.longitude)
             withContext(Dispatchers.IO) { runCatching { LocationSync.sync(c, session) } }
         }
@@ -279,7 +278,7 @@ fun rememberMarketPulse(session: Session): Int {
     return n
 }
 
-/** v3.30.14: finds the phone by itself: asks for permission once, offers to switch location on, then follows it. Returns the function behind the GPS button. */
+/** v3.30.16: uses the phone's position when it was allowed before. Permission is asked for only by the function it returns, the one behind the GPS button. */
 @Composable
 fun rememberDetect(session: Session): (Boolean) -> Unit {
     val ctx = LocalContext.current
@@ -304,7 +303,7 @@ fun rememberDetect(session: Session): (Boolean) -> Unit {
     }
     LaunchedEffect(Unit) {
         LocationContext.load(ctx)
-        if (!HomeAuto.asked) { HomeAuto.asked = true; go(false) } else if (LocationSync.granted(ctx)) LocationContext.onForeground(ctx, session)
+        if (LocationSync.granted(ctx)) LocationContext.onForeground(ctx, session) // never asks by itself
     }
     return go
 }

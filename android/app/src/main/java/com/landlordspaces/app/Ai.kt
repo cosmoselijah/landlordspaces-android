@@ -44,10 +44,10 @@ class AiMsg(val mine: Boolean, val text: String, val actions: List<Pair<String, 
 
 /** The Landlordspaces assistant inside the app: same brain as the website's "Ask AI", shown as a normal chat. */
 @Composable
-fun AiScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit, openListing: (Int) -> Unit) {
+fun AiScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit, openListing: (Int) -> Unit, about: AskAiRoute? = null) {
     StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
-    val msgs = remember { mutableStateListOf(AiMsg(false, "Hello! I am your Landlordspaces assistant. Ask me about finding, renting, buying or listing a property, or about using the app.", suggest = listOf("How do I list a property?", "How do I get verified?", "Is it safe to pay a deposit?"))) }
+    val msgs = remember { mutableStateListOf(AiMsg(false, "Hello! I am your Landlordspaces assistant. Ask me about finding, renting, buying or listing a property, or about using the app.", suggest = when (about?.type) { "property" -> listOf("What is the price?", "Is this property verified?", "Which amenities does it have?"); "calculator" -> listOf("Explain my monthly payment", "How much interest will I pay?"); "wallet" -> listOf("How do I withdraw money?", "What is escrow?", "How do I add money to my wallet?"); "search" -> listOf("2 bedroom flat to rent in Lagos", "Is it safe to pay a deposit?"); else -> listOf("How do I list a property?", "How do I get verified?", "Is it safe to pay a deposit?") })) }
     var text by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
@@ -59,7 +59,7 @@ fun AiScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit, 
         val history = msgs.filter { it.text.isNotEmpty() }.map { (if (it.mine) "user" else "assistant") to it.text }
         msgs.add(AiMsg(true, question)); text = ""; busy = true
         scope.launch {
-            online { repo.guide(question, history) }
+            online { repo.guide(question, history, about) }
                 .onSuccess { j ->
                     val reply = j.str("text")
                     if (reply.isEmpty()) msgs.add(AiMsg(false, j.str("message").ifEmpty { "I could not answer that. Please try again, or contact support." }))
@@ -69,6 +69,7 @@ fun AiScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit, 
             busy = false
         }
     }
+    LaunchedEffect(Unit) { if (!about?.q.isNullOrBlank()) ask(about!!.q) }
     fun go(label: String, url: String) {
         val m = Regex("^/property/([^/?#]+)").find(url)
         if (url.startsWith("/")) { if (m != null) { val id = m.groupValues[1].toIntOrNull(); if (id != null) openListing(id) else openWeb(label, url) } else openWeb(label, url) }
@@ -76,6 +77,7 @@ fun AiScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit, 
 
     Column(Modifier.fillMaxSize().background(Brand.Bg).imePadding()) {
         TopBar("Landlordspaces AI", onBack)
+        if (!about?.label.isNullOrEmpty()) Text("About: " + about!!.label, color = Brand.PrimaryDark, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().background(Brand.MintSoft).padding(horizontal = 16.dp, vertical = 8.dp))
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(msgs) { m ->
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {

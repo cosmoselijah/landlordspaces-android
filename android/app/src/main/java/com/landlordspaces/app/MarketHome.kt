@@ -231,7 +231,7 @@ fun MarketHome(
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) { load(); ctx.say("Updating your location") }
         else askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
-    // v3.12.0: Home finds the phone's location by itself as soon as it opens; no tap needed.
+    // v3.12.0: the pin button finds the phone's location; Home never asks on its own (v3.30.16).
     val turnOn = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
         if (r.resultCode == android.app.Activity.RESULT_OK) scope.launch { LocationContext.onForeground(ctx, repo.session, force = true) }
     }
@@ -252,8 +252,8 @@ fun MarketHome(
     }
     LaunchedEffect(locStatus) { if (locStatus == "unavailable" && LocationSync.granted(ctx)) { delay(12_000); LocationContext.onForeground(ctx, repo.session, force = true) } }
     LaunchedEffect(Unit) {
-        if (!HomeAuto.asked) { HomeAuto.asked = true; detect(false) }
-        else if (LocationSync.granted(ctx)) LocationContext.onForeground(ctx, repo.session)
+        if (LocationSync.granted(ctx)) // never asks by itself
+            LocationContext.onForeground(ctx, repo.session)
     }
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val said = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
@@ -597,7 +597,6 @@ internal fun HomeLocationCard(place: String, label: String, locating: Boolean, b
 }
 
 /** Home asks for location by itself once per app run (the Android permission dialog shows only if it was never answered). */
-internal object HomeAuto { @Volatile var asked = false }
 
 private class Campaign(val title: String, val cta: String, val go: () -> Unit)
 

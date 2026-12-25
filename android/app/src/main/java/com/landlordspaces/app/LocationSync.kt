@@ -55,10 +55,6 @@ object LocationSync {
         lm.isProviderEnabled(LocationManager.GPS_PROVIDER) || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
     } catch (e: Exception) { false }
 
-    /** Whether the super admin requires location for the app (cached; on until the server says otherwise). */
-    fun required(c: Context): Boolean = prefs(c).getBoolean("required", true)
-    suspend fun refreshRule(c: Context) { online { Api.request("GET", "/config/location", null) }.onSuccess { prefs(c).edit().putBoolean("required", it.optBoolean("require_location", true)).apply() } }
-
     /** The area label the website answered last time (shown at once while a new reading is taken). */
     fun area(c: Context): String = prefs(c).getString("area", "") ?: ""
     fun areaPoint(c: Context): Pair<Double, Double>? = prefs(c).let { p -> if (p.contains("alat")) Pair(p.getFloat("alat", 0f).toDouble(), p.getFloat("alng", 0f).toDouble()) else null }
@@ -80,7 +76,8 @@ object LocationSync {
 
     /** Takes a reading (if allowed) and sends it to the website. Without permission, asks the website for the chosen area only. */
     suspend fun sync(c: Context, session: Session): String {
-        val p = if (granted(c) && servicesOn(c)) fix(c) else null
+        val had = LocationContext.device.value?.takeIf { System.currentTimeMillis() - it.time < 20 * 60_000L } // v3.30.16: a reading is kept for 20 minutes, to save battery
+        val p = if (had != null) Pair(had.lat, had.lng) else if (granted(c) && servicesOn(c)) fix(c) else null
         val r = if (p != null) online { session.fresh("POST", "/location/current", JSONObject().put("lat", p.first).put("lng", p.second)) }
                 else online { session.fresh("GET", "/location/state") }
         r.onSuccess { keep(c, it) }
@@ -95,49 +92,6 @@ object LocationSync {
 
     suspend fun suggest(session: Session, text: String): List<JSONObject> =
         online { session.fresh("GET", "/location/suggest?q=" + URLEncoder.encode(text, "UTF-8")) }.getOrNull()?.optJSONArray("items").objects()
-}
-
-/** When location is required: nothing else can be used until it is allowed and switched on. Refusing leaves one way out: sign out. */
-@Composable
-fun LocationGuard(session: Session, onSignOut: () -> Unit) {
-    val ctx = LocalContext.current
-    val act = ctx.findFragmentActivity()
-    var tick by remember { mutableIntStateOf(0) }
-    var required by remember { mutableStateOf(LocationSync.required(ctx)) }
-    var asked by remember { mutableStateOf(false) }
-    var confirmOut by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { LocationSync.refreshRule(ctx); required = LocationSync.required(ctx) }
-    // Re-check whenever the app comes back (the person may have changed it in Settings).
-    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
-    DisposableEffect(owner) {
-        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) tick++ }
-        owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
-    }
-    val scope = rememberCoroutineScope()
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { asked = true; tick++; if (LocationSync.granted(ctx)) scope.launch { LocationSync.sync(ctx, session) } }
-    val allowed = remember(tick) { LocationSync.granted(ctx) }
-    val on = remember(tick) { LocationSync.servicesOn(ctx) }
-    if (!required || (allowed && on)) return
-    val blocked = asked && !allowed && act != null && !act.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
-
-    Box(Modifier.fillMaxSize().glassBackground().pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.Center) {
-        Column(Modifier.padding(24.dp).widthIn(max = 460.dp).glass(RoundedCornerShape(24.dp)).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(72.dp).clip(CircleShape).background(Color(0x335EEAD4)), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.LocationOn, null, Modifier.size(38.dp), tint = Glass.Mint) }
-            Text(if (!allowed) "Allow location to continue" else "Turn on location", fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, color = Glass.Text, textAlign = TextAlign.Center)
-            Text("Landlordspaces uses your location to show properties and services around you, measure distances, guide you to viewings and keep your area the same on the app and the website. Your position is kept private in My locations on your account.",
-                color = Glass.Text2, fontSize = 13.5.sp, textAlign = TextAlign.Center, lineHeight = 19.sp)
-            when {
-                !allowed && blocked -> {
-                    Text("Location was refused for this app. Open Settings, then Permissions, then Location, and choose Allow.", color = Glass.Text, fontSize = 13.sp, textAlign = TextAlign.Center)
-                    PrimaryButton("Open Settings", { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))) }, Modifier.fillMaxWidth())
-                }
-                !allowed -> PrimaryButton("Allow location", { ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, Modifier.fillMaxWidth())
-                else -> PrimaryButton("Turn on location", { ctx.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }, Modifier.fillMaxWidth())
-            }
-            Text("Sign out", color = Glass.Text2, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { confirmOut = true }.padding(10.dp))
-        }
-    }
-    if (confirmOut) GlassAction("Sign out?", "The app needs location to work. You can sign out now and sign in again later.", "Sign out", { confirmOut = false; onSignOut() }, { confirmOut = false }, icon = Gi.ExitToApp, cancel = "Stay")
 }
 
 /** Choose the search area: the same choice the website keeps on the account, so both show the same place. */

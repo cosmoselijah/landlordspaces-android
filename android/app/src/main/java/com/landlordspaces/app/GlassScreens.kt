@@ -162,6 +162,7 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
     var focused by remember { mutableStateOf(false) }
     var suggest by remember { mutableStateOf<JSONObject?>(null) }
     var recent by remember { mutableStateOf(RecentSearches.all(ctx)) }
+    val inlineAd = rememberAds(repo.session, "search_inline")
     var sheet by remember { mutableStateOf(startFilters) }
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     LaunchedEffect(startFilters) { if (startFilters) { sheet = true; filtersShown() } }
@@ -242,6 +243,7 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
             listOf("" to "All", "sell" to "For sale", "rent" to "To rent").forEach { (k, t) -> GChip(t, market == k) { market = k } }
             GChip("Verified", verifiedOnly) { verifiedOnly = !verifiedOnly }
             GChip("📍 " + (if (browse.explore) browse.label.substringBefore(",") else "Near me"), browse.explore) { switching = true }
+            GChip("✦ Ask AI", false) { Nav621.open(AskAiRoute("search", label = "Find a home in your own words", q = query.trim())) }
             GChip("Map", false) { openMap() }
             if (city.isNotEmpty()) GChip("$city  ✕", true) { city = "" }
         }
@@ -283,7 +285,10 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
             }
             if (error.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { GlassMessage("Search did not load", error, "Try again") { search(1) } }
             if (!loading && error.isEmpty() && rows.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { GlassMessage("No properties match", "Try another place, fewer filters or a different property type.") }
-            items(rows, key = { it.id }) { l -> if (wide) HomeCard(l, { openListing(l.id) }, { toggle(l) }) else RowCard(l, { openListing(l.id) }, { toggle(l) }) }
+            val cut = minOf(6, rows.size)
+            items(rows.take(cut), key = { it.id }) { l -> if (wide) HomeCard(l, { openListing(l.id) }, { toggle(l) }) else RowCard(l, { openListing(l.id) }, { toggle(l) }) }
+            if (rows.isNotEmpty() && inlineAd.isNotEmpty()) item(key = "ad653", span = { GridItemSpan(maxLineSpan) }) { AdPlace(repo.session, "search_inline", ads = inlineAd) { t, u -> openWeb(t, u) } }
+            items(rows.drop(cut), key = { it.id }) { l -> if (wide) HomeCard(l, { openListing(l.id) }, { toggle(l) }) else RowCard(l, { openListing(l.id) }, { toggle(l) }) }
             if (page < pages) item(span = { GridItemSpan(maxLineSpan) }) { TextButton({ search(page + 1) }, Modifier.fillMaxWidth(), enabled = !loading) { Text(if (loading) "Loading…" else "Show more", color = Glass.Mint, fontWeight = FontWeight.Bold) } }
         }
     }

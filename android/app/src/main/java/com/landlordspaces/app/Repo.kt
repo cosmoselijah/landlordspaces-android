@@ -91,10 +91,12 @@ class Repo(val session: Session) {
     fun config(): JSONObject = Api.request("GET", "/config")
 
     /** Asks the website's own assistant; the app sends the last few turns so follow-up questions make sense. */
-    fun guide(question: String, history: List<Pair<String, String>>): JSONObject {
+    fun guide(question: String, history: List<Pair<String, String>>, about: AskAiRoute? = null): JSONObject {
         val h = org.json.JSONArray()
         history.takeLast(10).forEach { (role, text) -> h.put(JSONObject().put("role", role).put("text", text)) }
-        return session.callSite("POST", "/api/guide", JSONObject().put("q", question).put("history", h))
+        val b = JSONObject().put("q", question).put("history", h)
+        if (about != null) b.put("context", JSONObject().put("type", about.type).put("id", about.id).put("values", JSONObject(about.values)))
+        return if (session.signedIn()) session.callSite("POST", "/api/guide", b) else Api.request("POST", "/guide", b) // visitors ask without an account
     }
     fun tenants(): JSONObject = session.call("GET", "/tenants")
     fun saveProfile(name: String, phone: String, city: String): JSONObject =

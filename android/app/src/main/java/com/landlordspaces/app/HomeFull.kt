@@ -116,12 +116,14 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
         busy = false
     }
     fun save(o: JSONObject) { scope.launch { online { repo.toggleSave(o.optInt("id")) }.onSuccess { o.put("saved", it); cards += 1 } } }
+    val carousel = rememberAds(repo.session, "app_carousel"); val feedAd = rememberAds(repo.session, "home_feed") // v3.30.16: sponsored places
     val h = d
     if (switching) CountrySwitcher(repo.session) { switching = false }
     val side = if (wide) 24.dp else 16.dp
     Column(Modifier.fillMaxSize().background(Brand.Bg)) {
         Row(Modifier.fillMaxWidth().background(Color.White).statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LsLogo(36.dp); LsWordmark(17.sp, Brand.Ink); Spacer(Modifier.weight(1f))
+            Box(Modifier.size(42.dp).clip(CircleShape).clickable { Nav621.open(AiRoute) }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.AutoAwesome, "Ask AI", tint = Brand.Primary) } // v3.30.16
             if (dashboard == null) {
                 Text("Sign in", color = Brand.Primary, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).border(1.5.dp, Brand.Primary, RoundedCornerShape(20.dp)).clickable { signIn() }.padding(horizontal = 16.dp, vertical = 9.dp))
             } else {
@@ -138,7 +140,7 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
                 val ads = h.optJSONObject("ads") ?: JSONObject()
                 item(key = "where") { Box(pad.padding(top = 10.dp)) {
                     HomeLocationCard(if (browse.explore) (browse.flag + " " + browse.label).trim() else placeNow?.label.orEmpty(),
-                        if (browse.explore) "Exploring" else if (locStatus == "locating") "Finding you" else if (device != null) "Near you, updating live" else "Homes near you",
+                        if (browse.explore) "Exploring" else if (locStatus == "locating") "Finding you" else if (device != null) "Near you" else "Homes near you",
                         !browse.explore && locStatus == "locating", !browse.explore && device != null, { switching = true }, { if (browse.explore) scope.launch { LocationContext.useHere(ctx, repo.session) } else detect(true) })
                 } }
                 item(key = "hero") { Hero(h, wide, open) }
@@ -157,6 +159,7 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
                 item(key = "banners") {
                     LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = side), horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(h.optJSONArray("banners").objects()) { b -> Banner(b, open) } }
                 }
+                if (carousel.isNotEmpty()) item(key = "carousel653") { AdPlace(repo.session, "app_carousel", Modifier.padding(horizontal = side), carousel) { t, u -> open(u, t) } }
                 ad("top", ads, pad, open)
                 val feat = h.optJSONArray("featured").objects()
                 if (feat.firstOrNull()?.optJSONArray("rows").objects().isNotEmpty()) item(key = "featured") {
@@ -168,6 +171,7 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
                         else Rail(rows, cards, side, openListing, ::save) { if (featured == 0 && h.optBoolean("reloc")) RelocCard(open) }
                     }
                 }
+                if (feedAd.isNotEmpty()) item(key = "feed653") { AdPlace(repo.session, "home_feed", Modifier.padding(horizontal = side), feedAd) { t, u -> open(u, t) } }
                 // latest, two or four to a row, with the middle advert after the first rows
                 val latest = h.optJSONArray("latest").objects(); val per = if (wide) 4 else 2
                 item(key = "lh") { Head("Latest Properties", if (latest.isEmpty()) "" else "View all", pad) { open("/search?sort=newest", "Properties") } }

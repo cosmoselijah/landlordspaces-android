@@ -167,7 +167,6 @@ fun App(session: Session, link: MutableState<String?>) {
             if (!session.signedIn()) { Launch.signedIn = false; Launch.notice = "Your session has ended. Please sign in again."; phase = "auth" }
         }
     }
-    var gateOk by remember { mutableStateOf(LocGate.ok(context)) }
     // v3.16.0: an unverified email is confirmed with a code first (once per app run; "Later" keeps the app usable)
     var emailAsk by remember { mutableStateOf(false) }
     LaunchedEffect(phase) {
@@ -183,7 +182,6 @@ fun App(session: Session, link: MutableState<String?>) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
             if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) Launch.awayAt = System.currentTimeMillis()
             if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) AppUpdate.onResume(context, updScope, phase == "main") // v3.30.5: resume an install after "Allow installs"; throttled check
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) gateOk = LocGate.ok(context) // location switched off or refused in Settings: back to the location step
             if (e == androidx.lifecycle.Lifecycle.Event.ON_START && phase == "main" && session.bio && Launch.awayAt > 0 && System.currentTimeMillis() - Launch.awayAt > 5 * 60_000 && Bio.available(context)) {
                 Launch.signedIn = false; phase = "bio"
             }
@@ -208,9 +206,8 @@ fun App(session: Session, link: MutableState<String?>) {
                 AuthScreen(session, startRegister = false, onGuest = { Launch.notice = ""; Guest.after = null; Guest.tab = null; Guest.path = null; phase = "browse" },
                     onDone = { Launch.signedIn = true; Launch.notice = ""; Guest.justIn = true; AppUpdate.justSignedIn = true; phase = "main" }, onBack = { Launch.notice = ""; Guest.after = null; Guest.tab = null; Guest.path = null; phase = "browse" }, notice = Launch.notice)
             }
-            // v3.13.0: location first. Until it is allowed and switched on, the member sees only the location step (or signs out).
+            // v3.30.16: location is never required. It is asked for only when somebody taps a location button, starts navigation, books a pro or pins a property.
             else -> if (emailAsk && !SvcDraft.live) EmailVerifyScreen(session, { emailAsk = false }, { emailAsk = false })
-                else if (!gateOk && !SvcDraft.live) LocationGate(session, onSignOut = { session.signOut(); Alerts.stop(context); Push.forget(context); Drafts.clearAll(context); Launch.signedIn = false; Launch.notice = ""; phase = "auth" }) { gateOk = true }
                 else MainShell(session, link) { Drafts.clearAll(context); SvcDraft.clear(context); EmailGate.asked = false; Launch.signedIn = false; Launch.notice = ""; Guest.forget(); phase = "browse" }
         }
         // v3.30.5: update check right after sign-in (ignores the 6-hour pause) and on cold start; the prompt sits above everything
@@ -302,8 +299,8 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             delay(15000)
         }
     }
-    // Location in step with the website: a reading now and every 10 minutes while the app is open.
-    LaunchedEffect(Unit) { while (!guest) { LocationSync.sync(context, session); delay(10 * 60_000L) } }
+    // Location in step with the website: the last reading now and every 20 minutes while the app is open (only if location was allowed).
+    LaunchedEffect(Unit) { while (!guest) { LocationSync.sync(context, session); delay(20 * 60_000L) } }
     // Keep the listing form's choices on the phone so the form opens with no connection.
     LaunchedEffect(Unit) { if (!guest) online { repo.listingForm() } }
     val askNotify = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
@@ -603,6 +600,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         Column(Modifier.fillMaxSize()) {
             val band = false // both environment home screens carry their own switch now
             if (band) EnvBand(env) { switchEnv(it) }
+            ForceBar()
             if (repo.offline) OfflineBanner(waiting = session.pending() + Drafts.waiting(context))
             val inner = if (band) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
             Box(Modifier.weight(1f).fillMaxWidth().then(inner)) {
@@ -689,6 +687,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                 SecurityRoute -> SecurityScreen(repo, { pop() }, openWeb, { Alerts.stop(context); onSignedOut() })
                 HelpRoute, HelpCenterRoute -> HelpCenterScreen(repo, { pop() }, { push(GuideRoute(it)) }, { push(SupportTicketsRoute) }) { push(AiRoute) } // v3.29.0: native Help Centre
                 AiRoute -> AiScreen(repo, { pop() }, openWeb, openListing)
+                is AskAiRoute -> AiScreen(repo, { pop() }, openWeb, openListing, s)
                 is MapRoute -> MapScreen(s.target, s.auto, { pop() })
                 DealsRoute -> DealsGlass(repo, { pop() }, { push(DealRoute(it, false)) }, { push(DealRoute(it, true)) })
                 is DealRoute -> DealDetailGlass(repo, s.id, s.deposit, { pop() })
@@ -769,6 +768,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             }
         }
     }
+    CampaignHost(session, stack.lastOrNull() ?: if (dest == "money" || dest == "messages") AiRoute else null, openWeb) // v3.30.16: notices and banners, one queue
     if (newChat) NewChatSheet({ newChat = false }, { openWeb("Find agents", "/agents") }, { push(NewListingRoute("buy")) }, { push(ServicesRoute) })
     if (creatingHub) CreateSheet(
         onDismiss = { creatingHub = false },

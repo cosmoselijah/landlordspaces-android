@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lock
@@ -153,6 +154,7 @@ fun Wallet610Screen(repo: Repo, openWeb: (String, String) -> Unit, openSavings: 
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = P.ink) }
             Text("Wallet", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = P.ink, modifier = Modifier.weight(1f))
+            IconButton({ Nav621.open(AskAiRoute("wallet", label = "Your wallet")) }) { Icon(Icons.Outlined.AutoAwesome, "Ask AI about your wallet", tint = P.teal) }
             IconButton({ load(); loadRows(false) }) { Icon(Icons.Outlined.Refresh, "Refresh", tint = P.muted) }
         }
         if (error.isNotEmpty() && sum == null) { W10Card(P) { Text(error, color = P.bad, fontSize = 14.sp); TextButton({ load() }) { Text("Try again", color = P.teal) } } }

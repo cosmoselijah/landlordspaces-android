@@ -96,7 +96,7 @@ object Guest {
     private val PRIVATE = Regex("^/(account|messages|saved|wallet|business|crm|pro|profile|community/me)(/|\\?|$)")
     fun may(s: Screen): Boolean = when (s) {
         is PageRoute -> !PRIVATE.containsMatchIn(s.path)
-        is ListingScreen, is GalleryRoute, is MapRoute, is PersonRoute, is ShowroomRoute, is MortgageRoute, is ServiceRequestRoute, is NavToRoute, is LinkGoneRoute, is AskWordsRoute -> true
-        else -> s == InvestCalcRoute || s == WantedRoute || s == ServicesRoute || s == DiscoverRoute || s == CompareRoute || s == IntroRoute
+        is ListingScreen, is GalleryRoute, is MapRoute, is PersonRoute, is ShowroomRoute, is MortgageRoute, is ServiceRequestRoute, is NavToRoute, is LinkGoneRoute, is AskWordsRoute, is AskAiRoute -> true
+        else -> s == InvestCalcRoute || s == WantedRoute || s == ServicesRoute || s == DiscoverRoute || s == CompareRoute || s == IntroRoute || s == AiRoute
     }
 }

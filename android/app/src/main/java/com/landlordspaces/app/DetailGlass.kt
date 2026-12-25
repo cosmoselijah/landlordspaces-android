@@ -181,6 +181,7 @@ fun DetailGlass(
         }
         val actions: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                AskAiButton("Ask about this property", AskAiRoute("property", l.id.toString(), l.title), Modifier.fillMaxWidth())
                 if (notice.isNotEmpty()) SolidPanel(Modifier.fillMaxWidth(), 12.dp) { Text(notice, color = Brand.PrimaryDark, fontSize = 13.sp) }
                 if (x.own) PrimaryButton("Manage my properties", { openWeb("My Properties", "/account/listings") }, Modifier.fillMaxWidth())
                 else {
@@ -205,6 +206,7 @@ fun DetailGlass(
                         Text(x.ownerType.replaceFirstChar { it.uppercase() }.ifEmpty { "Lister" } + " · ref " + x.ref, fontSize = 12.sp, color = Glass.Text2)
                     }
                 }
+                AdPlace(repo.session, "listing_sidebar") { t, u -> openWeb(t, u) }
                 if (l.market != "buy") LocationStatusRow(repo, l.id, x.own) { openWeb("Property location", "app:loc:" + l.id) }
                 if (l.market == "sell" && l.price > 0) Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(14.dp)).clickable { openWeb("Mortgage calculator", "app:mortgage?" + l.price + "&" + l.currency) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Outlined.Calculate, null, tint = Glass.Mint)

@@ -96,6 +96,7 @@ fun ServicesScreen(repo: Repo, onBack: () -> Unit, openRequest: (String, String)
         online { repo.session.callSite("GET", "/api/services/orders") }.onSuccess { mine = it }
     } }
     LaunchedEffect(Refresh6.tick) { load() }
+    val stripAd = rememberAds(repo.session, "services_strip")
     val online = mine?.optJSONObject("stats")?.optInt("online") ?: 0
     val orders = mine?.optJSONArray("client").objects() + mine?.optJSONArray("pro").objects()
     Box(Modifier.fillMaxSize().glassBackground()) {
@@ -116,6 +117,7 @@ fun ServicesScreen(repo: Repo, onBack: () -> Unit, openRequest: (String, String)
                         }
                     }
                 }
+                if (stripAd.isNotEmpty()) item { AdPlace(repo.session, "services_strip", ads = stripAd) { t, u -> openWeb(t, u) } }
                 if (orders.isNotEmpty()) {
                     item { SectionHead("Your orders") }
                     items(orders, key = { it.str("who") + it.str("ref") }) { o ->

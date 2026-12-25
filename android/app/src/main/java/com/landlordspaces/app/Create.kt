@@ -176,6 +176,7 @@ fun MortgageCalc(price0: Double, currency0: String, onBack: () -> Unit, openWeb:
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Total repaid", color = Brand.Muted, fontSize = 13.sp); Text(money2(monthly * n, currency), fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Total interest", color = Brand.Muted, fontSize = 13.sp); Text(money2(monthly * n - loan, currency), fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
                     }
+                    if (monthly != null) AskAiButton("Explain this result", AskAiRoute("calculator", label = "Mortgage calculator", q = "Explain my monthly payment", values = mapOf("price" to p.toString(), "deposit" to depositPct.toInt().toString(), "rate" to (r ?: 0.0).toString(), "years" to years.toInt().toString())))
                     Text("This is an estimate, not a loan offer. Fees, insurance and the lender's own terms are not included.", fontSize = 12.sp, color = Brand.Muted)
                 }
             }
