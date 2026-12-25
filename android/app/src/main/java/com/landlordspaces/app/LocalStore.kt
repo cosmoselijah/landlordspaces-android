@@ -49,7 +49,7 @@ class LocalStore private constructor(c: Context) : SQLiteOpenHelper(c.applicatio
     fun clear(kind: String? = null) {
         mem.evictAll()
         val done = java.util.concurrent.CountDownLatch(1)
-        io.execute { try { if (kind == null) writableDatabase.delete("kv", null, null) else writableDatabase.delete("kv", "kind=?", arrayOf(kind)); writableDatabase.execSQL("VACUUM") } catch (e: Exception) { } ; done.countDown() }
+        io.execute { try { if (kind == null) writableDatabase.delete("kv", null, null) else writableDatabase.delete("kv", "kind=?", arrayOf(kind)) } catch (e: Exception) { } ; done.countDown(); try { writableDatabase.execSQL("VACUUM") } catch (e: Exception) { } }
         try { done.await(5, java.util.concurrent.TimeUnit.SECONDS) } catch (e: Exception) { }
     }
 

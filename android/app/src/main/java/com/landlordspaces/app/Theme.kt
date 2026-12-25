@@ -75,11 +75,19 @@ fun LsTheme(content: @Composable () -> Unit) {
 }
 
 /** Light icons on green screens, dark icons on white ones. */
+/** v3.30.19: how many dark bars (offline, important notice) are at the very top; the phone's clock and icons are white while one is. */
+val topBars = androidx.compose.runtime.mutableIntStateOf(0)
+@Composable
+fun DarkTopBar() {
+    androidx.compose.runtime.DisposableEffect(Unit) { topBars.intValue += 1; onDispose { topBars.intValue -= 1 } }
+}
+
 @Composable
 fun StatusBar(darkBackground: Boolean) {
     val view = LocalView.current
+    val under = topBars.intValue > 0
     SideEffect {
         val w = (view.context as? Activity)?.window ?: return@SideEffect
-        WindowCompat.getInsetsController(w, view).isAppearanceLightStatusBars = !darkBackground
+        WindowCompat.getInsetsController(w, view).isAppearanceLightStatusBars = !darkBackground && !under
     }
 }

@@ -115,6 +115,10 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
         online { repo.session.open("GET", path) }.onSuccess { d = it; error = ""; repo.session.cachePut("home649", it.toString()) }.onFailure { if (d == null) error = if (it is ApiError && it.status == 404) "The homepage needs the latest website update. Please try again later." else friendly(it) }
         busy = false
     }
+    // v3.30.19: a failed first load tries again by itself, at growing pauses and at once when the phone gets its connection back
+    val back by Net.back.collectAsState()
+    LaunchedEffect(back) { if (d == null && error.isNotEmpty()) tick += 1 }
+    LaunchedEffect(error.isNotEmpty(), d == null) { var w = 3_000L; while (d == null && error.isNotEmpty()) { delay(w); if (!busy) tick += 1; w = minOf(w * 2, 30_000L) } }
     fun save(o: JSONObject) { scope.launch { online { repo.toggleSave(o.optInt("id")) }.onSuccess { o.put("saved", it); cards += 1 } } }
     val carousel = rememberAds(repo.session, "app_carousel"); val feedAd = rememberAds(repo.session, "home_feed") // v3.30.16: sponsored places
     val h = d
@@ -135,7 +139,7 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
         }
         RefreshBox(busy && h != null, { tick += 1 }) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = navSpace()), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                if (h == null) { item { if (error.isEmpty()) Box(Modifier.fillMaxWidth().padding(80.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Brand.Primary) } else Box(Modifier.padding(16.dp)) { StateLine(error, true) { tick += 1 } } }; return@LazyColumn }
+                if (h == null) { item { if (error.isEmpty()) Box(Modifier.fillMaxWidth().padding(80.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Brand.Primary) } else Box(Modifier.padding(16.dp)) { StateLine(error + if (busy) "\nTrying again…" else "", true) { tick += 1 } } }; return@LazyColumn }
                 val pad = Modifier.fillMaxWidth().padding(horizontal = side)
                 val ads = h.optJSONObject("ads") ?: JSONObject()
                 item(key = "where") { Box(pad.padding(top = 10.dp)) {

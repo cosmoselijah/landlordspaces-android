@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,10 +52,11 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 @Composable
-fun OfflineBanner(modifier: Modifier = Modifier, waiting: Int = 0) {
-    Row(modifier.fillMaxWidth().background(Brand.Ink).padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+fun OfflineBanner(modifier: Modifier = Modifier, waiting: Int = 0, top: Boolean = true) {
+    if (top) DarkTopBar()
+    Row(modifier.fillMaxWidth().background(Brand.Ink).then(if (top) Modifier.statusBarsPadding() else Modifier).padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.WifiOff, null, Modifier.size(14.dp), tint = Color.White)
-        Text("  You are offline. Showing saved results." + (if (waiting > 0) " $waiting change(s) will send when you are back online." else ""), color = Color.White, fontSize = 12.sp)
+        Text((if (Net.online()) "  Could not reach Landlordspaces. Showing saved results." else "  You are offline. Showing saved results.") + (if (waiting > 0) " $waiting change(s) will send when you are back online." else ""), color = Color.White, fontSize = 12.sp)
     }
 }
 

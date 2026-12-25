@@ -187,7 +187,9 @@ object Api {
                 val again = e.status == 502 || e.status == 503 || (e.status == 504 && method == "GET")
                 if (!again || i >= wait.size) throw e
             } catch (e: java.net.ConnectException) {
-                if (i >= wait.size) throw e
+                if (i >= wait.size || !Net.online()) throw e
+            } catch (e: java.io.IOException) { // v3.30.19: the answer was lost on the way
+                if (!Net.again(method, e, i)) throw e
             }
             try { Thread.sleep(wait[i]) } catch (x: InterruptedException) { throw ApiError("interrupted", httpWhy(503), 503) }
             i++
@@ -229,6 +231,7 @@ object Api {
 /** Holds the signed-in tokens (private app storage) and renews the short access token when it expires. */
 class Session(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("ls_session", Context.MODE_PRIVATE)
+    init { Net.start(context) }
 
     /** v3.14.0: saved copies live in the app's own database on the phone (LocalStore), with no fixed number of screens. */
     private val store = LocalStore.of(context)
@@ -309,7 +312,11 @@ class Session(context: Context) {
         memAccess = null
         memRefresh = null
         prefs.edit().remove("access").remove("refresh").remove("name").remove("outbox").remove("bio").apply()
+        // v3.30.19: the homepage is public, so its last copy stays (without the member's saved marks); everything personal is removed
+        val home = cacheGet("home649")?.let { Net.publicHome(it) }
         cacheClear()
+        if (home != null) cachePut("home649", home)
+        offline = false
     }
 
     /** Signing out: the server is told to end this session (best effort), then everything saved on the phone is removed. */

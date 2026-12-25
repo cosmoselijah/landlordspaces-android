@@ -243,4 +243,25 @@ class ScreenShots {
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi") fun onb3() = onb("onb_3", 2)
     @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi") fun onbSmall() = onb("onb_small", 1)
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi") fun onbBigText() { org.robolectric.RuntimeEnvironment.setFontScale(1.3f); onb("onb_bigtext", 1) }
+
+    // ---- v3.30.19: signing out keeps the public homepage, and "no internet" is said only when the phone has none
+    @Test @Config(sdk = [34]) fun signOutKeepsHome() {
+        val se = Session(ApplicationProvider.getApplicationContext())
+        val h = org.json.JSONObject(res("home649.json")).put("signed_in", true); h.getJSONArray("latest").optJSONObject(0)?.put("saved", true)
+        se.cachePut("home649", h.toString()); se.cachePut("g:/me", "{\"name\":\"Ada\"}"); se.offline = true
+        se.clear()
+        val left = org.json.JSONObject(se.cacheGet("home649")!!)
+        check(!left.toString().contains("\"saved\":true")) { "saved marks stayed" }; check(!left.getBoolean("signed_in")); check(left.getJSONArray("latest").length() == h.getJSONArray("latest").length())
+        check(se.cacheGet("g:/me") == null) { "personal data stayed" }; check(!se.offline)
+    }
+    @Test @Config(sdk = [34]) fun honestReasons() {
+        val lost = java.io.IOException("unexpected end of stream"); val slow = java.net.SocketTimeoutException()
+        check(Net.why(lost, false).startsWith("No connection")); check(!Net.why(lost, true).contains("internet")); check(Net.why(slow, true).contains("too long")); check(!Net.why(IllegalStateException(), true).contains("onnection"))
+        check(Net.again("GET", lost, 0, true)); check(!Net.again("GET", lost, 1, true)); check(!Net.again("POST", lost, 0, true)); check(!Net.again("GET", lost, 0, false)); check(!Net.again("GET", slow, 0, true))
+    }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun homeOfflineBar() {
+        val r = repo(); r.session.cachePut("home649", res("home649.json")); rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { androidx.compose.foundation.layout.Column { OfflineBanner(); HomeFull(r, false, { _, _ -> }, {}, {}, null, {}) } } }
+        settle(4000); rule.onRoot().captureRoboImage("build/shots/home_offline.png")
+    }
 }

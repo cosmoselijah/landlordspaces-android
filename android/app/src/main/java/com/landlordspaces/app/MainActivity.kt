@@ -253,7 +253,7 @@ suspend fun <T> online(block: () -> T): Result<T> = withContext(Dispatchers.IO) 
 
 fun friendly(e: Throwable): String = when (e) {
     is ApiError -> e.message ?: "Something went wrong. Please try again."
-    else -> "No connection. Check your internet and try again."
+    else -> Net.why(e)
 }
 
 fun openInBrowser(context: android.content.Context, url: String) {
@@ -629,8 +629,9 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             val band = false // both environment home screens carry their own switch now
             if (band) EnvBand(env) { switchEnv(it) }
             ForceBar()
-            if (repo.offline) OfflineBanner(waiting = session.pending() + Drafts.waiting(context))
-            val inner = if (band) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
+            val notice by Comms.bar.collectAsState()
+            if (repo.offline) OfflineBanner(waiting = session.pending() + Drafts.waiting(context), top = notice == null)
+            val inner = if (band || repo.offline || notice != null) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
             Box(Modifier.weight(1f).fillMaxWidth().then(inner)) {
                 when (dest) {
                     // v3.30.12: the website's homepage, top to bottom without its footer; open to everyone

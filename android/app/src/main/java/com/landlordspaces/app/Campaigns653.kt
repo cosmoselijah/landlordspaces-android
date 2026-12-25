@@ -141,6 +141,7 @@ private fun CampaignButton(text: String, enabled: Boolean, onClick: () -> Unit) 
 internal fun ForceBar(top: Boolean = true) {
     val b by Comms.bar.collectAsState()
     val x = b ?: return
+    if (top) DarkTopBar()
     Row(Modifier.fillMaxWidth().background(Color(0xFF7C2D12)).then(if (top) Modifier.statusBarsPadding() else Modifier).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icon(Icons.Outlined.WarningAmber, null, Modifier.size(20.dp), tint = Color.White); Text(x.str("title"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
