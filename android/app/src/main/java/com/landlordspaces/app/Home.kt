@@ -484,10 +484,6 @@ fun HomeScreen(
         }
     }
     if (update && !dismissed) {
-        AlertDialog(
-            onDismissRequest = { dismissed = true }, title = { Text("Update available") }, text = { Text("A newer version of the Landlordspaces app is ready to download.") },
-            confirmButton = { TextButton({ dismissed = true; openInBrowser(context, "$SITE/android") }) { Text("Get it") } },
-            dismissButton = { TextButton({ dismissed = true }) { Text("Later") } },
-        )
+        GlassAction("Update available", "A newer version of the Landlordspaces app is ready to download.", "Get it", { dismissed = true; openInBrowser(context, "$SITE/android") }, { dismissed = true }, icon = androidx.compose.material.icons.Icons.Outlined.Download, cancel = "Later")
     }
 }

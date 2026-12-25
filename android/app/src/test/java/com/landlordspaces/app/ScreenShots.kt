@@ -1,8 +1,10 @@
 package com.landlordspaces.app
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -37,6 +39,20 @@ class ScreenShots {
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun home() = shotHome("home_phone", true)
     @Test @Config(sdk = [34], qualifiers = "w412dp-h5600dp-hdpi") fun homeLong() = shotHome("home_long", false)
     @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi") fun homeSmall() = shotHome("home_small", false)
+    // v3.30.14: the shared confirmation card (drawn without its window, over a page, so it can be captured)
+    private fun glass(name: String, dark: Boolean, card: @androidx.compose.runtime.Composable () -> Unit) {
+        rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { Box(Modifier.fillMaxSize()) {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) { repeat(6) { k -> Box(Modifier.weight(1f).fillMaxSize().then(Modifier.background(if (k % 2 == 0) Brand.Primary else Brand.MintSoft))) } }
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF020617).copy(alpha = if (dark) 0.65f else 0.35f)))
+            androidx.compose.runtime.CompositionLocalProvider(LocalGc provides GcColors(dark, false)) { GlassStage(false, {}) { card() } }
+        } } }
+        settle(1500)
+        rule.onRoot().captureRoboImage("build/shots/$name.png")
+    }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h700dp-xhdpi") fun glassCode() = glass("glass_code", false) { GlassCodePreview(false, "Confirm it is you", "Enter the 6-digit code from your authenticator app to continue.", "Continue", "", "You will be asked again after a period of inactivity.") }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h700dp-xhdpi") fun glassPin() = glass("glass_pin", true) { GlassCodePreview(true, "Release the payment?", "\u20A6150,000 goes to Ada Homes. This cannot be undone.", "Release payment", "Wrong PIN. 4 tries left.", "") }
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h560dp-xhdpi") fun glassDelete() = glass("glass_delete", false) { GlassCard(androidx.compose.material.icons.Icons.Outlined.DeleteOutline, "Delete this catalogue?", "The link stops working for anyone you sent it to. Your listings are not affected.", "Delete", {}, {}, danger = true, cancel = "Keep") }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h2000dp-xhdpi")
     fun myProperties() {
         val r = repo(); val c = ApplicationProvider.getApplicationContext<android.content.Context>(); val j = org.json.JSONObject(res("closed649.json"))

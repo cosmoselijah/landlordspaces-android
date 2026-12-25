@@ -415,9 +415,7 @@ fun CatalogueScreen(repo: Repo, id: Int, onBack: () -> Unit, edit: () -> Unit, o
             }
         }
     }
-    if (deleting) AlertDialog(onDismissRequest = { deleting = false }, title = { Text("Delete this catalogue?") }, text = { Text("The link stops working for anyone you sent it to. Your listings are not affected.") },
-        confirmButton = { TextButton({ deleting = false; scope.launch { online { repo.session.fresh("DELETE", "/catalogues/$id") }.onSuccess { Refresh6.tick++; onBack() }.onFailure { note = friendly(it) } } }) { Text("Delete", color = Brand.Danger) } },
-        dismissButton = { TextButton({ deleting = false }) { Text("Keep") } })
+    if (deleting) GlassAction("Delete this catalogue?", "The link stops working for anyone you sent it to. Your listings are not affected.", "Delete", { deleting = false; scope.launch { online { repo.session.fresh("DELETE", "/catalogues/$id") }.onSuccess { Refresh6.tick++; onBack() }.onFailure { note = friendly(it) } } }, { deleting = false }, danger = true, cancel = "Keep")
 }
 
 @Composable

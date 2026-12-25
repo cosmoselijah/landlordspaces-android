@@ -92,20 +92,31 @@ private fun hIcon(k: String): ImageVector = when (k) {
 fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openListing: (Int) -> Unit, signIn: () -> Unit, dashboard: (() -> Unit)?, notifications: () -> Unit) {
     StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
-    val path = "/home/full?x=1" + LocationContext.countryQuery()
+    // v3.30.14: the homepage follows the phone (or the place being explored) and reloads when the market changes
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val detect = rememberDetect(repo.session)
+    val version by LocationContext.version.collectAsState()
+    val browse by LocationContext.browse.collectAsState()
+    val device by LocationContext.device.collectAsState()
+    val placeNow by LocationContext.place.collectAsState()
+    val locStatus by LocationContext.status.collectAsState()
+    val pulse = rememberMarketPulse(repo.session)
+    var switching by remember { mutableStateOf(false) }
+    val path = remember(version, browse, device == null) { "/home/full?x=1" + LocationContext.homeQuery() } // a new address only after a real move (300 m)
     var d by remember { mutableStateOf(repo.session.cacheGet("home649")?.let { runCatching { JSONObject(it) }.getOrNull() }) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
     var cards by remember { mutableIntStateOf(0) }
     var featured by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(path, tick) {
+    LaunchedEffect(path, tick, pulse) {
         busy = true
         online { repo.session.open("GET", path) }.onSuccess { d = it; error = ""; repo.session.cachePut("home649", it.toString()) }.onFailure { if (d == null) error = if (it is ApiError && it.status == 404) "The homepage needs the latest website update. Please try again later." else friendly(it) }
         busy = false
     }
     fun save(o: JSONObject) { scope.launch { online { repo.toggleSave(o.optInt("id")) }.onSuccess { o.put("saved", it); cards += 1 } } }
     val h = d
+    if (switching) CountrySwitcher(repo.session) { switching = false }
     val side = if (wide) 24.dp else 16.dp
     Column(Modifier.fillMaxSize().background(Brand.Bg).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -125,6 +136,11 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
                 val pad = Modifier.fillMaxWidth().padding(horizontal = side)
                 val ads = h.optJSONObject("ads") ?: JSONObject()
                 item(key = "hero") { Hero(h, wide, open) }
+                item(key = "where") { Box(pad) {
+                    HomeLocationCard(if (browse.explore) (browse.flag + " " + browse.label).trim() else placeNow?.label.orEmpty(),
+                        if (browse.explore) "Exploring" else if (locStatus == "locating") "Finding you" else if (device != null) "Near you, updating live" else "Homes near you",
+                        !browse.explore && locStatus == "locating", !browse.explore && device != null, { switching = true }, { if (browse.explore) scope.launch { LocationContext.useHere(ctx, repo.session) } else detect(true) })
+                } }
                 // categories
                 item(key = "cats") {
                     LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = side), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

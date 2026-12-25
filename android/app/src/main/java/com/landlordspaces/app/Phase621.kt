@@ -373,9 +373,7 @@ fun BankAccountsScreen(repo: Repo, onBack: () -> Unit) {
     }
     retryFor?.let { (f, bank0) -> RetryWithdrawDialog(repo, f, bank0, mine621(d), { retryFor = null }) { m -> retryFor = null; msg = m; load() } }
     removing?.let { b ->
-        AlertDialog({ removing = null }, title = { Text("Remove this bank account?") }, text = { Text(b.str("bank_name") + " " + b.str("account") + " · " + b.str("account_name")) },
-            confirmButton = { TextButton({ removing = null; act("/wallet/banks/" + b.optInt("id") + "/remove") }) { Text("Remove", color = Brand.Danger) } },
-            dismissButton = { TextButton({ removing = null }) { Text("Keep") } })
+        GlassAction("Remove this bank account?", b.str("bank_name") + " " + b.str("account") + " · " + b.str("account_name"), "Remove", { removing = null; act("/wallet/banks/" + b.optInt("id") + "/remove") }, { removing = null }, danger = true, cancel = "Keep")
     }
 }
 
@@ -566,26 +564,19 @@ private fun mine621(d: JSONObject?): List<JSONObject> = d?.optJSONArray("banks")
 private fun RetryWithdrawDialog(repo: Repo, f: JSONObject, bank0: Int, banks: List<JSONObject>, onClose: () -> Unit, done: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var bank by remember { mutableIntStateOf(bank0) }
-    var pin by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    AlertDialog({ if (!busy) onClose() }, title = { Text("Retry withdrawal · " + money2(f.optDouble("amount"), f.str("currency"))) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("The failed withdrawal was returned to your wallet. This sends the same amount once more.", fontSize = 13.sp, color = Brand.Muted)
-            banks.forEach { b -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).selectable(bank == b.optInt("id"), role = Role.RadioButton) { bank = b.optInt("id") }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(bank == b.optInt("id"), null); Spacer(Modifier.width(6.dp))
-                Text(b.str("bank_name") + " " + b.str("account") + (if (b.optInt("id") == bank0 && b.optJSONObject("last_fail") != null) " (failed last time)" else ""), fontSize = 13.5.sp) } }
-            OutlinedTextField(pin, { v -> pin = v.filter { it.isDigit() }.take(6) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Wallet PIN") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-            if (error.isNotEmpty()) Text(error, color = Brand.Danger, fontSize = 13.sp)
-        } },
-        confirmButton = { TextButton({
-            busy = true; error = ""
-            scope.launch {
-                online { repo.session.fresh("POST", "/wallet/withdraw/retry", JSONObject().put("payout_id", f.optInt("payout_id")).put("bank_id", bank).put("pin", pin)) }
-                    .onSuccess { r -> done(r.str("message")) }.onFailure { error = friendly(it) }
-                busy = false
-            }
-        }, enabled = !busy && pin.length >= 4) { Text(if (busy) "Sending…" else "Send again", fontWeight = FontWeight.Bold) } },
-        dismissButton = { TextButton({ onClose() }, enabled = !busy) { Text("Cancel") } })
+    GlassPin("Retry withdrawal?", money2(f.optDouble("amount"), f.str("currency")) + " was returned to your wallet. This sends the same amount once more.", "Send again", busy, error, onClose, extra = {
+        val g = LocalGc.current
+        banks.forEach { b -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).selectable(bank == b.optInt("id"), role = Role.RadioButton) { bank = b.optInt("id") }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(bank == b.optInt("id"), null); Spacer(Modifier.width(6.dp))
+            Text(b.str("bank_name") + " " + b.str("account") + (if (b.optInt("id") == bank0 && b.optJSONObject("last_fail") != null) " (failed last time)" else ""), fontSize = 13.5.sp, color = g.ink) } }
+    }) { pin ->
+        busy = true; error = ""
+        scope.launch {
+            online { repo.session.fresh("POST", "/wallet/withdraw/retry", JSONObject().put("payout_id", f.optInt("payout_id")).put("bank_id", bank).put("pin", pin)) }
+                .onSuccess { r -> done(r.str("message")) }.onFailure { error = friendly(it) }
+            busy = false
+        }
+    }
 }

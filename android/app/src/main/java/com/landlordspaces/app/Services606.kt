@@ -493,12 +493,11 @@ fun ServiceOrderScreen(repo: Repo, ref: String, onBack: () -> Unit, navigate: (D
             }
         }
     }
-    if (askRelease && o != null) AlertDialog({ askRelease = false }, confirmButton = { TextButton({ askRelease = false; act("release", ok = "Payment released. Thank you!") }) { Text("Release") } }, dismissButton = { TextButton({ askRelease = false }) { Text("Not yet") } },
-        title = { Text("Release the payment?") }, text = { Text(cur(o.optJSONObject("escrow") ?: JSONObject(), "amount", o.optJSONObject("escrow")?.str("currency") ?: "") + " goes to " + (o.optJSONObject("pro")?.str("name") ?: "your professional") + ". This cannot be undone.") })
-    if (askCancel) AlertDialog({ askCancel = false }, confirmButton = { TextButton({ askCancel = false; act("cancel", ok = "Cancelled. Your money is back in your wallet.") }) { Text("Cancel order") } }, dismissButton = { TextButton({ askCancel = false }) { Text("Keep it") } },
-        title = { Text("Cancel this order?") }, text = { Text("The money held comes straight back to your wallet.") })
-    if (askDispute) AlertDialog({ askDispute = false }, confirmButton = { TextButton({ if (why.trim().length >= 10) { askDispute = false; act("dispute", JSONObject().put("reason", why.trim()), "Dispute sent. The payment stays in escrow until our team decides."); why = "" } }) { Text("Send dispute") } }, dismissButton = { TextButton({ askDispute = false }) { Text("Back") } },
-        title = { Text("What is wrong?") }, text = { OutlinedTextField(why, { why = it.take(1000) }, Modifier.fillMaxWidth(), minLines = 3, placeholder = { Text("At least a sentence") }) })
+    if (askRelease && o != null) GlassRelease(repo, "Release the payment?", cur(o.optJSONObject("escrow") ?: JSONObject(), "amount", o.optJSONObject("escrow")?.str("currency") ?: "") + " goes to " + (o.optJSONObject("pro")?.str("name") ?: "your professional") + ". This cannot be undone.", "Release payment",
+        { askRelease = false }, { askRelease = false; notice = "Payment released. Thank you!"; load() }) { p -> repo.session.callSite("POST", "/api/services/orders/" + Uri.encode(ref) + "/release", JSONObject().put("pin", p)) }
+    if (askCancel) GlassAction("Cancel this order?", "The money held comes straight back to your wallet.", "Yes, cancel", { askCancel = false; act("cancel", ok = "Cancelled. Your money is back in your wallet.") }, { askCancel = false }, danger = true, cancel = "Keep it")
+    if (askDispute) GlassAction("What is wrong?", "The payment stays in escrow until our team decides.", "Send dispute", { askDispute = false; act("dispute", JSONObject().put("reason", why.trim()), "Dispute sent. The payment stays in escrow until our team decides."); why = "" }, { askDispute = false },
+        danger = true, icon = Icons.Outlined.Flag, cancel = "Back", enabled = why.trim().length >= 10) { GlassField(why, { why = it.take(1000) }, "At least a sentence", lines = 3) }
 }
 
 // ===================================================================== Pro console

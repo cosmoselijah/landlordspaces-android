@@ -128,12 +128,10 @@ fun RentSavingsPlanScreen(repo: Repo, id: Int, onBack: () -> Unit, openWeb: (Str
             AlertDialog({ dialog = "" }, title = { Text("Remind me before each payment") }, text = { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf(0, 1, 2, 3, 7).forEach { n -> Pill(if (n == 0) "Off" else "$n day" + (if (n > 1) "s" else ""), d == n, { d = n }) } } },
                 confirmButton = { TextButton({ act("reminder", JSONObject().put("days", d)) }) { Text("Save") } }, dismissButton = { TextButton({ dialog = "" }) { Text("Cancel") } }) }
         "withdraw" -> { var amt by remember { mutableStateOf("") }; var why by remember { mutableStateOf("") }
-            AlertDialog({ dialog = "" }, title = { Text("Withdraw early") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (x.str("terms").isNotEmpty()) Text(x.str("terms"), fontSize = 12.5.sp, color = Brand.Muted)
-                OutlinedTextField(amt, { v -> amt = v.filter { it.isDigit() || it == '.' } }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Amount (up to " + money2(x.optDouble("saved"), x.str("currency")) + ")") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                OutlinedTextField(why, { why = it.take(300) }, Modifier.fillMaxWidth(), label = { Text("Why do you need it?") })
-            } }, confirmButton = { TextButton({ act("withdraw", JSONObject().put("amount", amt).put("reason", why.trim())) }, enabled = (amt.toDoubleOrNull() ?: 0.0) > 0 && why.trim().length >= 3) { Text("Send request") } },
-                dismissButton = { TextButton({ dialog = "" }) { Text("Cancel") } }) }
+            GlassAction("Withdraw early?", x.str("terms"), "Send request", { act("withdraw", JSONObject().put("amount", amt).put("reason", why.trim())) }, { dialog = "" }, icon = androidx.compose.material.icons.Icons.Outlined.Payments, enabled = (amt.toDoubleOrNull() ?: 0.0) > 0 && why.trim().length >= 3) {
+                GlassField(amt, { v -> amt = v.filter { it.isDigit() || it == '.' } }, "Amount (up to " + money2(x.optDouble("saved"), x.str("currency")) + ")", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                Spacer(Modifier.height(8.dp)); GlassField(why, { why = it.take(300) }, "Why do you need it?")
+            } }
         "landlord" -> { val l = x.optJSONObject("landlord") ?: JSONObject(); var name by remember { mutableStateOf(l.str("name")) }; var bank by remember { mutableStateOf(l.str("bank")) }; var holder by remember { mutableStateOf(l.str("account_name")) }; var acct by remember { mutableStateOf("") }
             AlertDialog({ dialog = "" }, title = { Text("Landlord's bank details") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it.take(100) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Landlord name") })
@@ -142,10 +140,8 @@ fun RentSavingsPlanScreen(repo: Repo, id: Int, onBack: () -> Unit, openWeb: (Str
                 OutlinedTextField(acct, { v -> acct = v.filter { it.isLetterOrDigit() || it == '-' }.take(34) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Account number") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             } }, confirmButton = { TextButton({ act("landlord", JSONObject().put("landlord_name", name).put("bank_name", bank).put("account_name", holder).put("account_number", acct)) }, enabled = acct.length >= 6) { Text("Save") } },
                 dismissButton = { TextButton({ dialog = "" }) { Text("Cancel") } }) }
-        "pay" -> AlertDialog({ dialog = "" }, title = { Text("Pay the landlord?") }, text = { Text("We pay " + money2(x.optDouble("saved"), x.str("currency")) + " from this goal to your landlord's account and tell you when it is done.") },
-            confirmButton = { TextButton({ act("pay") }) { Text("Send request", fontWeight = FontWeight.Bold) } }, dismissButton = { TextButton({ dialog = "" }) { Text("Cancel") } })
-        "refund" -> AlertDialog({ dialog = "" }, title = { Text("Close this goal?") }, text = { Text("Any money saved comes back to you and the plan stops billing.") },
-            confirmButton = { TextButton({ act("refund") }) { Text("Close and refund", color = Brand.Danger) } }, dismissButton = { TextButton({ dialog = "" }) { Text("Keep saving") } })
+        "pay" -> GlassAction("Pay the landlord?", "We pay " + money2(x.optDouble("saved"), x.str("currency")) + " from this goal to your landlord's account and tell you when it is done.", "Send request", { act("pay") }, { dialog = "" })
+        "refund" -> GlassAction("Close this goal?", "Any money saved comes back to you and the plan stops billing.", "Close and refund", { act("refund") }, { dialog = "" }, danger = true, cancel = "Keep saving")
     }
 }
 
@@ -272,8 +268,9 @@ fun RentLoanRepaymentScreen(repo: Repo, id: Int, onBack: () -> Unit, openWeb: (S
         OutlineButton("Loan statement", { openWeb("Loan statement", x.str("statement_url")) }, Modifier.fillMaxWidth())
     }
     if (accepting) { var ok by remember { mutableStateOf(false) }
-        AlertDialog({ accepting = false }, title = { Text("Accept this offer?") }, text = { Row(Modifier.clickable { ok = !ok }, verticalAlignment = Alignment.CenterVertically) { Checkbox(ok, { ok = it }); Text("I have read the offer and agree to repay on its schedule.", fontSize = 13.sp) } },
-            confirmButton = { TextButton({ accepting = false; act("accept", JSONObject().put("agree", "1")) }, enabled = ok) { Text("Accept", fontWeight = FontWeight.Bold) } }, dismissButton = { TextButton({ accepting = false }) { Text("Cancel") } }) }
+        GlassAction("Accept this offer?", "", "Accept", { accepting = false; act("accept", JSONObject().put("agree", "1")) }, { accepting = false }, enabled = ok) {
+            Row(Modifier.clickable { ok = !ok }, verticalAlignment = Alignment.CenterVertically) { Checkbox(ok, { ok = it }); Text("I have read the offer and agree to repay on its schedule.", fontSize = 13.5.sp, color = LocalGc.current.ink) }
+        } }
 }
 
 // ===================================================================== Rewards & Earnings

@@ -171,8 +171,7 @@ fun ValuationScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) 
             item { Text("This is an automated estimate from Landlordspaces evidence, not a certified valuation. For lending or legal use, book a professional valuer.", fontSize = 12.sp, color = Glass.Text2, lineHeight = 17.sp) }
         }
     }
-    if (deleting) AlertDialog(onDismissRequest = { deleting = false }, title = { Text("Delete this valuation?") }, text = { Text("It is removed from your valuations.") },
-        confirmButton = { TextButton({ deleting = false; act("delete", "") }) { Text("Delete", color = Brand.Danger) } }, dismissButton = { TextButton({ deleting = false }) { Text("Keep") } })
+    if (deleting) GlassAction("Delete this valuation?", "It is removed from your valuations.", "Delete", { deleting = false; act("delete", "") }, { deleting = false }, danger = true, cancel = "Keep")
 }
 
 @Composable

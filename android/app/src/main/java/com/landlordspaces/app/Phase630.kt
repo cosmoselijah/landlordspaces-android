@@ -223,21 +223,13 @@ private fun PasswordCodeDialog(repo: Repo, hasPw: Boolean, onClose: () -> Unit, 
     val scope = rememberCoroutineScope()
     var pw by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }; var msg by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = { if (!busy) onClose() },
-        title = { Text("Turn off two-step sign-in?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Your account will be easier to break into. Confirm with your password and a current code (or a backup code).", fontSize = 13.sp)
-                if (hasPw) LsField(pw, { pw = it }, "Password", password = true)
-                LsField(code, { code = it.trim().take(16) }, "Code or backup code")
-                if (msg.isNotEmpty()) Text(msg, color = Brand.Danger, fontSize = 13.sp)
-            }
-        },
-        confirmButton = { TextButton({
-            busy = true; msg = ""
-            scope.launch { online { repo.twoFaDisable(pw, code) }.onSuccess { onDone(it.str("message")) }.onFailure { msg = friendly(it) }; busy = false }
-        }, enabled = !busy && code.isNotEmpty() && (!hasPw || pw.isNotEmpty())) { Text("Turn off", color = Brand.Danger) } },
-        dismissButton = { TextButton({ onClose() }, enabled = !busy) { Text("Cancel") } })
+    GlassAction("Turn off two-step sign-in?", "Your account will be easier to break into. Confirm with your password and a current code (or a backup code).", "Turn off", {
+        busy = true; msg = ""
+        scope.launch { online { repo.twoFaDisable(pw, code) }.onSuccess { onDone(it.str("message")) }.onFailure { msg = friendly(it) }; busy = false }
+    }, onClose, danger = true, icon = androidx.compose.material.icons.Icons.Outlined.Shield, busy = busy, error = msg, enabled = code.isNotEmpty() && (!hasPw || pw.isNotEmpty())) {
+        if (hasPw) { GlassField(pw, { pw = it }, "Password", password = true); Spacer(Modifier.height(8.dp)) }
+        GlassField(code, { code = it.trim().take(16) }, "Code or backup code")
+    }
 }
 
 @Composable
@@ -245,23 +237,13 @@ private fun NewCodesDialog(repo: Repo, hasPw: Boolean, onClose: () -> Unit, onCo
     val scope = rememberCoroutineScope()
     var pw by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }; var msg by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = { if (!busy) onClose() },
-        title = { Text("New backup codes") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Your old backup codes will stop working.", fontSize = 13.sp)
-                if (hasPw) LsField(pw, { pw = it }, "Password", password = true)
-                if (msg.isNotEmpty()) Text(msg, color = Brand.Danger, fontSize = 13.sp)
-            }
-        },
-        confirmButton = { TextButton({
-            busy = true; msg = ""
-            scope.launch {
-                online { repo.twoFaBackup(pw) }.onSuccess { r -> val a = r.optJSONArray("backup_codes"); onCodes(r.str("message"), (0 until (a?.length() ?: 0)).map { a!!.getString(it) }) }.onFailure { msg = friendly(it) }
-                busy = false
-            }
-        }, enabled = !busy && (!hasPw || pw.isNotEmpty())) { Text("Create") } },
-        dismissButton = { TextButton({ onClose() }, enabled = !busy) { Text("Cancel") } })
+    GlassAction("Make new backup codes?", "Your old backup codes will stop working.", "Create", {
+        busy = true; msg = ""
+        scope.launch {
+            online { repo.twoFaBackup(pw) }.onSuccess { r -> val a = r.optJSONArray("backup_codes"); onCodes(r.str("message"), (0 until (a?.length() ?: 0)).map { a!!.getString(it) }) }.onFailure { msg = friendly(it) }
+            busy = false
+        }
+    }, onClose, icon = androidx.compose.material.icons.Icons.Outlined.Key, busy = busy, error = msg, enabled = !hasPw || pw.isNotEmpty(), content = if (hasPw) ({ GlassField(pw, { pw = it }, "Password", password = true) }) else null)
 }
 
 /** Shown once. The codes are not kept on the phone. */

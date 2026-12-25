@@ -439,10 +439,8 @@ fun LocationGlass(repo: Repo, id: Int, onBack: () -> Unit) {
         if (p != null) post("pin", JSONObject().put("lat", p.lat).put("lng", p.lng).put("source", p.source).apply { if (p.accuracy != null) put("accuracy", p.accuracy) })
     }
     offerMove?.let { g ->
-        AlertDialog(onDismissRequest = { offerMove = null }, title = { Text("Move the pin to where you are?", fontWeight = FontWeight.Bold) },
-            text = { Text("Your phone is not near the pin. If you are standing at the property now, the pin can move to your position (GPS accurate to about ${Math.round(g.accuracy)} m). This resets earlier checks and runs them again.") },
-            confirmButton = { TextButton({ offerMove = null; post("gps", JSONObject().put("lat", g.lat).put("lng", g.lng).put("accuracy", g.accuracy).put("use_position", true)) }) { Text("Yes, I'm at the property", color = Brand.Primary, fontWeight = FontWeight.Bold) } },
-            dismissButton = { TextButton({ offerMove = null }) { Text("No", color = Brand.Muted) } })
+        GlassAction("Move the pin to where you are?", "Your phone is not near the pin. If you are standing at the property now, the pin can move to your position (GPS accurate to about ${Math.round(g.accuracy)} m). This resets earlier checks and runs them again.", "Yes, I'm at the property",
+            { offerMove = null; post("gps", JSONObject().put("lat", g.lat).put("lng", g.lng).put("accuracy", g.accuracy).put("use_position", true)) }, { offerMove = null }, icon = androidx.compose.material.icons.Icons.Outlined.LocationOn, cancel = "No")
     }
 }
 

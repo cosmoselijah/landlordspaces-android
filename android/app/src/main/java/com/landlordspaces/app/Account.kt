@@ -264,15 +264,6 @@ fun AccountScreen(
             Spacer(Modifier.height(8.dp))
         }
     }
-    if (confirm) AlertDialog(
-        onDismissRequest = { confirm = false }, title = { Text("Sign out?") }, text = { Text("You will need to sign in again to use your account. Drafts saved on this phone are kept until you sign out, then removed from this phone.") },
-        confirmButton = { TextButton({ confirm = false; scope.launch { online { repo.session.signOut() }; onSignedOut() } }) { Text("Sign out", color = Brand.Danger) } },
-        dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
-    )
-    if (deleteAsk) AlertDialog(
-        onDismissRequest = { deleteAsk = false }, title = { Text("Delete your account?") },
-        text = { Text("Deleting your account removes your profile, properties and messages and cannot be undone. You will be asked to confirm with your password on the website before anything is deleted.") },
-        confirmButton = { TextButton({ deleteAsk = false; openInBrowser(context, "$SITE/delete-account") }) { Text("Continue", color = Brand.Danger) } },
-        dismissButton = { TextButton({ deleteAsk = false }) { Text("Keep my account") } },
-    )
+    if (confirm) GlassAction("Sign out?", "You will need to sign in again to use your account. Drafts saved on this phone are kept until you sign out, then removed from this phone.", "Sign out", { confirm = false; scope.launch { online { repo.session.signOut() }; onSignedOut() } }, { confirm = false }, danger = true, icon = androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ExitToApp)
+    if (deleteAsk) GlassAction("Delete your account?", "Deleting your account removes your profile, properties and messages and cannot be undone. You will be asked to confirm with your password on the website before anything is deleted.", "Continue", { deleteAsk = false; openInBrowser(context, "$SITE/delete-account") }, { deleteAsk = false }, danger = true, cancel = "Keep my account")
 }

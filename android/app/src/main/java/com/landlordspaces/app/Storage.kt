@@ -191,9 +191,7 @@ fun StorageScreen(repo: Repo, onBack: () -> Unit) {
         }
     }
     ask?.let { (q, go) ->
-        AlertDialog(onDismissRequest = { ask = null }, text = { Text(q) },
-            confirmButton = { TextButton({ ask = null; go() }) { Text("Clear", color = Brand.Danger, fontWeight = FontWeight.Bold) } },
-            dismissButton = { TextButton({ ask = null }) { Text("Cancel") } })
+        GlassAction(q.substringBefore("?") + (if (q.contains("?")) "?" else ""), q.substringAfter("?", "").trim(), "Clear", { ask = null; go() }, { ask = null }, danger = true)
     }
 }
 

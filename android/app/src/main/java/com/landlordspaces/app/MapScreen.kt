@@ -781,13 +781,8 @@ fun MapScreen(target: MapTarget, autoRoute: Boolean, onBack: () -> Unit) {
     if (navigating && navTo != null) TurnByTurn(navTo, target.title, mode) { navigating = false }
 
     if (rationale) {
-        AlertDialog(
-            onDismissRequest = { rationale = false },
-            title = { Text("Use your location?") },
-            text = { Text("Landlordspaces uses your location only to draw the route from where you are to this property. It is not saved or shared.") },
-            confirmButton = { TextButton({ rationale = false; permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }) { Text("Allow", color = Brand.Primary) } },
-            dismissButton = { TextButton({ rationale = false; notice = "No problem. You can type a starting address below instead." }) { Text("Not now") } },
-        )
+        GlassAction("Use your location?", "Landlordspaces uses your location only to draw the route from where you are to this property. It is not saved or shared.", "Allow", { rationale = false; permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
+            { rationale = false }, icon = androidx.compose.material.icons.Icons.Outlined.LocationOn, cancel = "Not now", onCancel = { rationale = false; notice = "No problem. You can type a starting address below instead." })
     }
 }
 

@@ -533,9 +533,7 @@ fun ProfileGlass(
             start = { LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { GlassTitle("Profile") }; if (error.isNotEmpty()) item { GlassMessage("Your profile did not load", error, "Try again") { load() } }; item { head() }; item { account() }; item { security() } } },
             end = { LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { money() }; item { support() }; item { Text("Landlordspaces " + BuildConfig.VERSION_NAME, fontSize = 11.5.sp, color = Glass.Text2) } } })
     }
-    if (signingOut) AlertDialog(onDismissRequest = { signingOut = false }, title = { Text("Sign out?", fontWeight = FontWeight.Bold) }, text = { Text("You can sign in again at any time.") },
-        confirmButton = { TextButton({ signingOut = false; onSignOut() }) { Text("Sign out", color = Brand.Primary, fontWeight = FontWeight.Bold) } },
-        dismissButton = { TextButton({ signingOut = false }) { Text("Cancel", color = Brand.Muted) } })
+    if (signingOut) GlassAction("Sign out?", "You can sign in again at any time.", "Sign out", { signingOut = false; onSignOut() }, { signingOut = false }, icon = androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ExitToApp)
     if (deleting) DeleteAccountDialog(repo, { deleting = false }, onDeleted)
 }
 
@@ -550,36 +548,24 @@ private fun DeleteAccountDialog(repo: Repo, onClose: () -> Unit, onDeleted: () -
     var error by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { online { repo.session.fresh("GET", "/account/delete/check") }.onSuccess { checks = it }.onFailure { error = friendly(it) } }
     val blockers = checks?.optJSONArray("blockers").objects()
-    AlertDialog(
-        onDismissRequest = { if (!busy) onClose() },
-        title = { Text("Delete my account", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                when {
-                    checks == null && error.isEmpty() -> Box(Modifier.fillMaxWidth().height(60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Brand.Primary) }
-                    blockers.isNotEmpty() -> {
-                        Text("Your account cannot be deleted yet:", fontWeight = FontWeight.SemiBold)
-                        blockers.forEach { b -> Text("• " + b.str("message"), fontSize = 13.sp, color = Brand.Ink) }
-                    }
-                    checks != null -> {
-                        Text("This removes your profile, properties, saved items and messages you wrote. Payment records are kept, without your name, as the law requires. This cannot be undone.", fontSize = 13.sp)
-                        LsField(password, { password = it }, "Your password", password = true)
-                        LsField(confirm, { confirm = it }, "Type DELETE to confirm", keyboard = KeyboardOptions(keyboardType = KeyboardType.Text))
-                    }
-                }
-                if (error.isNotEmpty()) Text(error, color = Brand.Danger, fontSize = 13.sp)
+    val open = checks != null && blockers.isEmpty()
+    GlassAction("Delete my account?", if (open) "This removes your profile, properties, saved items and messages you wrote. Payment records are kept, without your name, as the law requires. This cannot be undone." else if (blockers.isNotEmpty()) "Your account cannot be deleted yet:" else "",
+        "Delete for good", {
+            busy = true; error = ""
+            scope.launch {
+                online { repo.session.fresh("POST", "/account/delete", JSONObject().put("password", password).put("confirm", confirm)) }
+                    .onSuccess { busy = false; onClose(); onDeleted() }
+                    .onFailure { e -> busy = false; error = friendly(e) }
             }
-        },
-        confirmButton = {
-            if (checks != null && blockers.isEmpty()) TextButton({
-                busy = true; error = ""
-                scope.launch {
-                    online { repo.session.fresh("POST", "/account/delete", JSONObject().put("password", password).put("confirm", confirm)) }
-                        .onSuccess { busy = false; onClose(); onDeleted() }
-                        .onFailure { e -> busy = false; error = friendly(e) }
-                }
-            }, enabled = !busy && confirm.trim().uppercase() == "DELETE" && password.isNotEmpty()) { Text(if (busy) "Deleting…" else "Delete for good", color = Brand.Danger, fontWeight = FontWeight.Bold) }
-        },
-        dismissButton = { TextButton({ onClose() }, enabled = !busy) { Text(if (blockers.isNotEmpty()) "Close" else "Cancel", color = Brand.Muted) } },
-    )
+        }, onClose, danger = true, busy = busy, error = error, enabled = open && confirm.trim().uppercase() == "DELETE" && password.isNotEmpty(), cancel = if (blockers.isNotEmpty()) "Close" else "Cancel") {
+        val g = LocalGc.current
+        when {
+            checks == null && error.isEmpty() -> CircularProgressIndicator(color = g.link)
+            blockers.isNotEmpty() -> blockers.forEach { b -> Text("• " + b.str("message"), fontSize = 13.5.sp, color = g.ink, modifier = Modifier.fillMaxWidth()) }
+            checks != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassField(password, { password = it }, "Your password", password = true)
+                GlassField(confirm, { confirm = it }, "Type DELETE to confirm")
+            }
+        }
+    }
 }

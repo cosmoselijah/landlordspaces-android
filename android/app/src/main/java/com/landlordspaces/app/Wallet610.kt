@@ -540,8 +540,7 @@ private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -
     var amount by remember { mutableStateOf(if (startAmount > 0) (if (startAmount % 1.0 == 0.0) startAmount.toLong().toString() else startAmount.toString()) else "") }
     var pfBad by remember { mutableStateOf(setOf<Int>()) }      // accounts the bank says cannot receive money right now
     var pfName by remember { mutableStateOf(setOf<Int>()) }     // accounts whose name differs at the bank
-    var pin by remember { mutableStateOf("") }
-    var showPin by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
     var summ by remember { mutableStateOf<JSONObject?>(null) }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
@@ -573,9 +572,19 @@ private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -
                     if (keep && !bioReady && Bio.available(ctx)) SecureStore.encrypt(p)?.let { e -> w10Prefs(ctx).edit().putString("pin_enc", e).apply() }
                     onDone(r.str("message").ifEmpty { "Withdrawal requested." })
                 }
-                .onFailure { e -> msg = friendly(e); pin = ""; if (e is ApiError && e.code == "wallet_pin" && stored != null) w10Prefs(ctx).edit().remove("pin_enc").apply() }
+                .onFailure { e -> msg = friendly(e); if (e is ApiError && e.code == "wallet_pin" && stored != null) w10Prefs(ctx).edit().remove("pin_enc").apply() }
             busy = false
         }
+    }
+    // v3.30.14: the PIN is asked for in the shared glass dialog once the amount is right; a wrong PIN is shown there
+    if (asking) {
+        val b = accounts.firstOrNull { it.optInt("id") == bankId }; val line = money2(amt, c) + " to " + (b?.str("bank") ?: "") + " " + (b?.str("account") ?: "") + "."
+        if (pinNeeded) GlassPin("Enter your Wallet PIN", line, "Withdraw " + money2(amt, c), busy, msg, { asking = false; msg = "" }, extra = if (!bioReady && Bio.available(ctx)) ({
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                Switch(keep, { keep = it }, colors = SwitchDefaults.colors(checkedTrackColor = P.teal)); Spacer(Modifier.width(8.dp)); Text("Use fingerprint next time", color = LocalGc.current.ink, fontSize = 13.sp)
+            }
+        }) else null) { send(it) }
+        else GlassAction("Withdraw " + money2(amt, c) + "?", line, "Withdraw", { send("") }, { asking = false; msg = "" }, icon = Icons.Outlined.AccountBalance, busy = busy, error = msg)
     }
     ModalBottomSheet(onDismissRequest = { onDone("") }, containerColor = P.card, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -639,14 +648,6 @@ private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -
             if (pinNeeded && !pinSet) {
                 Text("Set your 4-digit Wallet PIN first. You need it for every withdrawal.", color = P.wait, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.waitBg).padding(10.dp))
                 TextButton(setPin) { Text("Set PIN", color = P.teal, fontWeight = FontWeight.Bold) }
-            } else if (pinNeeded) {
-                OutlinedTextField(pin, { pin = it.filter { ch -> ch.isDigit() }.take(6) /* older PINs may be 5–6 digits */ }, Modifier.fillMaxWidth(), label = { Text("Wallet PIN") }, singleLine = true,
-                    visualTransformation = if (showPin) VisualTransformation.None else PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    trailingIcon = { TextButton({ showPin = !showPin }) { Text(if (showPin) "Hide" else "Show", color = P.teal, fontWeight = FontWeight.Bold) } })
-                if (!bioReady && Bio.available(ctx)) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(keep, { keep = it }, colors = SwitchDefaults.colors(checkedTrackColor = P.teal))
-                    Spacer(Modifier.width(8.dp)); Text("Use fingerprint next time on this phone", color = P.ink, fontSize = 13.sp)
-                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
                 Icon(Icons.Outlined.Shield, null, Modifier.size(15.dp), tint = P.muted)
@@ -660,17 +661,16 @@ private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -
                 sel == null -> "Choose an account"
                 bad -> "Choose another account"
                 pinNeeded && !pinSet -> "Set your Wallet PIN first"
-                amt <= 0 -> if (pinNeeded) "Enter amount & PIN" else "Enter amount"
+                amt <= 0 -> "Enter amount"
                 sm != null && !sm.optBoolean("can") -> sm.str("button").ifEmpty { "Check the amount" }
-                pinNeeded && pin.length < 4 && !bioReady -> "Enter your PIN"
                 else -> sm?.str("button")?.ifEmpty { null } ?: ("Withdraw " + money2(amt, c))
             }
             if (bioReady && pinNeeded) Button({
-                Bio.prompt(ctx, "Confirm withdrawal", money2(amt, c), "Use PIN", { SecureStore.decrypt(stored ?: "")?.let { send(it) } ?: run { msg = "Enter your PIN." } }, { _, e -> if (e.isNotEmpty()) msg = e })
+                Bio.prompt(ctx, "Confirm withdrawal", money2(amt, c), "Use PIN", { SecureStore.decrypt(stored ?: "")?.let { send(it) } ?: run { asking = true } }, { _, e -> if (e.isNotEmpty()) msg = e })
             }, Modifier.fillMaxWidth().height(52.dp), enabled = ready, shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = P.teal)) {
                 Icon(Icons.Outlined.Fingerprint, null); Spacer(Modifier.width(8.dp)); Text("Use fingerprint", fontWeight = FontWeight.Bold)
             }
-            Button({ send(pin) }, Modifier.fillMaxWidth().height(52.dp), enabled = ready && (!pinNeeded || pin.length >= 4), shape = RoundedCornerShape(10.dp),
+            Button({ msg = ""; asking = true }, Modifier.fillMaxWidth().height(52.dp), enabled = ready && (!pinNeeded || pinSet), shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = P.teal, contentColor = Color.White)) {
                 if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp) else Text(label, fontWeight = FontWeight.ExtraBold)
             }

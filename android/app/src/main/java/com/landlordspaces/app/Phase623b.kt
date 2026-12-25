@@ -132,10 +132,7 @@ fun TenantManagerHomeScreen(repo: Repo, onBack: () -> Unit, openTenant: (Int) ->
         }
     }
     rejecting?.let { c -> var why by remember { mutableStateOf("") }
-        AlertDialog({ rejecting = null }, title = { Text("Payment not received?") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(c.str("tenant") + " is told the payment was not found.", fontSize = 13.sp); OutlinedTextField(why, { why = it.take(200) }, Modifier.fillMaxWidth(), label = { Text("Reason (optional)") }) } },
-            confirmButton = { TextButton({ val id = c.optInt("id"); rejecting = null; act("/tm/claims/$id/reject", JSONObject().put("reason", why.trim())) }) { Text("Reject claim", color = Brand.Danger) } },
-            dismissButton = { TextButton({ rejecting = null }) { Text("Cancel") } })
+        GlassAction("Payment not received?", c.str("tenant") + " is told the payment was not found.", "Reject claim", { val id = c.optInt("id"); rejecting = null; act("/tm/claims/$id/reject", JSONObject().put("reason", why.trim())) }, { rejecting = null }, danger = true, icon = androidx.compose.material.icons.Icons.Outlined.Block) { GlassField(why, { why = it.take(200) }, "Reason (optional)") }
     }
 }
 
@@ -441,10 +438,7 @@ fun InspectionReportScreen(repo: Repo, id: String, onBack: () -> Unit) {
             Text("If you do nothing, the report is accepted automatically after 48 hours.", color = Brand.Muted, fontSize = 12.5.sp)
         }
     }
-    if (questioning) AlertDialog({ questioning = false }, title = { Text("What is wrong with the report?") },
-        text = { OutlinedTextField(why, { why = it.take(600) }, Modifier.fillMaxWidth(), minLines = 3) },
-        confirmButton = { TextButton({ decide(JSONObject().put("dispute", why.trim()).put("rating", rating)) }, enabled = why.trim().length >= 5 && !busy) { Text("Send to our team", color = Brand.Danger) } },
-        dismissButton = { TextButton({ questioning = false }) { Text("Cancel") } })
+    if (questioning) GlassAction("What is wrong with the report?", "Our team looks at it before anything else happens.", "Send to our team", { decide(JSONObject().put("dispute", why.trim()).put("rating", rating)) }, { questioning = false }, danger = true, icon = androidx.compose.material.icons.Icons.Outlined.Flag, enabled = why.trim().length >= 5 && !busy) { GlassField(why, { why = it.take(600) }, "At least a sentence", lines = 3) }
 }
 
 // ===================================================================== Pro profile
@@ -542,6 +536,5 @@ fun AgencyHubScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) ->
         } }, confirmButton = { TextButton({ act("/agency/team", JSONObject().put("email", email).put("title", title).put("team_role", role)) }, enabled = email.contains("@") && !busy) { Text("Add", fontWeight = FontWeight.Bold) } },
             dismissButton = { TextButton({ adding = false }) { Text("Cancel") } })
     }
-    removing?.let { m -> AlertDialog({ removing = null }, title = { Text("Remove " + m.str("name") + "?") }, text = { Text("Their open leads go back to the company. Listings stay with the person who owns them.") },
-        confirmButton = { TextButton({ removing = null; act("/agency/team/" + m.optInt("id") + "/remove") }) { Text("Remove", color = Brand.Danger) } }, dismissButton = { TextButton({ removing = null }) { Text("Keep") } }) }
+    removing?.let { m -> GlassAction("Remove " + m.str("name") + "?", "Their open leads go back to the company. Listings stay with the person who owns them.", "Remove", { removing = null; act("/agency/team/" + m.optInt("id") + "/remove") }, { removing = null }, danger = true, cancel = "Keep") }
 }

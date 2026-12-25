@@ -179,6 +179,7 @@ fun EscrowRoomScreen(repo: Repo, ref: String, onBack: () -> Unit, openWeb: (Stri
     var error by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
     var ask by remember { mutableStateOf("") }
+    var bad by remember { mutableStateOf("") }
     var reason by remember { mutableStateOf("") }
     var text by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -286,24 +287,20 @@ fun EscrowRoomScreen(repo: Repo, ref: String, onBack: () -> Unit, openWeb: (Stri
     val x = r
     if (ask.isNotEmpty() && x != null) {
         val cur = x.str("currency").ifEmpty { "NGN" }; val amt = money2(x.optDouble("amount", 0.0), cur)
-        AlertDialog(onDismissRequest = { ask = "" }, containerColor = P.card,
-            title = { Text(when (ask) { "release" -> x.str("release_label"); "refund" -> x.str("refund_label"); else -> "Raise a dispute" }, color = P.ink, fontWeight = FontWeight.ExtraBold) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(when (ask) {
-                    "release" -> if (x.str("type") == "reservation") "Your deposit of $amt moves into Deal Guard. " + x.str("release_note") else "$amt leaves escrow and is paid to your " + (if (x.str("type") == "inspect") "inspector" else "professional") + ". This cannot be undone."
-                    "refund" -> x.optJSONObject("refund_preview")?.let { rp -> money2(rp.optDouble("back", 0.0), cur) + " returns to your Available balance." } ?: "$amt returns to your Available balance."
-                    else -> "The money stays in escrow until our team decides. Tell us what went wrong."
-                }, color = P.ink, fontSize = 14.sp)
-                if (ask != "release") OutlinedTextField(reason, { reason = it.take(1000) }, Modifier.fillMaxWidth(), label = { Text(if (ask == "dispute") "What went wrong?" else "Reason (optional)") }, minLines = if (ask == "dispute") 3 else 1)
-            } },
-            confirmButton = { TextButton({
-                val a = ask; ask = ""; busy = true; msg = ""
+        val url = "/escrow/" + java.net.URLEncoder.encode(ref, "UTF-8") + "/"
+        if (ask == "release") GlassRelease(repo, x.str("release_label").ifEmpty { "Release the payment?" },
+            if (x.str("type") == "reservation") "Your deposit of $amt moves into Deal Guard. " + x.str("release_note") else "$amt leaves escrow and is paid to your " + (if (x.str("type") == "inspect") "inspector" else "professional") + ". This cannot be undone.",
+            "Release payment", { ask = "" }, { ask = ""; msg = ""; load() }) { p -> repo.session.fresh("POST", url + "release", JSONObject().put("pin", p)) }
+        else GlassAction(if (ask == "refund") x.str("refund_label") else "Raise a dispute",
+            if (ask == "refund") (x.optJSONObject("refund_preview")?.let { rp -> money2(rp.optDouble("back", 0.0), cur) + " returns to your Available balance." } ?: "$amt returns to your Available balance.") else "The money stays in escrow until our team decides. Tell us what went wrong.",
+            if (ask == "refund") "Yes, cancel it" else "Send dispute", {
+                val a = ask; busy = true; bad = ""
                 scope.launch {
-                    online { repo.session.fresh("POST", "/escrow/" + java.net.URLEncoder.encode(ref, "UTF-8") + "/" + a, JSONObject().put("reason", reason)) }
-                        .onSuccess { reason = ""; msg = ""; load() }.onFailure { msg = friendly(it) }
+                    online { repo.session.fresh("POST", url + a, JSONObject().put("reason", reason)) }.onSuccess { ask = ""; reason = ""; msg = ""; load() }.onFailure { bad = friendly(it) }
                     busy = false
                 }
-            }, enabled = ask != "dispute" || reason.trim().length >= 10) { Text("Confirm", color = P.teal, fontWeight = FontWeight.ExtraBold) } },
-            dismissButton = { TextButton({ ask = "" }) { Text("Go back", color = P.muted) } })
+            }, { ask = ""; bad = "" }, danger = true, icon = if (ask == "refund") null else Icons.Outlined.Flag, cancel = "Go back", busy = busy, error = bad, enabled = ask != "dispute" || reason.trim().length >= 10) {
+            GlassField(reason, { reason = it.take(1000) }, if (ask == "dispute") "What went wrong?" else "Reason (optional)", lines = if (ask == "dispute") 3 else 1)
+        }
     }
 }

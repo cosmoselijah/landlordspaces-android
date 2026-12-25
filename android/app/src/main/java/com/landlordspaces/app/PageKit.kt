@@ -271,9 +271,7 @@ fun PageScreen(repo: Repo, title0: String, path0: String, onBack: () -> Unit, on
             if (p.optJSONArray("blocks").objects().isEmpty()) StateLine("Nothing here yet.")
         }
     }
-    ask?.let { b -> AlertDialog(onDismissRequest = { ask = null }, title = { Text(b.str("label")) }, text = { Text(b.str("confirm")) },
-        confirmButton = { TextButton({ ask = null; send(b) }) { Text("Yes, continue", color = if (b.optBoolean("danger")) Brand.Danger else Brand.Primary, fontWeight = FontWeight.Bold) } },
-        dismissButton = { TextButton({ ask = null }) { Text("Not now", color = Brand.Muted) } }) }
+    ask?.let { b -> GlassAction(b.str("label"), b.str("confirm"), "Yes, continue", { ask = null; send(b) }, { ask = null }, danger = b.optBoolean("danger"), cancel = "Not now") }
 }
 
 private class PkUi(

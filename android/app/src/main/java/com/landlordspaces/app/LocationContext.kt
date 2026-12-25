@@ -82,7 +82,7 @@ object LocationContext {
 
     /** Query string for listings in the place being looked at ("" for Near me: the website then uses the person's own location). */
     fun scopeQuery(): String {
-        val b = browse.value; if (!b.explore) return ""
+        val b = browse.value; if (!b.explore) return hereQuery()
         val s = StringBuilder()
         if (b.country.isNotEmpty()) s.append("&country=").append(java.net.URLEncoder.encode(b.country, "UTF-8"))
         if (b.state.isNotEmpty()) s.append("&state=").append(java.net.URLEncoder.encode(b.state, "UTF-8"))
@@ -90,7 +90,14 @@ object LocationContext {
         return s.toString()
     }
     /** v3.17.0: the explored country on every browsing request, so the server shows that country's listings. */
-    fun countryQuery(): String { val b = browse.value; return if (b.explore && b.country.isNotEmpty()) "&country=" + java.net.URLEncoder.encode(b.country, "UTF-8") else "" }
+    fun countryQuery(): String { val b = browse.value; return if (b.explore && b.country.isNotEmpty()) "&country=" + java.net.URLEncoder.encode(b.country, "UTF-8") else hereQuery() }
+    /** v3.30.14: in Near me mode every browsing request says where the phone is, rounded to about 1 km, so the platform can put the nearest homes first. */
+    private fun hereQuery(): String { val d = device.value ?: return ""; return if (browse.value.explore) "" else String.format(java.util.Locale.US, "&plat=%.2f&plng=%.2f", d.lat, d.lng) }
+    /** The homepage also gets the town or state being explored, so it works without an account. */
+    fun homeQuery(): String {
+        val b = browse.value; val q = countryQuery(); if (!b.explore) return q
+        return q + (if (b.city.isNotEmpty()) "&town=" + java.net.URLEncoder.encode(b.city, "UTF-8") else "") + (if (b.state.isNotEmpty()) "&region=" + java.net.URLEncoder.encode(b.state, "UTF-8") else "")
+    }
     fun headline(): String {
         val b = browse.value
         return if (b.explore) b.label.ifEmpty { "Choose a place" } else place.value?.label?.ifEmpty { null } ?: "Your location"
@@ -252,6 +259,54 @@ object LocationContext {
         val l = (listOf(JSONObject().put("name", country).put("iso", iso).put("flag", flag)) + recents(c).filter { it.str("iso") != iso }).take(6)
         prefs(c).edit().putString("recent", JSONArray(l).toString()).apply()
     }
+}
+
+/** v3.30.14: asks the website every 20 seconds, only while the screen is open, whether any listing went live, closed or changed. Goes up when it did. */
+@Composable
+fun rememberMarketPulse(session: Session): Int {
+    var n by remember { mutableIntStateOf(0) }
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        var last = ""
+        while (true) {
+            if (owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                val p = online { session.open("GET", "/home/pulse").str("pulse") }.getOrDefault("")
+                if (p.isNotEmpty()) { if (last.isNotEmpty() && p != last) n++; last = p }
+            }
+            kotlinx.coroutines.delay(20_000)
+        }
+    }
+    return n
+}
+
+/** v3.30.14: finds the phone by itself: asks for permission once, offers to switch location on, then follows it. Returns the function behind the GPS button. */
+@Composable
+fun rememberDetect(session: Session): (Boolean) -> Unit {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val turnOn = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        if (r.resultCode == android.app.Activity.RESULT_OK) scope.launch { LocationContext.onForeground(ctx, session, force = true) }
+    }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (r.values.any { it }) scope.launch {
+            if (!LocationSync.servicesOn(ctx)) LocationContext.turnOnRequest(ctx)?.let { turnOn.launch(it) }
+            LocationContext.onForeground(ctx, session, force = true)
+        }
+    }
+    val go: (Boolean) -> Unit = { force ->
+        scope.launch {
+            when {
+                !LocationSync.granted(ctx) -> ask.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+                !LocationSync.servicesOn(ctx) -> { val r = LocationContext.turnOnRequest(ctx); if (r != null) turnOn.launch(r) else LocationContext.onForeground(ctx, session, force) }
+                else -> LocationContext.onForeground(ctx, session, force)
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        LocationContext.load(ctx)
+        if (!HomeAuto.asked) { HomeAuto.asked = true; go(false) } else if (LocationSync.granted(ctx)) LocationContext.onForeground(ctx, session)
+    }
+    return go
 }
 
 /** The global location selector: "Near me" or "Explore anywhere" (country, then state, then city). */

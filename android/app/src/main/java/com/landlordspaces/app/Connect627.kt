@@ -119,9 +119,7 @@ fun InspectorApplyCard(repo: Repo, app: JSONObject?, rules: JSONObject, onSent: 
             if (msg.isEmpty()) confirm = true
         }, Modifier.fillMaxWidth(), enabled = !busy, loading = busy)
     }
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Send your application?") },
-        text = { Text("Each person applies once. Check your areas, ID and selfie before sending.") },
-        confirmButton = { TextButton({
+    if (confirm) GlassAction("Send your application?", "Each person applies once. Check your areas, ID and selfie before sending.", "Send", {
             confirm = false; busy = true; msg = ""
             scope.launch {
                 val fields = listOf("areas" to areas.trim(), "availability" to avail.trim(), "phone" to phone.trim())
@@ -131,8 +129,7 @@ fun InspectorApplyCard(repo: Repo, app: JSONObject?, rules: JSONObject, onSent: 
                     .onFailure { msg = friendly(it); if ((it as? ApiError)?.code == "already") onSent() }
                 busy = false
             }
-        }) { Text("Send") } },
-        dismissButton = { TextButton({ confirm = false }) { Text("Check again") } })
+        }, { confirm = false }, cancel = "Check again")
 }
 
 // ===================================================================== Connect requests (provider portal)
@@ -265,16 +262,13 @@ fun ConnectPortalScreen(repo: Repo, onBack: () -> Unit, openInspector: () -> Uni
         answering?.let { (r, act) -> InviteAnswerDialog(r, act, { answering = null }) { body -> post("/connect/invites/" + r.optInt("invite_id") + "/" + act, body) { answering = null } } }
         if (buying.isNotEmpty()) {
             val o = x.optJSONObject("plans")?.optJSONObject(buying); val fee = o?.optJSONObject("fee")
-            AlertDialog(onDismissRequest = { buying = "" }, title = { Text(if (buying == "plus") "Connect Plus" else "Featured provider") },
-                text = { Text("Pay " + money2(fee?.optDouble("amount") ?: 0.0, fee?.str("currency") ?: "NGN") + " from your wallet for 30 days?") },
-                confirmButton = { TextButton({
+            GlassAction(if (buying == "plus") "Connect Plus" else "Featured provider", "Pay " + money2(fee?.optDouble("amount") ?: 0.0, fee?.str("currency") ?: "NGN") + " from your wallet for 30 days?", "Pay from wallet", {
                     val k = buying; buying = ""; busy = true; msg = ""
                     scope.launch {
                         online { repo.session.fresh("POST", "/connect/plan/$k", JSONObject()) }.onSuccess { good = true; msg = it.str("message"); load() }
                             .onFailure { e -> good = false; msg = friendly(e); busy = false; if ((e as? ApiError)?.status == 402) openWallet() }
                     }
-                }) { Text("Pay from wallet") } },
-                dismissButton = { TextButton({ buying = "" }) { Text("Cancel") } })
+                }, { buying = "" })
         }
     }
 }

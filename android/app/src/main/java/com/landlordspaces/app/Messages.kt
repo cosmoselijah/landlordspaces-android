@@ -403,15 +403,9 @@ fun ChatScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -> Un
             ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Filled.Send, "Send", Modifier.size(22.dp), tint = Color.White) } }
         }
     }
-    if (blockAsk) AlertDialog(
-        onDismissRequest = { blockAsk = false }, title = { Text("Block this person?") }, text = { Text("They will no longer be able to message you, and you will not be able to message them.") },
-        confirmButton = {
-            TextButton({
-                blockAsk = false
-                val o = info?.otherId ?: 0
-                scope.launch { online { repo.blockUser(o) }.onSuccess { notice = "Blocked." }.onFailure { notice = friendly(it) } }
-            }) { Text("Block", color = Brand.Danger) }
-        },
-        dismissButton = { TextButton({ blockAsk = false }) { Text("Cancel") } },
-    )
+    if (blockAsk) GlassAction("Block this person?", "They will no longer be able to message you, and you will not be able to message them.", "Block", {
+        blockAsk = false
+        val o = info?.otherId ?: 0
+        scope.launch { online { repo.blockUser(o) }.onSuccess { notice = "Blocked." }.onFailure { notice = friendly(it) } }
+    }, { blockAsk = false }, danger = true, icon = androidx.compose.material.icons.Icons.Outlined.Block)
 }

@@ -248,11 +248,7 @@ fun SecurityScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> 
             }
         }
     }
-    if (confirm) AlertDialog(
-        onDismissRequest = { confirm = false }, title = { Text("Sign out everywhere?") }, text = { Text("Every phone and browser using the app will need to sign in again, including this one.") },
-        confirmButton = { TextButton({ confirm = false; scope.launch { online { repo.revokeAll() }; repo.session.clear(); onSignedOut() } }) { Text("Sign out all", color = Brand.Danger) } },
-        dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
-    )
+    if (confirm) GlassAction("Sign out everywhere?", "Every phone and browser using the app will need to sign in again, including this one.", "Sign out all", { confirm = false; scope.launch { online { repo.revokeAll() }; repo.session.clear(); onSignedOut() } }, { confirm = false }, danger = true, icon = androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ExitToApp)
 }
 
 @Composable

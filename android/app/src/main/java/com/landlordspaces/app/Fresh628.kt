@@ -41,7 +41,5 @@ fun StillAvailableScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (
             if (x.str("status") == "published" && x.str("slug").isNotEmpty()) TextButton({ openListing(x.str("slug")) }) { Text("View the listing") }
         }
     }
-    if (askNo) AlertDialog(onDismissRequest = { askNo = false }, title = { Text((d?.str("no_label") ?: "Mark rented") + "?") },
-        text = { Text("It will no longer show in search.") },
-        confirmButton = { TextButton({ askNo = false; answer("no") }) { Text("Yes") } }, dismissButton = { TextButton({ askNo = false }) { Text("Cancel") } })
+    if (askNo) GlassAction((d?.str("no_label") ?: "Mark rented") + "?", "It will no longer show in search.", "Yes", { askNo = false; answer("no") }, { askNo = false })
 }

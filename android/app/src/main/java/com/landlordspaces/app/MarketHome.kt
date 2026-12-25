@@ -181,7 +181,7 @@ fun MarketHome(
     var loading by remember { mutableStateOf(featured.isEmpty() && near.isEmpty()) }
     var error by remember { mutableStateOf("") }
     var more by remember { mutableStateOf(false) }
-    val verifiedPath = "/listings?page=1&per=10&verified=1&sort=newest$scopeQ"
+    val verifiedPath = "/listings?page=1&per=10&verified=1&sort=relevance$scopeQ"
     var verified by remember { mutableStateOf(fromCache(verifiedPath)) }
     var me by remember { mutableStateOf(repo.session.cacheGet("hm:me") ?: "") }
     var feed by remember { mutableStateOf(repo.session.cacheGet("hm:feed")?.let { try { JSONObject(it) } catch (e: Exception) { null } }) }
@@ -215,6 +215,8 @@ fun MarketHome(
         loadPlace()
     }
     LaunchedEffect(Unit) { load() }
+    val pulse = rememberMarketPulse(repo.session) // v3.30.14: a listing went live, closed or changed
+    LaunchedEffect(pulse) { if (pulse > 0) { load(); online { fetch(nearPath) }.onSuccess { near = it } } }
     LaunchedEffect(version) { if (version > 0) { featured = fromCache(featuredPath); verified = fromCache(verifiedPath); load() } }
     LaunchedEffect(nearPath) { online { fetch(nearPath) }.onSuccess { near = it; error = "" }.onFailure { if (featured.isEmpty() && near.isEmpty()) error = friendly(it) } }
     fun toggle(l: Listing) {
@@ -557,7 +559,7 @@ private fun HomeSearchBar(open: () -> Unit, voice: () -> Unit, filters: () -> Un
 }
 
 @Composable
-private fun HomeLocationCard(place: String, label: String, locating: Boolean, beacon: Boolean, pick: () -> Unit, gps: () -> Unit) {
+internal fun HomeLocationCard(place: String, label: String, locating: Boolean, beacon: Boolean, pick: () -> Unit, gps: () -> Unit) {
     // v3.15.0: in Near me mode the beacon pulses all the time while the app follows the phone live: fast while it is
     // still finding the position, slower and calmer once it has it.
     val pulse = rememberInfiniteTransition(label = "beacon")

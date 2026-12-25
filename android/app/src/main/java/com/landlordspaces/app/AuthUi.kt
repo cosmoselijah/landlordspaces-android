@@ -343,22 +343,14 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
     }
 
     if (offerBio) {
-        AlertDialog(
-            onDismissRequest = { offerBio = false; Launch.signedIn = true; onDone() },
-            title = { Text("Sign in with your fingerprint?") },
-            text = { Text("Next time you open Landlordspaces you can unlock your account with your fingerprint instead of typing your password. Your fingerprint never leaves your phone.") },
-            confirmButton = {
-                TextButton({
-                    offerBio = false
-                    Bio.prompt(
-                        context, "Turn on fingerprint sign-in", "Touch the fingerprint sensor", "Not now",
-                        { session.bio = true; Launch.signedIn = true; onDone() },
-                        { _, _ -> Launch.signedIn = true; onDone() },
-                    )
-                }) { Text("Turn on", color = Brand.Primary) }
-            },
-            dismissButton = { TextButton({ offerBio = false; Launch.signedIn = true; onDone() }) { Text("Not now") } },
-        )
+        GlassAction("Sign in with your fingerprint?", "Next time you open Landlordspaces you can unlock your account with your fingerprint instead of typing your password. Your fingerprint never leaves your phone.", "Turn on", {
+            offerBio = false
+            Bio.prompt(
+                context, "Turn on fingerprint sign-in", "Touch the fingerprint sensor", "Not now",
+                { session.bio = true; Launch.signedIn = true; onDone() },
+                { _, _ -> Launch.signedIn = true; onDone() },
+            )
+        }, { offerBio = false; Launch.signedIn = true; onDone() }, icon = androidx.compose.material.icons.Icons.Outlined.Fingerprint, cancel = "Not now")
     }
 }
 

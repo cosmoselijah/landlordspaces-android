@@ -208,28 +208,16 @@ private fun ActionDialog(repo: Repo, base: String, act: String, deposit: Boolean
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val key = remember { "d" + UUID.randomUUID().toString().replace("-", "") }
-    val title = when (act) { "visit" -> "Record the visit"; "confirm" -> if (deposit) "Release the deposit?" else "Approve the release?"; else -> "Open a dispute" }
-    AlertDialog(onDismissRequest = { if (!busy) onClose() }, title = { Text(title, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                when (act) {
-                    "visit" -> Text("Confirm that the visit to the property happened. This is recorded in the deal.", fontSize = 13.5.sp)
-                    "confirm" -> Text(if (deposit) "The deposit is paid out to the owner. Only do this if you have moved in and everything is as agreed. This cannot be undone." else "The payment is released to the agent. Only do this if the deal is done as agreed. This cannot be undone.", fontSize = 13.5.sp)
-                    else -> { Text("The money stays frozen while our team looks at what happened. Tell us what went wrong.", fontSize = 13.5.sp); LsField(reason, { reason = it }, "What went wrong (at least a sentence)", singleLine = false, minLines = 3) }
-                }
-                if (error.isNotEmpty()) Text(error, color = Brand.Danger, fontSize = 13.sp)
-            }
-        },
-        confirmButton = {
-            TextButton({
-                busy = true; error = ""
-                val body = JSONObject().put("idempotency_key", key); if (act == "dispute") body.put("reason", reason.trim())
-                scope.launch {
-                    online { repo.session.fresh("POST", "$base/$act", body) }.onSuccess { r -> busy = false; onDone(r.optString("message", "Done.")) }.onFailure { e -> busy = false; error = friendly(e) }
-                }
-            }, enabled = !busy && (act != "dispute" || reason.trim().length >= 10)) {
-                Text(if (busy) "Please wait…" else when (act) { "visit" -> "Record visit"; "confirm" -> "Release"; else -> "Open dispute" }, color = if (act == "dispute") Brand.Danger else Brand.Primary, fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = { TextButton({ onClose() }, enabled = !busy) { Text("Cancel", color = Brand.Muted) } })
+    if (act == "confirm") return GlassRelease(repo, if (deposit) "Release the deposit?" else "Approve the release?",
+        if (deposit) "It is paid out to the owner. Only do this if you have moved in and everything is as agreed. This cannot be undone." else "The payment goes to the agent. Only do this if the deal is done as agreed. This cannot be undone.",
+        "Release", onClose, { r -> onDone(r.optString("message", "Done.")) }) { p -> repo.session.fresh("POST", "$base/confirm", JSONObject().put("idempotency_key", key).put("pin", p)) }
+    val dispute = act == "dispute"
+    GlassAction(if (dispute) "Open a dispute" else "Record the visit",
+        if (dispute) "The money stays frozen while our team looks at what happened. Tell us what went wrong." else "Confirm that the visit to the property happened. This is recorded in the deal.",
+        if (dispute) "Open dispute" else "Record visit", {
+            busy = true; error = ""
+            val body = JSONObject().put("idempotency_key", key); if (dispute) body.put("reason", reason.trim())
+            scope.launch { online { repo.session.fresh("POST", "$base/$act", body) }.onSuccess { r -> busy = false; onDone(r.optString("message", "Done.")) }.onFailure { e -> busy = false; error = friendly(e) } }
+        }, onClose, danger = dispute, icon = if (dispute) androidx.compose.material.icons.Icons.Outlined.Flag else null, busy = busy, error = error, enabled = !dispute || reason.trim().length >= 10,
+        content = if (dispute) ({ GlassField(reason, { reason = it }, "What went wrong (at least a sentence)", lines = 3) }) else null)
 }

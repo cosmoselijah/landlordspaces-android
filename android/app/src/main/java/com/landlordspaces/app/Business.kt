@@ -241,11 +241,9 @@ fun LeadScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (String) ->
             if (docs.isNotEmpty()) item { SolidPanel(Modifier.fillMaxWidth()) { Text("Documents", fontWeight = FontWeight.Bold, color = Brand.Ink); docs.forEach { x -> Row { Text(x.str("title"), color = Brand.Ink, modifier = Modifier.weight(1f)); Pill6(x.str("status").replaceFirstChar { it.uppercase() }) } } } }
         }
     }
-    if (ask.isNotEmpty()) AlertDialog(onDismissRequest = { ask = "" },
-        title = { Text(if (ask == "won") "Close as won" else "Mark as lost") },
-        text = { LsField(askValue, { askValue = if (ask == "won") it.filter { c -> c.isDigit() }.take(14) else it.take(300) }, if (ask == "won") "Final deal value" else "Reason (optional)", keyboard = if (ask == "won") KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default) },
-        confirmButton = { TextButton({ val s = ask; ask = ""; post("stage", JSONObject().put("stage", s).apply { if (s == "won") put("value", askValue) else put("reason", askValue) }, "Stage updated.") }) { Text("Save") } },
-        dismissButton = { TextButton({ ask = "" }) { Text("Cancel") } })
+    if (ask.isNotEmpty()) GlassAction(if (ask == "won") "Close as won?" else "Mark as lost?", "", "Save", { val s = ask; ask = ""; post("stage", JSONObject().put("stage", s).apply { if (s == "won") put("value", askValue) else put("reason", askValue) }, "Stage updated.") }, { ask = "" }) {
+        GlassField(askValue, { askValue = if (ask == "won") it.filter { c -> c.isDigit() }.take(14) else it.take(300) }, if (ask == "won") "Final deal value" else "Reason (optional)", keyboard = if (ask == "won") KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default)
+    }
     if (picking) {
         val st = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis() + 86_400_000L)
         DatePickerDialog(onDismissRequest = { picking = false }, confirmButton = { TextButton({

@@ -99,11 +99,8 @@ fun ViewingsScreen(repo: Repo, onBack: () -> Unit, openListing: (String) -> Unit
         }
     }
     ask?.let { (i, what) ->
-        AlertDialog(onDismissRequest = { ask = null },
-            title = { Text(if (what == "decline") "Decline this viewing?" else "Cancel this viewing?") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("Say why, so the other person understands.", fontSize = 14.sp); LsField(reason, { reason = it }, "Reason") } },
-            confirmButton = { TextButton({ val r = reason.trim(); if (r.length >= 5) { ask = null; act(i, what, JSONObject().put("reason", r)) } }) { Text(if (what == "decline") "Decline" else "Cancel viewing", color = Brand.Danger) } },
-            dismissButton = { TextButton({ ask = null }) { Text("Back") } })
+        GlassAction(if (what == "decline") "Decline this viewing?" else "Cancel this viewing?", "Say why, so the other person understands.", if (what == "decline") "Decline" else "Cancel viewing", { val r = reason.trim(); ask = null; act(i, what, JSONObject().put("reason", r)) }, { ask = null },
+            danger = true, icon = androidx.compose.material.icons.Icons.Outlined.EventBusy, cancel = "Back", enabled = reason.trim().length >= 5) { GlassField(reason, { reason = it }, "Reason") }
     }
 }
 
