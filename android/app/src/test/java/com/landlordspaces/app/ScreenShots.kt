@@ -46,6 +46,36 @@ class ScreenShots {
         settle(6000)
         rule.onRoot().captureRoboImage("build/shots/my_properties.png")
     }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi")
+    fun showroomCover() {
+        val r = repo(); r.session.cachePut("g:/showroom/9", res("showroom650.json"))
+        rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { ShowroomScreen(r, 9, {}, {}, {}) {} } }
+        settle(7000)
+        rule.onRoot().captureRoboImage("build/shots/showroom_cover.png")
+    }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h5200dp-hdpi")
+    fun showroomLong() {
+        val r = repo(); r.session.cachePut("g:/showroom/9", res("showroom650.json"))
+        rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { Box(Modifier.fillMaxSize()) { ShowroomScreen(r, 9, {}, {}, {}) {} } } }
+        settle(9000)
+        rule.onRoot().captureRoboImage("build/shots/showroom_long.png")
+    }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1100dp-xhdpi")
+    fun propertyBonus() {
+        val r = repo(); r.session.cachePut("g:/property-bonus", res("bonus650.json"))
+        rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { androidx.compose.foundation.layout.Column { PropertyBonusScreen(r, {}, {}, {}, {}, {}) } } }
+        settle(4000)
+        rule.onRoot().captureRoboImage("build/shots/property_bonus.png")
+    }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h260dp-xhdpi")
+    fun places() {
+        val l = org.json.JSONArray("[{\"main\":\"12 Rumuekini Road\",\"secondary\":\"Port Harcourt, Rivers\",\"source\":\"yours\"},{\"main\":\"Rumuekini\",\"secondary\":\"Port Harcourt, Rivers, Nigeria\",\"source\":\"map\"}]").objects()
+        rule.setContent { LsTheme { androidx.compose.foundation.layout.Column { l.forEach { PlaceRow(it) {} } } } }
+        rule.waitForIdle(); rule.onRoot().captureRoboImage("build/shots/places.png")
+    }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h400dp-xhdpi")
     fun relist() {
         rule.setContent { LsTheme { Box(Modifier.padding(androidx.compose.ui.unit.Dp(16f))) { RelistPrompt(org.json.JSONObject().put("title", "3 bedroom flat in Lekki").put("status_label", "Rented").put("date", "10 May 2026"), {}, {}) } } }
@@ -143,7 +173,7 @@ class ScreenShots {
             .put("spotlight", ls.first()).put("sections", secs).put("closed", org.json.JSONArray()).put("web", "")
         r.session.cachePut("g:/showroom/$owner", j.toString())
         rule.mainClock.autoAdvance = false
-        rule.setContent { LsTheme { ShowroomScreen(r, owner, {}, {}, {}) } }
+        rule.setContent { LsTheme { ShowroomScreen(r, owner, {}, {}, {}) {} } }
         settle(9000)
         rule.onRoot().captureRoboImage("build/shots/showroom.png")
     }

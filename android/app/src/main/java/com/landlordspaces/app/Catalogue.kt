@@ -502,81 +502,163 @@ private fun ListRow(l: JSONObject, a: Triple<Color, Color, Color>, prices: Boole
     }
 }
 
-// ===================================================================== showroom: any lister's live portfolio as a catalogue
+// ===================================================================== showroom: a lister's live portfolio as a magazine (v3.30.13)
+private val Paper = Color(0xFFFBFAF7)
+private val MagInk = Color(0xFF14231F)
+
+private fun issueLine(ym: String, city: String): String {
+    val m = runCatching { java.time.YearMonth.parse(ym).format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.UK)) }.getOrDefault("")
+    return listOf(m, city).filter { it.isNotEmpty() }.joinToString("  ·  ")
+}
+
+/** Small round button that stays readable on a photo. */
 @Composable
-fun ShowroomScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -> Unit, makeCatalogue: () -> Unit) {
-    StatusBar(darkBackground = true)
+private fun CoverIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Box(Modifier.size(46.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.38f)).clickable(onClickLabel = label) { onClick() }, contentAlignment = Alignment.Center) { Icon(icon, label, tint = Color.White) }
+}
+
+@Composable
+private fun MagHead(small: String, title: String) {
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 34.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.width(44.dp).height(3.dp).background(Brand.Gold))
+        Text(title, fontFamily = Serif, fontWeight = FontWeight(SERIF_W), fontSize = 32.sp, lineHeight = 37.sp, color = MagInk)
+        if (small.isNotEmpty()) Text(small, fontSize = 13.5.sp, color = Glass.Text2)
+    }
+}
+
+/** The opening story of a section: one photo from edge to edge, with the words set over its foot. */
+@Composable
+private fun MagLead(l: JSONObject, open: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable { open() }) {
+        Box(Modifier.fillMaxWidth().aspectRatio(0.9f).background(Color(0xFFE8F3F0))) {
+            AsyncImage(img(l.optJSONArray("gallery").strings().firstOrNull() ?: l.str("cover")), l.str("title"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xE6071F1B))))
+            Column(Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(l.str("title"), fontFamily = Serif, fontWeight = FontWeight(SERIF_W), fontSize = 25.sp, lineHeight = 30.sp, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(l.str("place"), fontSize = 13.5.sp, color = Color(0xFFD9EFE9))
+                Text((l.str("price_text") + " " + l.str("period_text")).trim(), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = Color.White)
+            }
+        }
+        val words = l.str("excerpt"); val facts = l.optJSONArray("facts").strings()
+        if (words.isNotEmpty() || facts.isNotEmpty()) Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (facts.isNotEmpty()) Text(facts.joinToString("   ·   "), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Brand.Primary)
+            if (words.isNotEmpty()) Text(words, fontFamily = Serif, fontSize = 16.sp, lineHeight = 25.sp, color = Color(0xFF33433E), maxLines = 5, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** A quieter page: photo and words side by side, swapping sides down the page. */
+@Composable
+private fun MagRow(l: JSONObject, flip: Boolean, open: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { open() }.padding(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        val photo: @Composable (Modifier) -> Unit = { m -> AsyncImage(img(l.str("cover")), l.str("title"), m.aspectRatio(0.82f).clip(RoundedCornerShape(if (flip) 28.dp else 6.dp, if (flip) 6.dp else 28.dp, 6.dp, 6.dp)).background(Color(0xFFE8F3F0)), contentScale = ContentScale.Crop) }
+        val words: @Composable (Modifier) -> Unit = { m -> Column(m, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(l.str("title"), fontFamily = Serif, fontWeight = FontWeight(SERIF_W), fontSize = 18.sp, lineHeight = 23.sp, color = MagInk, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            Text(l.str("place"), fontSize = 12.5.sp, color = Glass.Text2, maxLines = 2)
+            Text(l.str("price_text"), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Brand.PrimaryDark)
+            if (l.str("period_text").isNotEmpty()) Text(l.str("period_text"), fontSize = 12.sp, color = Glass.Text2)
+            Text(l.optJSONArray("facts").strings().take(3).joinToString(" · "), fontSize = 12.5.sp, color = Glass.Text2)
+        } }
+        if (flip) { words(Modifier.weight(1f)); photo(Modifier.weight(1.1f)) } else { photo(Modifier.weight(1.1f)); words(Modifier.weight(1f)) }
+    }
+}
+
+@Composable
+fun ShowroomScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -> Unit, addProperty: () -> Unit = {}, makeCatalogue: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val key = if (id == 0) "me" else id.toString()
     var d by remember { mutableStateOf(repo.session.peek("/showroom/$key")) }
     var error by remember { mutableStateOf("") }
-    var shelf by remember { mutableStateOf("") }
-    fun load() { scope.launch { online { repo.session.call("GET", "/showroom/$key") }.onSuccess { d = it; error = "" }.onFailure { if (d == null) error = friendly(it) } } }
+    fun load() { scope.launch { online { repo.session.open("GET", "/showroom/$key") }.onSuccess { d = it; error = "" }.onFailure { if (d == null) error = friendly(it) } } }
     LaunchedEffect(key) { load() }
     val j = d
+    StatusBar(darkBackground = j != null)
     if (j == null) { Column(Modifier.fillMaxSize().glassBackground().statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { BackTitle("Showroom", "", onBack); LoadState(error.isEmpty(), error, false, "") { error = ""; load() } }; return }
-    val ag = j.optJSONObject("agent") ?: JSONObject(); val st = j.optJSONObject("stats") ?: JSONObject()
+    val ag = j.optJSONObject("agent") ?: JSONObject(); val st = j.optJSONObject("stats") ?: JSONObject(); val self = j.optBoolean("self")
     val spot = j.optJSONObject("spotlight"); val sections = j.optJSONArray("sections").objects(); val closed = j.optJSONArray("closed").objects()
-    val a = acc("teal")
-    val shown = if (shelf.isEmpty()) sections else sections.filter { it.str("key") == shelf }
-    Box(Modifier.fillMaxSize().background(Color(0xFFFBFAF7))) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
-            item {
-                Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Brand.Deep, Brand.Forest))).statusBarsPadding().padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 22.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        GlassIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back", onBack, night = true)
-                        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Face(ag.str("logo").ifEmpty { ag.str("avatar") }, ag.str("name"), 68.dp)
-                            Column(Modifier.weight(1f)) {
-                                Text("SHOWROOM", color = Brand.Mint, fontSize = 11.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
-                                Text(ag.str("name") + if (ag.optBoolean("verified")) " ✓" else "", color = Color.White, fontFamily = Serif, fontWeight = FontWeight(SERIF_W), fontSize = 25.sp, lineHeight = 29.sp)
-                                Text(listOf(ag.str("badge").ifEmpty { ag.str("type") }, ag.str("city")).filter { it.isNotEmpty() }.joinToString(" · "), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
-                            }
-                        }
-                        Row(Modifier.padding(start = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("${st.optInt("active")}" to "listed", "${st.optInt("closed")}" to "let or sold", "${st.optInt("cities")}" to if (st.optInt("cities") == 1) "city" else "cities").forEach { (v, l) ->
-                                Column(Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 8.dp)) { Text(v, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp); Text(l, color = Color.White.copy(alpha = 0.8f), fontSize = 11.5.sp) }
-                            }
-                        }
-                        Row(Modifier.padding(start = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (j.optBoolean("self")) Button(makeCatalogue, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.Deep), shape = RoundedCornerShape(22.dp)) { Text("Make a catalogue", fontWeight = FontWeight.Bold) }
-                            if (ag.str("whatsapp").isNotEmpty()) Button({ whatsAppTo(ctx, ag.str("whatsapp"), "Hello ${ag.str("name")}, I saw your properties on Landlordspaces.") }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1FA855)), shape = RoundedCornerShape(22.dp)) { Text("WhatsApp") }
-                            if (ag.str("phone").isNotEmpty()) OutlinedButton({ dial(ctx, ag.str("phone")) }, border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.7f)), shape = RoundedCornerShape(22.dp)) { Text("Call", color = Color.White) }
-                            if (j.str("web").isNotEmpty()) IconButton({ shareText(ctx, ag.str("name") + " on Landlordspaces\n" + j.str("web")) }) { Icon(Icons.Outlined.Share, "Share", tint = Color.White) }
-                        }
-                    }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val share: () -> Unit = { shareText(ctx, ag.str("name") + " on Landlordspaces\n" + j.str("web")) }
+
+    val pages = ArrayList<Pair<String, @Composable () -> Unit>>()
+    fun page(k: String, body: @Composable () -> Unit) { pages.add(Pair(k, body)) }
+    // the letter
+    page("letter") {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Face(ag.str("logo").ifEmpty { ag.str("avatar") }, ag.str("name"), 60.dp)
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Text(ag.str("name"), fontFamily = Serif, fontWeight = FontWeight(SERIF_W), fontSize = 21.sp, lineHeight = 25.sp, color = MagInk, modifier = Modifier.weight(1f, false)); if (ag.optBoolean("verified")) Icon(Icons.Outlined.Verified, "Verified", Modifier.padding(start = 6.dp).size(18.dp), tint = Brand.Primary) }
+                    Text(listOf(ag.str("type"), ag.str("city")).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 13.sp, color = Glass.Text2)
                 }
             }
-            if (spot != null) item {
-                Column(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).clickable { openListing(spot.optInt("id")) }) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(1.3f).background(a.third)) {
+            if (j.str("about").isNotEmpty()) Text(j.str("about"), fontFamily = Serif, fontSize = 18.sp, lineHeight = 28.sp, color = Color(0xFF33433E))
+            val n = st.optInt("active"); val c = st.optInt("closed")
+            Text(listOf(if (n == 1) "1 property on the market" else "$n properties on the market", if (c > 0) "$c let or sold" else "").filter { it.isNotEmpty() }.joinToString(", "), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Brand.PrimaryDark)
+        }
+    }
+    if (sections.size > 1) page("contents") {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 6.dp)) {
+            sections.forEach { s ->
+                HorizontalDivider(color = Color(0xFFE3E0D7))
+                Row(Modifier.fillMaxWidth().clickable { val at = pages.indexOfFirst { it.first == "s-" + s.str("key") }; if (at >= 0) scope.launch { list.animateScrollToItem(at + 1) } }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(s.str("title"), fontFamily = Serif, fontSize = 19.sp, color = MagInk, modifier = Modifier.weight(1f)); Text(s.optInt("count").toString(), fontFamily = Serif, fontSize = 19.sp, color = Brand.Primary)
+                }
+            }
+            HorizontalDivider(color = Color(0xFFE3E0D7))
+        }
+    }
+    sections.forEach { s ->
+        val rows = s.optJSONArray("listings").objects(); val k = s.str("key"); val n = s.optInt("count")
+        page("s-$k") { MagHead(if (n == 1) "1 property" else "$n properties", s.str("title")) }
+        rows.forEachIndexed { i, l -> page("$k-" + l.optInt("id")) { if (i % 5 == 0) MagLead(l) { openListing(l.optInt("id")) } else MagRow(l, i % 2 == 0) { openListing(l.optInt("id")) } } }
+    }
+    if (closed.isNotEmpty()) page("closed") {
+        Column { MagHead("", "Recently let & sold"); LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(closed, key = { it.optInt("id") }) { l -> ShelfCard(l, acc("teal"), l.str("closed_text")) { } } } }
+    }
+    // the back cover
+    page("back") {
+        Column(Modifier.padding(top = 40.dp).fillMaxWidth().background(Brush.verticalGradient(listOf(Brand.Forest, Brand.Deep))).padding(horizontal = 20.dp, vertical = 34.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(if (self) (if (sections.isEmpty()) "Your first page is waiting" else "Share your showroom") else "Like what you see?", fontFamily = Serif, fontWeight = FontWeight(SERIF_W), fontSize = 28.sp, lineHeight = 33.sp, color = Color.White)
+            Text(if (self) (if (sections.isEmpty()) "Publish a property and it appears here by itself, with its photos and price." else "New listings appear by themselves. Closed ones move to the back.") else "Talk to " + ag.str("name") + " about any of these properties.", fontSize = 15.sp, lineHeight = 22.sp, color = Color(0xFFD9EFE9))
+            val light = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.Deep); val wide = Modifier.fillMaxWidth().height(52.dp)
+            if (self) {
+                Button(addProperty, wide, colors = light, shape = RoundedCornerShape(26.dp)) { Text("Add a property", fontWeight = FontWeight.Bold) }
+                if (sections.isNotEmpty()) OutlinedButton(makeCatalogue, wide, border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.7f)), shape = RoundedCornerShape(26.dp)) { Text("Make a catalogue for a client", color = Color.White) }
+                if (sections.isNotEmpty() && j.str("web").isNotEmpty()) OutlinedButton(share, wide, border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.7f)), shape = RoundedCornerShape(26.dp)) { Text("Share my showroom", color = Color.White) }
+            } else {
+                if (ag.str("whatsapp").isNotEmpty()) Button({ whatsAppTo(ctx, ag.str("whatsapp"), "Hello ${ag.str("name")}, I saw your properties on Landlordspaces.") }, wide, colors = light, shape = RoundedCornerShape(26.dp)) { Text("WhatsApp", fontWeight = FontWeight.Bold) }
+                if (ag.str("phone").isNotEmpty()) OutlinedButton({ dial(ctx, ag.str("phone")) }, wide, border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.7f)), shape = RoundedCornerShape(26.dp)) { Text("Call", color = Color.White) }
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Paper)) {
+        LazyColumn(Modifier.fillMaxSize(), state = list) {
+            item(key = "cover") {
+                Box(Modifier.fillMaxWidth().fillParentMaxHeight(if (spot != null) 0.9f else 0.55f).background(Brush.verticalGradient(listOf(Brand.Forest, Brand.Deep))).clickable(enabled = spot != null) { spot?.let { openListing(it.optInt("id")) } }) {
+                    if (spot != null) {
                         AsyncImage(img(spot.optJSONArray("gallery").strings().firstOrNull() ?: spot.str("cover")), spot.str("title"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        Text("SPOTLIGHT", Modifier.padding(12.dp).clip(RoundedCornerShape(10.dp)).background(Brand.Gold).padding(horizontal = 10.dp, vertical = 4.dp), color = Color.White, fontSize = 11.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0xB3071F1B), 0.34f to Color(0x26071F1B), 0.55f to Color(0x26071F1B), 1f to Color(0xF2071F1B))))
                     }
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text((spot.str("market_text") + " · " + spot.str("type_text")).uppercase(), fontSize = 11.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.Bold, color = a.first)
-                        Text(spot.str("title"), fontFamily = Serif, fontWeight = FontWeight(SERIF_W), fontSize = 22.sp, lineHeight = 27.sp, color = Brand.Ink)
-                        Text(spot.str("place"), color = Glass.Text2, fontSize = 13.5.sp)
-                        PriceLine(spot, a, 20)
-                        Facts(spot, a)
+                    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 58.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Showroom", fontFamily = Serif, fontWeight = FontWeight(SERIF_W), fontSize = 62.sp, lineHeight = 66.sp, letterSpacing = (-1.5).sp, color = Color.White, maxLines = 1)
+                        Text(issueLine(j.str("issue"), ag.str("city")), fontSize = 13.sp, color = Color.White.copy(alpha = 0.92f))
                     }
-                }
-            }
-            if (sections.size > 1) item { ChoiceRow(listOf("" to "Everything") + sections.map { it.str("key") to it.str("title") + " · " + it.optInt("count") }, shelf, { shelf = it }, Modifier.padding(horizontal = 16.dp)) }
-            if (sections.isEmpty()) item { Text("No published listings right now.", Modifier.padding(20.dp), color = Glass.Text2) }
-            shown.forEach { s ->
-                item(key = "h-" + s.str("key")) { Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 10.dp), verticalAlignment = Alignment.Bottom) { Text(s.str("title"), fontFamily = Serif, fontWeight = FontWeight(SERIF_W), fontSize = 22.sp, color = Brand.Ink, modifier = Modifier.weight(1f)); Text("${s.optInt("count")}", color = a.first, fontWeight = FontWeight.Bold) } }
-                item(key = "r-" + s.str("key")) {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(s.optJSONArray("listings").objects(), key = { it.optInt("id") }) { l -> ShelfCard(l, a, "") { openListing(l.optInt("id")) } }
+                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.width(44.dp).height(3.dp).background(Brand.Gold))
+                        Text(spot?.str("title") ?: ag.str("name"), fontFamily = Serif, fontWeight = FontWeight(SERIF_W), fontSize = 31.sp, lineHeight = 36.sp, color = Color.White, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        if (spot != null) Text(listOf(spot.str("place"), (spot.str("price_text") + " " + spot.str("period_text")).trim()).filter { it.isNotEmpty() }.joinToString("  ·  "), fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFD9EFE9))
+                        if (spot != null) Text("By " + ag.str("name"), fontSize = 13.5.sp, color = Color.White.copy(alpha = 0.85f))
                     }
                 }
             }
-            if (closed.isNotEmpty() && shelf.isEmpty()) {
-                item { Text("Recently let & sold", Modifier.padding(start = 16.dp, top = 24.dp, bottom = 10.dp), fontFamily = Serif, fontWeight = FontWeight(SERIF_W), fontSize = 20.sp, color = Brand.Ink) }
-                item { LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(closed, key = { it.optInt("id") }) { l -> ShelfCard(l, a, l.str("closed_text")) { } } } }
-            }
+            items(pages, key = { it.first }) { it.second() }
+            item(key = "end") { Spacer(Modifier.fillMaxWidth().background(Brand.Deep).navigationBarsPadding()) }
+        }
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            CoverIcon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", onBack)
+            if (j.str("web").isNotEmpty()) CoverIcon(Icons.Outlined.Share, "Share", share)
         }
     }
 }

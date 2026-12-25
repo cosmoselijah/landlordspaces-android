@@ -197,7 +197,20 @@ fun ServiceRequestScreen(repo: Repo, category0: String, mode0: String, onBack: (
     var lastBody by remember { mutableStateOf<JSONObject?>(null) }
     val idem = remember { java.util.UUID.randomUUID().toString().take(18) }
     LaunchedEffect(Unit) { online { repo.session.callSite("GET", "/api/services/categories") }.onSuccess { cats = it.optJSONArray("categories").objects() } }
-    fun gps() { gpsNote = "Finding you…"; oneFix(ctx) { p -> if (p != null) { point = p; gpsNote = "Location set" } else gpsNote = "We could not get your location. Type the city instead." } }
+    // v3.30.13: the address and town are filled in from the position; words typed by hand are never replaced
+    var autoAddr by rememberSaveable { mutableStateOf("") }
+    var autoCity by rememberSaveable { mutableStateOf("") }
+    fun fillHere(p: Pair<Double, Double>) { scope.launch {
+        gpsNote = "Finding the address…"
+        online { repo.session.open("GET", "/place/here?lat=" + p.first + "&lng=" + p.second) }.onSuccess { h ->
+            if (h.optBoolean("found")) {
+                if (h.str("address").isNotEmpty() && (address.isBlank() || address == autoAddr)) { address = h.str("address"); autoAddr = address }
+                if (h.str("city").isNotEmpty() && (city.isBlank() || city == autoCity)) { city = h.str("city"); autoCity = city }
+                gpsNote = "Address found. Change it if needed."
+            } else gpsNote = "Location set. Add the address or a landmark."
+        }.onFailure { gpsNote = "Location set. Add the address or a landmark." }
+    } }
+    fun gps() { gpsNote = "Finding you…"; oneFix(ctx) { p -> if (p != null) { point = p; fillHere(p) } else gpsNote = "We could not get your location. Type the city instead." } }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.any { it }) gps() else gpsNote = "Location is off. Type the city instead." }
     LaunchedEffect(Unit) { if (back == null && onSignIn == null) { if (LocationSync.granted(ctx)) gps() else ask.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)) } }
     // the live list: refreshed every 15 seconds while the screen is open

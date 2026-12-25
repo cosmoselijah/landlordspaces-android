@@ -147,6 +147,17 @@ private fun PinMap(lat: Double, lng: Double, zoom: Int, modifier: Modifier, onWe
 
 class PickedPin(val lat: Double, val lng: Double, val source: String, val accuracy: Double?)
 
+@Composable
+internal fun PlaceRow(r: JSONObject, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(if (r.str("source") == "map") Icons.Outlined.PinDrop else Icons.Outlined.Verified, null, Modifier.size(20.dp), tint = Brand.Primary)
+        Column(Modifier.weight(1f)) {
+            Text(r.str("main"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOf(when (r.str("source")) { "yours" -> "Your address"; "landlordspaces" -> "On Landlordspaces"; else -> "" }, r.str("secondary")).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 12.sp, color = Brand.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
 /** Full-screen pin placement: search an address, stand at the property, or move the map until the pin sits on the roof. */
 @Composable
 fun PinPicker(session: Session, startLat: Double?, startLng: Double?, hintAddress: String, onDone: (PickedPin?) -> Unit) {
@@ -165,6 +176,10 @@ fun PinPicker(session: Session, startLat: Double?, startLng: Double?, hintAddres
     var note by remember { mutableStateOf(if (startLat == null) "Move the map until the red pin sits on the property's roof, or use one of the buttons." else "") }
     var gpsBusy by remember { mutableStateOf(false) }
     var searching by remember { mutableStateOf(false) }
+    // v3.30.13: the first three matching places appear while typing: Landlordspaces addresses first, then the map
+    var typed by remember { mutableStateOf(false) }
+    var picks by remember { mutableIntStateOf(0) }
+    val sess = remember { java.util.UUID.randomUUID().toString() }
     val askLoc = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { }
     fun go(a: Double, b: Double, z: Int, r: Double?) { web?.evaluateJavascript("go($a,$b,$z,${r ?: 0})", null) }
     fun useGps() {
@@ -180,6 +195,40 @@ fun PinPicker(session: Session, startLat: Double?, startLng: Double?, hintAddres
             }.onFailure { gpsBusy = false; note = it.message ?: "No GPS reading." }
         }
     }
+    fun near() = "&lat=" + String.format(Locale.US, "%.2f", at.first) + "&lng=" + String.format(Locale.US, "%.2f", at.second) + "&st=" + sess
+    fun choose(x: JSONObject) {
+        typed = false; results = emptyList(); picks += 1; val mine = picks
+        fun place(la: Double, ln: Double, exact: Boolean) {
+            go(la, ln, if (exact) 18 else 16, null); at = Pair(la, ln); source = "search"; accuracy = null
+            note = if (x.str("source") == "yours") "This is the pin you saved for this address." else if (exact) "The pin is on " + x.str("main") + ". Move the map a little if the building is not exactly there." else "The pin is in the area of " + x.str("main") + ". Move the map until it sits on the building."
+        }
+        query = x.str("main") + (if (x.str("secondary").isNotEmpty()) ", " + x.str("secondary") else "")
+        if (!x.isNull("lat") && x.has("lat")) { place(x.optDouble("lat"), x.optDouble("lng"), x.optBoolean("exact", true)); return }
+        searching = true
+        scope.launch {
+            online { session.fresh("GET", "/place/resolve?id=" + java.net.URLEncoder.encode(x.str("place_id"), "UTF-8") + "&st=" + sess) }
+                .onSuccess { r -> searching = false; val p = r.optJSONObject("place"); if (mine == picks && p != null) place(p.optDouble("lat"), p.optDouble("lng"), true) }
+                .onFailure { searching = false; note = friendly(it) }
+        }
+    }
+    /** Search: moves the pin to the best match at once and leaves the other matches to tap. */
+    fun search() {
+        val q = query.trim(); if (q.length < 3 || searching) return
+        typed = false; searching = true; results = emptyList(); picks += 1; val mine = picks
+        scope.launch {
+            online { session.fresh("GET", "/place/suggest?full=1&q=" + java.net.URLEncoder.encode(q, "UTF-8") + near()) }.onSuccess { r ->
+                searching = false; if (mine != picks) return@onSuccess
+                val l = r.optJSONArray("items").objects()
+                if (l.isEmpty()) note = "Nothing found for that address. Check the spelling, or move the map to the property." else { choose(l[0]); results = l.drop(1) }
+            }.onFailure { searching = false; note = friendly(it) }
+        }
+    }
+    LaunchedEffect(query, typed) {
+        if (!typed) return@LaunchedEffect
+        val q = query.trim(); if (q.length < 3) { results = emptyList(); return@LaunchedEffect }
+        kotlinx.coroutines.delay(350)
+        online { session.fresh("GET", "/place/suggest?q=" + java.net.URLEncoder.encode(q, "UTF-8") + near()) }.onSuccess { if (typed) results = it.optJSONArray("items").objects() }
+    }
     // v3.30.6: the picker window now receives the system bar and keyboard sizes (decorFitsSystemWindows = false), so the
     // buttons always sit above the navigation bar and the keyboard instead of being cut off at the bottom.
     androidx.compose.ui.window.Dialog(onDismissRequest = { onDone(null) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -190,26 +239,14 @@ fun PinPicker(session: Session, startLat: Double?, startLng: Double?, hintAddres
                 Text("Place the map pin", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Brand.Ink, modifier = Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                LsField(query, { query = it }, "Search the address", Modifier.weight(1f), icon = Icons.Outlined.Search)
-                FilledIconButton({
-                    focus.clearFocus(); searching = true; results = emptyList()
-                    scope.launch {
-                        online { session.fresh("GET", "/geocode?q=" + java.net.URLEncoder.encode(query.trim(), "UTF-8")) }
-                            .onSuccess { searching = false; results = it.optJSONArray("results").objects(); if (results.isEmpty()) note = "Nothing found for that address. Move the map to the property instead." }
-                            .onFailure { searching = false; note = friendly(it) }
-                    }
+                LsField(query, { query = it.take(120); typed = true }, "Search the address or place", Modifier.weight(1f), icon = Icons.Outlined.Search)
+                FilledIconButton({ focus.clearFocus(); search()
                 }, enabled = query.trim().length >= 3 && !searching, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Brand.Primary)) {
                     if (searching) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp) else Icon(Icons.Outlined.Search, "Search", tint = Color.White)
                 }
             }
-            if (results.isNotEmpty()) LazyColumn(Modifier.fillMaxWidth().heightIn(max = 160.dp).padding(horizontal = 12.dp)) {
-                items(results) { r ->
-                    Text(r.str("label"), fontSize = 13.sp, color = Brand.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().clickable {
-                        focus.clearFocus()
-                        go(r.optDouble("lat"), r.optDouble("lng"), 18, null); at = Pair(r.optDouble("lat"), r.optDouble("lng")); source = "search"; accuracy = null; results = emptyList()
-                        note = "Search finds the street or area, not the building. Move the map until the pin sits on the actual roof."
-                    }.padding(vertical = 8.dp))
-                }
+            if (results.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF3FAF8))) {
+                results.take(3).forEach { r -> PlaceRow(r) { focus.clearFocus(); choose(r) } }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
                 PinMap(lat0, lng0, if (startLat != null) 19 else 15, Modifier.fillMaxSize(), { web = it }) { a, b, byApp ->

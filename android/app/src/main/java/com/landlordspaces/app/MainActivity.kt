@@ -265,6 +265,9 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
     var env by rememberSaveable { mutableStateOf(if (guest) Env.MARKET else Env.get(context)) }
     var dest by rememberSaveable { mutableStateOf(if (guest) Guest.openTab else Env.lastDest(context, Env.get(context)) ?: homeOf(Env.get(context))) }
     if (destsOf(env).none { it.key == dest }) dest = homeOf(env)
+    var propBonus by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (!guest) online { session.call("GET", "/property-bonus") }.onSuccess { propBonus = it.optBoolean("visible") || it.optBoolean("manager") } }
+    var hub by rememberSaveable { mutableStateOf(true) }
     val stack = remember { mutableStateListOf<Screen>().also { l -> if (guest) l.addAll(Guest.open) } }
     var bMarket by remember { mutableStateOf("") }
     var reserveHint by remember { mutableStateOf(false) } // v3.30.0: Fund escrow → Reservation deposit
@@ -314,7 +317,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         if (guest) return
         Env.set(context, e); Env.setLastDest(context, e, d)
     }
-    fun pick(d: String) { go(env, d) }
+    fun pick(d: String) { if (d == "home") hub = true; go(env, d) } // the Home tab is the member's dashboard
     fun switchEnv(e: String) { go(e, Env.lastDest(context, e) ?: homeOf(e)) }
     val openListing: (Int) -> Unit = { push(ListingScreen(it.toString())) }
     // Pages that have a native screen open natively; every other website page opens inside the signed-in web view.
@@ -332,7 +335,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         // v3.30.12: homepage links. Search addresses open the app's own search with the same place, type, price and order.
         if (guest && (q0 == "/login" || q0 == "/register")) { val nx = Uri.parse("https://x$p").getQueryParameter("next"); if (nx != null && nx.startsWith("/") && !nx.startsWith("//")) Guest.path = nx; signIn(); return true }
         if (p.startsWith("person:")) { p.removePrefix("person:").toIntOrNull()?.let { push(PersonRoute(it)) }; return true }
-        if (q0 == "/") { go(Env.MARKET, "home"); return true }
+        if (q0 == "/") { hub = false; go(Env.MARKET, "home"); return true }
         if (q0 in listOf("/search", "/for-rent", "/for-sale", "/find-property") && p != "/search?view=map" && !p.startsWith("/search?view=map&")) {
             val u = Uri.parse("https://x$p"); fun g(k: String) = u.getQueryParameter(k)?.trim() ?: ""
             bMarket = if (q0 == "/for-rent") "rent" else if (q0 == "/for-sale") "sell" else when (g("market")) { "rent" -> "rent"; "sell", "sale", "buy" -> "sell"; else -> "" }
@@ -351,7 +354,8 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         }
         when {
             // v3.30.11: every remaining money, saved, viewing, profile and security address has its own screen
-            q0 == "/account" || q0 == "/account/dashboard" -> go(Env.WORK, "overview")
+            q0 == "/account" || q0 == "/account/dashboard" -> { hub = true; go(Env.MARKET, "home") }
+            q0 == "/account/property-bonus" || p == "app:property-bonus" -> push(PropertyBonusRoute) // v3.30.13
             q0 == "/account/wallet/withdraw" && t == "Bank accounts" -> push(BanksRoute)
             q0 == "/account/wallet" || q0 == "/wallet" || q0 == "/account/payments" || q0.startsWith("/account/wallet/add") || q0 == "/account/wallet/transactions" || q0 == "/account/wallet/withdraw" -> push(WalletRoute)
             q0 == "/account/rent-vault" || q0 == "/account/rent-finance" || q0 == "/account/maintenance-fund" -> push(RentSavingsRoute)
@@ -460,6 +464,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             path.startsWith("/account/earnings") -> push(EarningsRoute)
             path.startsWith("/account/bonus") -> push(ClickBonusRoute)
             path.startsWith("/account/quick-earn") -> push(QuickEarnRoute)
+            path == "/account/property-bonus" -> push(PropertyBonusRoute)
             path.startsWith("/support/t/") && seg.size >= 3 -> push(SupportTicketRoute(seg[2]))
             path == "/support" || path.startsWith("/support/new") -> push(SupportTicketsRoute)
             path == "/help" -> push(HelpCenterRoute)
@@ -507,7 +512,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         Guest.justIn = false
         val a = Guest.after; val tb = Guest.tab; val pt = Guest.path; Guest.forget()
         if (link.value != null || SvcDraft.live) return@LaunchedEffect
-        if (tb != null) go(tb.first, tb.second) else if (a != null || pt != null) go(Env.MARKET, "home") else go(Env.WORK, "overview")
+        if (tb != null) go(tb.first, tb.second) else { hub = true; go(Env.MARKET, "home") }
         if (a != null) push(a) else if (pt != null) openWeb("Landlordspaces", pt)
     }
     LaunchedEffect(Unit) { if (guest) return@LaunchedEffect; if (Social.needsDetails) { Social.needsDetails = false; push(PageRoute("Complete your account", "/complete-registration")) } }
@@ -558,6 +563,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
     val openAccount: () -> Unit = { pick("profile") }
     val openMessages: () -> Unit = { go(Env.WORK, "messages") }
 
+    BackHandler(enabled = stack.isEmpty() && !guest && dest == "home" && !hub) { hub = true }
     BackHandler(enabled = stack.isNotEmpty()) { pop() }
     BackHandler(enabled = stack.isEmpty() && dest != homeOf(env)) { pick(homeOf(env)) }
 
@@ -566,6 +572,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
     val fullSide = size == WidthClass.Expanded
     val paneHinge = if (fullSide) null else hinge
     val sideLinks = listOf(
+        SideLink(Icons.Outlined.Home, "Landlordspaces homepage") { hub = false; go(Env.MARKET, "home") },
         SideLink(Icons.Outlined.Groups, "Tenants") { push(TenantsRoute) },
         SideLink(Icons.Outlined.Handshake, "Connect (Services)") { openWeb("Landlordspaces Connect", "/connect") },
         SideLink(Icons.Outlined.Shield, "Deals & Deposits") { push(DealsRoute) },
@@ -593,7 +600,13 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             Box(Modifier.weight(1f).fillMaxWidth().then(inner)) {
                 when (dest) {
                     // v3.30.12: the website's homepage, top to bottom without its footer; open to everyone
-                    "home" -> HomeFull(repo, size != WidthClass.Compact, { u, t -> openWeb(t, u) }, openListing, { signIn("") }, if (guest) null else ({ go(Env.WORK, "overview") }), { push(NotificationsRoute) })
+                    // v3.30.13: members have their main dashboard (hub) and the website's homepage; visitors have the homepage.
+                    "home" -> if (hub && !guest) MarketHome(repo, size != WidthClass.Compact, paneHinge, "hub", { if (it == Env.MARKET) hub = false else switchEnv(it) }, openListing, openBrowse, openWeb, { push(NotificationsRoute) }, openMessages, { pick("map") }, { push(WalletRoute) },
+                        { push(DealsRoute) }, { push(NewListingRoute("sell")) }, { go(Env.MARKET, "profile") },
+                        openFilters = { bFilters = true; openBrowse("", "", "") }, openSavings = { push(RentSavingsRoute) }, openConnect = { push(ConnectRoute) },
+                        openWanted = { push(WantedRoute) }, openMortgage = { push(MortgageRoute(0.0, "")) },
+                        openPerson = { push(PersonRoute(it)) }, openGuide = { push(GuideRoute(it)) }, openSaved = { pick("saved") })
+                        else HomeFull(repo, size != WidthClass.Compact, { u, t -> openWeb(t, u) }, openListing, { signIn("") }, if (guest) null else ({ hub = true }), { push(NotificationsRoute) })
                     "search" -> Box(Modifier.fillMaxSize()) {
                         key(bMarket, bCat, bQuery, bCity, bMin, bMax, bSort) { SearchGlass(repo, size != WidthClass.Compact, paneHinge, bMarket, bCat, bQuery, openListing, bFilters, { bFilters = false }, openWeb, { push(PersonRoute(it)) }, { pick("map") }, bCity, bMin, bMax, bSort) }
                         if (reserveHint) ReserveHintBanner(bMarket, { bMarket = if (bMarket == "sell") "rent" else "sell" }, { reserveHint = false }, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
@@ -602,7 +615,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                     "saved" -> SavedGlass(repo, size != WidthClass.Compact, openListing, { pick("search") })
                     "overview" -> WorkHome(repo, size != WidthClass.Compact, paneHinge, env, { switchEnv(it) }, openListing, { pick("properties") }, { push(WalletRoute) }, { pick("messages") }, { push(NotificationsRoute) }, openWeb)
                     "properties" -> ListScreen(session, repo, openWeb, { pick("overview") }, { push(NotificationsRoute) }, { push(AiRoute) }, openAccount, { pick("overview") })
-                    "money" -> MoneyHome({ push(it) }, openWeb) // v3.30.11: a simple icon grid; the Wallet icon opens the full wallet
+                    "money" -> MoneyHome({ push(it) }, openWeb, propBonus) // v3.30.11: a simple icon grid; the Wallet icon opens the full wallet
                     "messages" -> MessagesGlass(repo, size != WidthClass.Compact) { push(ChatRoute(it)) }
                     else -> ProfileGlass(repo, size != WidthClass.Compact, paneHinge, openWeb, { push(ProfileRoute) }, { push(SecurityRoute) }, { push(HelpRoute) }, { push(AiRoute) },
                         { go(Env.MARKET, "saved") }, { push(NotificationsRoute) }, { push(WalletRoute) },
@@ -685,6 +698,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                 is PersonRoute -> PersonScreen(repo, s.id, { pop() }, openListing, { push(ShowroomRoute(s.id)) }) { push(ChatRoute(it)) }
                 is GuideRoute -> GuideScreen(repo, s.slug, { pop() })
                 ReferralRoute -> ReferralScreen(repo, { pop() })
+                PropertyBonusRoute -> PropertyBonusScreen(repo, { pop() }, openListingKey = { push(ListingScreen(it)) }, addProperty = { push(NewListingRoute("sell")) }, verify = { push(DocsRoute(it)) }, withdraw = { push(ReferralRoute) })
                 StorageRoute -> StorageScreen(repo, { pop() })
                 EmailVerifyRoute -> EmailVerifyScreen(repo.session, { pop() }, { pop() })
                 IntroRoute -> Onboarding { pop() } // v3.19.0: replay from Profile
@@ -693,7 +707,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                 CataloguesRoute -> CataloguesScreen(repo, { pop() }, { push(CatalogueRoute(it)) }, { push(CatalogueEditRoute(0)) }, { push(ShowroomRoute(0)) })
                 is CatalogueEditRoute -> CatalogueEditScreen(repo, s.id, { pop() }) { nid -> pop(); if (s.id > 0 && stack.lastOrNull() == CatalogueRoute(s.id)) pop(); push(CatalogueRoute(nid)) }
                 is CatalogueRoute -> CatalogueScreen(repo, s.id, { pop() }, { push(CatalogueEditRoute(s.id)) }, openListing)
-                is ShowroomRoute -> ShowroomScreen(repo, s.id, { pop() }, openListing, { push(CatalogueEditRoute(0)) })
+                is ShowroomRoute -> ShowroomScreen(repo, s.id, { pop() }, openListing, { push(NewListingRoute("sell")) }) { push(CatalogueEditRoute(0)) }
                 VerificationRoute -> VerificationScreen(repo, { pop() }, { push(VerifyApplyRoute) }, { push(ProfileRoute) })
                 VerifyApplyRoute -> VerifyApplyScreen(repo, { pop() }, { pop() })
                 CommunityRoute -> CommunityScreen(repo, { pop() }, { push(TopicRoute(it)) }, { push(AskRoute(it)) }, { push(EventsRoute) }, { push(EventRoute(it)) }, { push(MyCommunityRoute) })

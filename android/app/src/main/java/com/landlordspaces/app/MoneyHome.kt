@@ -53,7 +53,7 @@ data object WalletRoute : Screen
 private class MoneyTool(val label: String, val icon: ImageVector, val go: () -> Unit)
 
 @Composable
-fun MoneyHome(push: (Screen) -> Unit, page: (String, String) -> Unit) {
+fun MoneyHome(push: (Screen) -> Unit, page: (String, String) -> Unit, bonus: Boolean = false) {
     StatusBar(darkBackground = false)
     val pay = listOf(
         MoneyTool("Escrow", Icons.Outlined.Shield) { push(EscrowRoute) },
@@ -67,7 +67,7 @@ fun MoneyHome(push: (Screen) -> Unit, page: (String, String) -> Unit) {
         MoneyTool("Quick Earn", Icons.Outlined.Bolt) { push(QuickEarnRoute) },
         MoneyTool("Referral", Icons.Outlined.CardGiftcard) { push(ReferralRoute) },
         MoneyTool("View bonus", Icons.Outlined.TouchApp) { push(ClickBonusRoute) },
-    )
+    ) + (if (bonus) listOf(MoneyTool("Property bonus", Icons.Outlined.AddHome) { push(PropertyBonusRoute) }) else emptyList())
     val bank = listOf(
         MoneyTool("Bank accounts", Icons.Outlined.AccountBalance) { push(BanksRoute) },
         MoneyTool("Statements", Icons.AutoMirrored.Outlined.ReceiptLong) { push(StatementsRoute) },

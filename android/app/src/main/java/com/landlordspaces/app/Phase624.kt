@@ -294,9 +294,11 @@ fun EarningsOverviewScreen(repo: Repo, onBack: () -> Unit, open: (Screen) -> Uni
         Text("By kind", fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
         x.optJSONArray("parts").objects().forEach { p -> Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
             Text(p.str("label"), Modifier.weight(1f), color = Brand.Ink, fontSize = 14.sp); Text(money2(p.optDouble("total"), cur), fontWeight = FontWeight.SemiBold, color = Brand.Ink, fontSize = 14.sp) } }
+        var bonus by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { online { repo.session.fresh("GET", "/property-bonus") }.onSuccess { bonus = it.optBoolean("visible") || it.optBoolean("manager") } }
         Text("Earnings go straight to your wallet's Available balance.", color = Brand.Muted, fontSize = 12.5.sp)
         Text("Ways to earn", fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
-        listOf(Triple(Icons.Outlined.CardGiftcard, "Referral programme", ReferralRoute as Screen), Triple(Icons.Outlined.Bolt, "Quick Earn", QuickEarnRoute), Triple(Icons.Outlined.AdsClick, "Click bonuses", ClickBonusRoute)).forEach { (ic, t, r) ->
+        listOf(Triple(Icons.Outlined.CardGiftcard, "Referral programme", ReferralRoute as Screen), Triple(Icons.Outlined.Bolt, "Quick Earn", QuickEarnRoute), Triple(Icons.Outlined.AdsClick, "Click bonuses", ClickBonusRoute)).plus(if (bonus) listOf(Triple(Icons.Outlined.AddHome, "Property bonus", PropertyBonusRoute as Screen)) else emptyList()).forEach { (ic, t, r) ->
             Card621(Modifier.clickable { open(r) }) { Row(verticalAlignment = Alignment.CenterVertically) { Icon(ic, null, tint = Brand.Primary); Text("  $t", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = Brand.Ink); Icon(Icons.Outlined.ChevronRight, null, tint = Brand.Muted) } }
         }
     }
