@@ -106,9 +106,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         PhoneStorage.install(this) // the app's photo store on the phone (v3.14.0)
         LocationContext.load(this)
         pendingLink.value = if (savedInstanceState == null) linkPath(intent) else null // a turned screen must not open the same link again
-        setContent { LsTheme { App(session, pendingLink) } }
+        setContent { LsTheme { App(session, pendingLink, opened) } }
     }
 
+    /** Goes up each time the app's icon is tapped while the app is already running, so the welcome page comes first again (v3.30.17). */
+    private val opened = mutableIntStateOf(0)
     private var appSession: Session? = null
     /** Each time the app comes to the front: one location reading (never in the background), shared by every screen. */
     override fun onStart() {
@@ -126,7 +128,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        linkPath(intent)?.let { pendingLink.value = it }
+        val path = linkPath(intent)
+        if (path != null) pendingLink.value = path
+        else if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) opened.intValue++ // the icon; not coming back from the camera, a payment page or another app
+    }
+
+    /** Closed with Back: the next start begins at the welcome page, even if Android kept the app in memory. */
+    override fun onDestroy() {
+        if (isFinishing) Launch.welcomed = false
+        super.onDestroy()
     }
 
     private fun linkPath(i: Intent?): String? {
@@ -146,8 +156,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 }
 
+/** What follows the welcome page: a member's own pages (behind the fingerprint when it is on), otherwise the open homepage, with the short introduction once. */
+private fun startPhase(c: android.content.Context, s: Session, hasLink: Boolean): String =
+    if (s.signedIn()) (if (s.bio && !Launch.signedIn && Bio.available(c)) "bio" else "main") else if (hasLink || OnboardingSeen.done(c)) "browse" else "intro"
+
 @Composable
-fun App(session: Session, link: MutableState<String?>) {
+fun App(session: Session, link: MutableState<String?>, opened: androidx.compose.runtime.MutableIntState = remember { mutableIntStateOf(0) }) {
     val context = LocalContext.current
     // A sign-in that was not marked "Keep me signed in" ends when the app is started again from scratch.
     remember {
@@ -155,8 +169,13 @@ fun App(session: Session, link: MutableState<String?>) {
         0
     }
     var phase by remember {
-        mutableStateOf(if (session.signedIn()) (if (session.bio && !Launch.signedIn && Bio.available(context)) "bio" else "main") else if (link.value != null) "browse" else if (!Launch.welcomed) "welcome" else if (OnboardingSeen.done(context)) "browse" else "intro") // v3.19.0: the introduction is shown once
+        // v3.30.17: the welcome page is the first screen every time the app is opened, for members too. Only a tapped link or alert, or coming back from Google or Facebook, goes straight to its page.
+        mutableStateOf(if (link.value == null && Social.pending.value == null && !Launch.welcomed) "welcome" else { Launch.welcomed = true; startPhase(context, session, link.value != null) })
     }
+    // The icon was tapped while the app was open: the welcome page is laid over what was there, and Continue returns to exactly that place.
+    var seen by remember { mutableIntStateOf(opened.intValue) }
+    val cover = opened.intValue > seen && phase in listOf("main", "browse", "bio")
+    if (opened.intValue > seen && !cover) seen = opened.intValue
     // v3.30.12: browsing needs no account. The homepage, search, map and property pages are open; anything personal asks for sign-in and then continues.
     // The opening film plays once, on the first start after installing. Every later start opens straight away.
     var film by remember { mutableStateOf(!Launch.played && !reducedMotion(context) && !context.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).getBoolean("film_seen_v2", false)) }
@@ -192,11 +211,13 @@ fun App(session: Session, link: MutableState<String?>) {
     // Warm the first screen's data while the opening film plays, so the app is ready the moment it ends.
     LaunchedEffect(Unit) { online { Repo(session).listings("", "", "", "", "", 1) } }
     Box(Modifier.fillMaxSize()) {
-        when (phase) {
+        when (if (cover && phase == "bio") "covered" else phase) {
+            "covered" -> Box(Modifier.fillMaxSize().background(Color(0xFF052B27))) // the fingerprint is asked for after the welcome page
             "welcome" -> { val sc by Social.pending.collectAsState()
                 fun leave(to: String) { Launch.welcomed = true; phase = to }
-                LaunchedEffect(sc, link.value) { if (sc != null) leave("auth") else if (link.value != null) leave("browse") }
-                WelcomeScreen(onStart = { leave(if (OnboardingSeen.done(context)) "browse" else "intro") }, onSignIn = { leave("auth") }) }
+                val member = session.signedIn()
+                LaunchedEffect(sc, link.value) { if (sc != null) leave("auth") else if (link.value != null) leave(startPhase(context, session, true)) }
+                WelcomeScreen(onStart = { leave(startPhase(context, session, false)) }, onSignIn = { leave("auth") }, member = member, name = if (member) session.name.trim().substringBefore(" ") else "") }
             "intro" -> { val sc by Social.pending.collectAsState(); if (sc != null) phase = "auth"; Onboarding { phase = "browse" } }
             "bio" -> BiometricGate(onUnlocked = { Launch.signedIn = true; phase = "main" }, onPassword = { phase = "auth" })
             "browse" -> { val sc by Social.pending.collectAsState(); if (sc != null) phase = "auth"
@@ -214,6 +235,13 @@ fun App(session: Session, link: MutableState<String?>) {
         if (phase == "main") {
             LaunchedEffect(Unit) { val first = AppUpdate.justSignedIn; AppUpdate.justSignedIn = false; AppUpdate.check(context, ignorePause = first) }
             AppUpdateHost()
+        }
+        if (cover) {
+            val member = session.signedIn()
+            BackHandler { (context.findFragmentActivity())?.moveTaskToBack(true) }
+            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
+                WelcomeScreen(onStart = { seen = opened.intValue }, onSignIn = { seen = opened.intValue; phase = "auth" }, member = member, name = if (member) session.name.trim().substringBefore(" ") else "")
+            }
         }
         if (film) IntroFilm { film = false; Launch.played = true; context.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).edit().putBoolean("film_seen_v2", true).apply() }
     }

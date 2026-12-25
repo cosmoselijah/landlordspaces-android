@@ -40,6 +40,7 @@ class ScreenShots {
     @Test @Config(sdk = [34], qualifiers = "w412dp-h5600dp-hdpi") fun homeLong() = shotHome("home_long", false)
     @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi") fun homeSmall() = shotHome("home_small", false)
     // v3.30.15: welcome page, and My Workspace without the wallet card
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi") fun welcomeMember() { rule.setContent { LsTheme { WelcomeScreen({}, {}, still = true, season = true, member = true, name = "Elijah") } }; rule.waitForIdle(); rule.onRoot().captureRoboImage("build/shots/welcome_member.png") }
     private fun welcome(name: String) { rule.setContent { LsTheme { WelcomeScreen({}, {}, still = true, season = true) } }; rule.waitForIdle(); rule.onRoot().captureRoboImage("build/shots/$name.png") }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun welcomePage() = welcome("welcome")
     @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi") fun welcomeSmall() = welcome("welcome_small")

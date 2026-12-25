@@ -38,10 +38,10 @@ import androidx.lifecycle.LifecycleEventObserver
 /** The Christmas scene is shown from 1 December to 10 January; the rest of the year the same page stands on a photo. */
 internal fun festive(c: java.util.Calendar = java.util.Calendar.getInstance()): Boolean { val m = c.get(java.util.Calendar.MONTH); return m == 11 || (m == 0 && c.get(java.util.Calendar.DAY_OF_MONTH) <= 10) }
 
-/** v3.30.15: the first page for people who are not signed in. A short silent scene plays full screen, over and over: a home is built, its windows
+/** v3.30.15: the first page. v3.30.17: shown every time the app is opened; members get one Continue button. A short silent scene plays full screen, over and over: a home is built, its windows
  *  light up and a tree grows beside it. It is a file inside the app, so it needs no internet. */
 @Composable
-fun WelcomeScreen(onStart: () -> Unit, onSignIn: () -> Unit, still: Boolean = false, season: Boolean = festive()) {
+fun WelcomeScreen(onStart: () -> Unit, onSignIn: () -> Unit, still: Boolean = false, season: Boolean = festive(), member: Boolean = false, name: String = "") {
     StatusBar(darkBackground = true)
     val ctx = LocalContext.current
     val calm = still || remember { reducedMotion(ctx) }
@@ -58,10 +58,10 @@ fun WelcomeScreen(onStart: () -> Unit, onSignIn: () -> Unit, still: Boolean = fa
             Spacer(Modifier.weight(1f))
             Column(Modifier.widthIn(max = 460.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val sh = RoundedCornerShape(14.dp)
-                Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(sh).background(Brush.horizontalGradient(listOf(Color(0xFF0F766E), Color(0xFF14937F)))).border(1.dp, Color(0x80F5C74A), sh).clickable(role = Role.Button) { onStart() }, contentAlignment = Alignment.Center) { Text("Get started", color = Color.White, fontSize = 16.5.sp, fontWeight = FontWeight.Bold) }
-                Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(sh).background(Color.White).clickable(role = Role.Button) { onSignIn() }, contentAlignment = Alignment.Center) { Text("Sign in", color = Brand.PrimaryDark, fontSize = 16.5.sp, fontWeight = FontWeight.Bold) }
+                Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(sh).background(Brush.horizontalGradient(listOf(Color(0xFF0F766E), Color(0xFF14937F)))).border(1.dp, Color(0x80F5C74A), sh).clickable(role = Role.Button) { onStart() }, contentAlignment = Alignment.Center) { Text(if (member) "Continue" else "Get started", color = Color.White, fontSize = 16.5.sp, fontWeight = FontWeight.Bold) }
+                if (!member) Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(sh).background(Color.White).clickable(role = Role.Button) { onSignIn() }, contentAlignment = Alignment.Center) { Text("Sign in", color = Brand.PrimaryDark, fontSize = 16.5.sp, fontWeight = FontWeight.Bold) }
             }
-            Text("No account is needed to look around", color = Color(0xFFB9DCD6), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp, bottom = 14.dp))
+            Text(if (!member) "No account is needed to look around" else if (name.isEmpty()) "Welcome back" else "Welcome back, $name", color = Color(0xFFB9DCD6), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp, bottom = 14.dp))
         }
     }
 }
