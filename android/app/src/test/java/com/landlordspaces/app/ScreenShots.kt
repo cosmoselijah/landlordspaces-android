@@ -310,7 +310,7 @@ class ScreenShots {
     }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h320dp-xhdpi") fun galleryMoves() {
         val shots = listOf(Shot660("", true), Shot660("", false), Shot660("", false)); var page = -1; rule.mainClock.autoAdvance = false
-        rule.setContent { LsTheme { val p = androidx.compose.foundation.pager.rememberPagerState { shots.size }; page = p.currentPage; androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { MovingGallery(shots, p, "Flat") {} } } }
+        rule.setContent { LsTheme { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) { val p = androidx.compose.foundation.pager.rememberPagerState { shots.size }; page = p.currentPage; androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { MovingGallery(shots, p, "Flat") {} } } } }
         settle(1000); rule.onRoot().captureRoboImage("build/shots/gallery_moves.png")
     }
     @Test @Config(sdk = [34]) fun photosSlide() {

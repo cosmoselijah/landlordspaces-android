@@ -73,7 +73,7 @@ internal fun NetFilm(url: String, playing: Boolean, sound: Boolean, loop: Boolea
     val a by animateFloatAsState(if (ready) 1f else 0f, tween(400), label = "film660")
     LaunchedEffect(playing, sound, ready) { if (ready) runCatching { held[0]?.let { p -> val v = if (sound) 1f else 0f; p.setVolume(v, v); if (playing) p.start() else if (p.isPlaying) p.pause() } } }
     DisposableEffect(url) { onDispose { runCatching { held[0]?.release() }; held[0] = null } }
-    if (bad) return
+    if (bad || androidx.compose.ui.platform.LocalInspectionMode.current) return // previews and screenshot tests have no video surface
     key(url) {
         AndroidView(modifier = modifier.alpha(a), factory = { c ->
             TextureView(c).apply {
