@@ -35,12 +35,18 @@ jobs:
           "Installed: $exe"
           "Start menu: $(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Landlordspaces.lnk")"
           Get-Process Landlordspaces -ErrorAction SilentlyContinue | Stop-Process -Force
+          # location is off on build machines: switch it on so the app's reading of it is really tested
+          foreach ($k in 'HKLM:','HKCU:') { foreach ($n in '','\NonPackaged') { $q = "$k\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location$n"; New-Item -Force $q | Out-Null; Set-ItemProperty $q Value Allow } }
+          Set-Service lfsvc -StartupType Manual -ErrorAction SilentlyContinue; Start-Service lfsvc -ErrorAction SilentlyContinue; "Location service: $((Get-Service lfsvc -ErrorAction SilentlyContinue).Status)"
           $env:LS_SMOKE = $s
           $p = Start-Process -PassThru $exe
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'The app did not finish its check' }
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); throw 'The app did not finish its check' }
           $j = Get-Content "$s\result.json" -Raw; $j
           $r = $j | ConvertFrom-Json
           if ($r.error -or -not $r.bridge -or $r.node -ne 'undefined' -or $r.url -notlike 'https://landlordspaces.com/*' -or $r.ua -notmatch 'LandlordspaceDesktop/\d') { throw 'The app did not open the site correctly' }
+          if ($r.locBefore -ne 'prompt' -or $r.locAfter -ne 'granted') { throw 'The location permission is not reported correctly' }
+          if (-not ($r.windows.ok -or $r.windows.off -or $r.windows.why)) { throw 'Windows location was not asked' }
+          if ($r.windows.ok -and -not $r.page.lat) { throw 'The page did not get the position' }
           # the same silent install the app uses to update itself: it must put the app back and open it again
           Remove-Item Env:LS_SMOKE
           Start-Process -Wait dist\Landlordspaces-Setup.exe -ArgumentList '--updated','/S','--force-run'; Start-Sleep 12
