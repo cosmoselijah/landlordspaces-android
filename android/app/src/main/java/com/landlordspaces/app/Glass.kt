@@ -208,7 +208,8 @@ private fun NavItem(d: NavDest, on: Boolean, badge: Int, modifier: Modifier, onC
                 Text(if (badge > 99) "99+" else "$badge", fontSize = 9.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 3.dp))
             }
         }
-        Text(d.label, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Medium, color = if (on) Brand.Primary else Color(0xFF59647A), maxLines = 1, softWrap = false,
+        val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f); val k = minOf(fs, 1.08f) / fs // very large phone text must not push the names into each other
+        Text(d.label, fontSize = 11.sp * k, lineHeight = 13.sp * k, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Medium, color = if (on) Brand.Primary else Color(0xFF59647A), maxLines = 1, softWrap = false,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp))
     }
 }

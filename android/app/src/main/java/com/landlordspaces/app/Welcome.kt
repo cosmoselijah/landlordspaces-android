@@ -54,7 +54,7 @@ fun WelcomeScreen(onStart: () -> Unit, onSignIn: () -> Unit, still: Boolean = fa
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(26.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { LsLogo(44.dp, true); LsWordmark(27.sp, Color.White) }
-            Text("Find, rent, buy and manage homes", color = Color(0xFFCDEDE6), fontSize = 14.5.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+            if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 720) Text("Find, rent, buy and manage homes", color = Color(0xFFCDEDE6), fontSize = 14.5.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
             Spacer(Modifier.weight(1f))
             Column(Modifier.widthIn(max = 460.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val sh = RoundedCornerShape(14.dp)

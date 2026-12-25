@@ -109,7 +109,7 @@ private fun Kpi(icon: ImageVector, value: String, label: String, modifier: Modif
         Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(Brand.MintSoft), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(18.dp), tint = tone) }
         Column(Modifier.weight(1f)) {
             Text(value, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.ExtraBold, color = Glass.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(label, fontSize = 11.5.sp, lineHeight = 14.sp, color = Glass.Text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, fontSize = 11.5.sp, lineHeight = 14.sp, color = Glass.Text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -268,7 +268,7 @@ fun WorkHome(
             (qs + fill).take(6).map { t -> Triple(toolIcon(t.str("key")), t.str("label")) { open(t.str("label"), t.str("app"), t.str("href")) } } +
             listOf(Triple(Icons.Outlined.Apps, "More tools") { moreOpen = true })
         SolidPanel(Modifier.fillMaxWidth(), 6.dp) {
-            Text("Quick actions", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Brand.Ink, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+            Text("Quick actions", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Brand.Ink, modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 2.dp))
             tiles.chunked(4).forEach { row -> Row(Modifier.fillMaxWidth()) {
                 row.forEach { (ic, l, go) -> IconTool(ic, l, go, Modifier.weight(1f), strong = l == "Wallet") }
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -307,9 +307,9 @@ fun WorkHome(
             RefreshBox(false, { load() }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = navSpace()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item { GlassEnvSwitch(env, onEnv, Modifier.fillMaxWidth()) }
                 item { modes() }
-                item { errorBox() }
+                if (error.isNotEmpty()) item { errorBox() }
                 item { quick() } // v3.30.15: quick actions first, Wallet leading them
-                item { actions() }
+                if (B?.optJSONArray("actions").objects().isNotEmpty()) item { actions() }
                 item { kpis() }
                 if (mode == "landlord") item { portfolio() }
             } }
