@@ -325,7 +325,7 @@ fun ExploreMapScreen(repo: Repo, wide: Boolean, openListing: (Int) -> Unit) {
                     }
                 }
                 if (!wide && rows.isNotEmpty()) {
-                    LazyRow(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 12.dp), state = strip, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyRow(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = LocalNavPad.current + 12.dp), state = strip, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(rows, key = { it.id }) { l -> MapPropertyRow(l, l.id == selected, { if (l.id == selected) openListing(l.id) else pick(l.id, true) }, Modifier.width(300.dp)) }
                     }
                 }

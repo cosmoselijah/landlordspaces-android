@@ -74,7 +74,7 @@ fun MoneyHome(push: (Screen) -> Unit, page: (String, String) -> Unit, bonus: Boo
         MoneyTool("Statements", Icons.AutoMirrored.Outlined.ReceiptLong) { push(StatementsRoute) },
         MoneyTool("Disputes", Icons.Outlined.Gavel) { push(DisputesRoute) },
     )
-    Column(Modifier.fillMaxSize().background(Brand.Bg).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(Modifier.fillMaxSize().background(Brand.Bg).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 12.dp, bottom = navSpace()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text("Money", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFF063B34), Color(0xFF0F766E)))).clickable(onClickLabel = "Open wallet") { push(WalletRoute) }.padding(18.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {

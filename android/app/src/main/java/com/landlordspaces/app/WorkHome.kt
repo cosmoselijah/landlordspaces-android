@@ -105,10 +105,12 @@ import java.util.Locale
 
 @Composable
 private fun Kpi(icon: ImageVector, value: String, label: String, modifier: Modifier, tone: Color = Glass.Mint) {
-    Column(modifier.glass().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Icon(icon, null, Modifier.size(18.dp), tint = tone)
-        Text(value, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Glass.Text, maxLines = 1)
-        Text(label, fontSize = 11.5.sp, color = Glass.Text2, maxLines = 1)
+    Row(modifier.glass().padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(Brand.MintSoft), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(18.dp), tint = tone) }
+        Column(Modifier.weight(1f)) {
+            Text(value, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.ExtraBold, color = Glass.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, fontSize = 11.5.sp, lineHeight = 14.sp, color = Glass.Text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -137,10 +139,6 @@ fun WorkHome(
     remember { ProOnline.load(ctx) } // v3.30.6: the saved Online switch, before the first frame
     var data by remember { mutableStateOf<JSONObject?>(repo.session.cacheGet("wh:workspace")?.let { try { JSONObject(it) } catch (e: Exception) { null } }) }
     var brief by remember { mutableStateOf<JSONObject?>(repo.session.cacheGet("wh:brief616")?.let { try { JSONObject(it) } catch (e: Exception) { null } }) }
-    var balance by remember { mutableStateOf<String?>(null) }
-    var held by remember { mutableStateOf<String?>(null) }
-    var w11 by remember { mutableStateOf<JSONObject?>(null) }          // /wallet/summary (website phase 611+), local currency
-    var recent by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var unread by remember { mutableIntStateOf(0) }
     var msgs by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf("") }
@@ -153,18 +151,6 @@ fun WorkHome(
         error = ""
         scope.launch { online { repo.session.fresh("GET", "/workspace616") }.onSuccess { brief = it; repo.session.cachePut("wh:brief616", it.toString()) }.onFailure { if (brief == null && data == null) error = friendly(it) } }
         scope.launch { online { repo.workspace() }.onSuccess { data = it; repo.session.cachePut("wh:workspace", it.toString()) } }
-        scope.launch {
-            online { repo.wallet() }.onSuccess { w ->
-                val b = w.optJSONArray("balances").objects().let { l -> l.firstOrNull { it.str("currency") == "NGN" } ?: l.firstOrNull() }
-                val cur = b?.str("currency")?.ifEmpty { "NGN" } ?: "NGN"
-                balance = b?.let { money2(it.optDouble("available", 0.0), cur) }
-                held = b?.let { if (it.optDouble("held", 0.0) > 0) money2(it.optDouble("held", 0.0), cur) else null }
-            }
-        }
-        scope.launch {
-            online { repo.session.fresh("GET", "/wallet/summary") }.onSuccess { w11 = it }
-            online { repo.session.fresh("GET", "/wallet/ledger?page=1") }.onSuccess { r -> recent = r.optJSONArray("rows").objects().take(1) }
-        }
         scope.launch { online { repo.home() }.onSuccess { h -> unread = h.optJSONObject("kpi")?.optInt("unread_notifications") ?: 0; msgs = h.optJSONObject("kpi")?.optInt("unread_messages") ?: 0 } }
     }
     LaunchedEffect(Unit) { load() }
@@ -273,70 +259,20 @@ fun WorkHome(
             }
         }
     }
-    // v3.30.2: the wallet card sits first, under the role switch: one clear balance, held and incoming money on one line,
-    // the latest ledger entry with its full title, and three actions. Every figure comes from the wallet ledger.
-    val walletCard: @Composable () -> Unit = {
-        val sm = w11; val bal = sm?.optJSONObject("balances"); val cur = sm?.str("currency")?.ifEmpty { null } ?: "NGN"
-        val avail = bal?.let { money2(it.optDouble("available", 0.0), cur) } ?: balance
-        val mint = Color(0xFFBFF0E2); val gold = Color(0xFFF5C74A)
-        if (avail != null) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF052E2A), Color(0xFF0B5953), Brand.Primary)))
-            .border(1.dp, Color(0x4DF5C74A), RoundedCornerShape(22.dp))
-            .semantics(mergeDescendants = false) { contentDescription = "Wallet, available balance $avail" }) {
-            Box(Modifier.align(Alignment.TopEnd).size(160.dp).clip(RoundedCornerShape(80.dp)).background(Brush.radialGradient(listOf(Color(0x33F5C74A), Color(0x00F5C74A)))))
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { openWallet() }, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.AccountBalanceWallet, null, tint = gold, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                    Text("WALLET", color = mint, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
-                    Text(cur, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B1D00), modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(gold).padding(horizontal = 9.dp, vertical = 3.dp))
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Open wallet", tint = mint, modifier = Modifier.padding(start = 4.dp).size(20.dp))
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("Available balance", fontSize = 12.sp, color = mint)
-                Text(avail, fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, style = TextStyle(fontFeatureSettings = "tnum"), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (bal != null) Text("In escrow " + money2(bal.optDouble("held", 0.0), cur) + "   ·   On the way " + money2(bal.optDouble("on_the_way", 0.0), cur),
-                    fontSize = 12.sp, color = mint, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFeatureSettings = "tnum"))
-                else held?.let { Text("In escrow $it", fontSize = 12.sp, color = mint) }
-                recent.firstOrNull()?.let { t ->
-                    val a = t.optDouble("amount", 0.0); val void = t.optJSONObject("outcome")?.optBoolean("void") == true; val tc = t.str("currency").ifEmpty { cur }
-                    Spacer(Modifier.height(12.dp))
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x26FFFFFF)))
-                    Row(Modifier.fillMaxWidth().clickable { openWallet() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Latest", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = gold)
-                            // the exact title from the ledger ("Rent Savings returned", never shortened)
-                            Text(t.str("title").ifEmpty { t.str("label") }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (void) mint else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(if (void) "Not completed. Your balance did not change." else t.str("at").take(10) + " · " + t.str("channel"), fontSize = 10.5.sp, color = Color(0xFFB9DCD6), maxLines = 1)
-                        }
-                        Text((if (void) "" else if (a > 0) "+" else if (a < 0) "−" else "") + money2(kotlin.math.abs(a), tc), fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
-                            color = if (void) Color(0xFF9CC9C1) else if (a > 0) Color(0xFF86EFAC) else Color.White,
-                            style = TextStyle(fontFeatureSettings = "tnum"))
-                    }
-                } ?: Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(Triple(Icons.Outlined.Add, "Add money", true), Triple(Icons.Outlined.ArrowUpward, "Withdraw", false), Triple(Icons.Outlined.Shield, "Escrow", false)).forEach { (ic, l, g) ->
-                        Row(Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(99.dp)).background(if (g) gold else Color(0x26FFFFFF))
-                            .clickable { if (l == "Escrow") openWeb("Escrow & Holds", "/account/escrow") else openWallet() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                            Icon(ic, null, Modifier.size(16.dp), tint = if (g) Color(0xFF2B1D00) else Color.White); Spacer(Modifier.width(5.dp))
-                            Text(l, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (g) Color(0xFF2B1D00) else Color.White, maxLines = 1)
-                        }
-                    }
-                }
-            }
-        }
-    }
     // six role-matched tools (five for Service Pro), then "More tools"
+    // v3.30.15: Wallet is the first quick action. Two full rows of four: Wallet, six tools for the role, More tools.
     val quick: @Composable () -> Unit = {
-        val qs = B?.optJSONArray("quick").objects()
-        val tiles: List<Triple<ImageVector, String, () -> Unit>> = qs.map { t -> Triple(toolIcon(t.str("key")), t.str("label")) { open(t.str("label"), t.str("app"), t.str("href")) } } +
+        val qs = B?.optJSONArray("quick").objects().filter { it.str("key") != "wallet" }
+        val fill = B?.optJSONArray("more").objects().filter { m -> m.str("key") != "wallet" && qs.none { it.str("key") == m.str("key") } }
+        val tiles: List<Triple<ImageVector, String, () -> Unit>> = listOf(Triple(Icons.Outlined.AccountBalanceWallet, "Wallet") { openWallet() }) +
+            (qs + fill).take(6).map { t -> Triple(toolIcon(t.str("key")), t.str("label")) { open(t.str("label"), t.str("app"), t.str("href")) } } +
             listOf(Triple(Icons.Outlined.Apps, "More tools") { moreOpen = true })
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            tiles.chunked(4).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { (ic, l, go) -> SquareTile(ic, l, go, Modifier.weight(1f), accent = l == "More tools") }
-                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
+        SolidPanel(Modifier.fillMaxWidth(), 6.dp) {
+            Text("Quick actions", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Brand.Ink, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+            tiles.chunked(4).forEach { row -> Row(Modifier.fillMaxWidth()) {
+                row.forEach { (ic, l, go) -> IconTool(ic, l, go, Modifier.weight(1f), strong = l == "Wallet") }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            } }
         }
     }
     val portfolio: @Composable () -> Unit = {
@@ -368,22 +304,20 @@ fun WorkHome(
             // v3.30.2: the title bar stays fixed below the phone's status bar, so the clock and icons never sit on top of it
             Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp)) { header() }
-            RefreshBox(false, { load() }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            RefreshBox(false, { load() }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = navSpace()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item { GlassEnvSwitch(env, onEnv, Modifier.fillMaxWidth()) }
                 item { modes() }
                 item { errorBox() }
-                item { walletCard() } // v3.30.2: wallet first, above Action required
+                item { quick() } // v3.30.15: quick actions first, Wallet leading them
                 item { actions() }
                 item { kpis() }
-                item { GlassSectionHead("Quick tools") }
-                item { quick() }
                 if (mode == "landlord") item { portfolio() }
             } }
             }
         } else {
             TwoPane(hinge, 0.5f, Modifier.statusBarsPadding().navigationBarsPadding().padding(14.dp),
-                start = { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { header() }; item { modes() }; item { errorBox() }; item { walletCard() }; item { actions() }; item { kpis() }; if (mode == "landlord") item { portfolio() } } },
-                end = { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { GlassSectionHead("Quick tools") }; item { quick() } } },
+                start = { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { header() }; item { modes() }; item { errorBox() }; item { actions() }; item { kpis() }; if (mode == "landlord") item { portfolio() } } },
+                end = { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { quick() } } },
             )
         }
     }
@@ -415,6 +349,18 @@ private fun toolIcon(k: String): ImageVector = when (k) {
     "catalogues" -> Icons.Outlined.AutoStories; "showroom" -> Icons.Outlined.Storefront; "valuation" -> Icons.Outlined.Insights; "business" -> Icons.Outlined.Apartment
     "community" -> Icons.Outlined.Forum; "referral" -> Icons.Outlined.CardGiftcard; "pins" -> Icons.Outlined.PinDrop; "studio" -> Icons.Outlined.Layers
     "services" -> Icons.Outlined.Build; else -> Icons.Outlined.Apps
+}
+
+/** One quick action: the icon always on the same line and room for two lines of name, so every row stays straight. */
+@Composable
+private fun IconTool(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier, strong: Boolean) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = label) { onClick() }.padding(horizontal = 4.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(50.dp).clip(RoundedCornerShape(16.dp)).background(if (strong) Brush.linearGradient(listOf(Color(0xFF17998C), Color(0xFF0B4F4A))) else Brush.linearGradient(listOf(Brand.MintSoft, Brand.MintSoft))), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(24.dp), tint = if (strong) Color(0xFFF5C74A) else Brand.Primary)
+        }
+        Spacer(Modifier.height(7.dp))
+        Text(label, fontSize = 11.5.sp, lineHeight = 14.sp, minLines = 2, maxLines = 2, fontWeight = FontWeight.SemiBold, color = Brand.Ink, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 /** A square tool tile (v3.24.0): icon in a soft tile, one-line label. v3.25.0: "More tools" is accented; tiles in the sheet are solid. */

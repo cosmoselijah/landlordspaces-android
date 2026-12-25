@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -160,33 +161,55 @@ fun GlassEnvSwitch(env: String, onEnv: (String) -> Unit, modifier: Modifier = Mo
     }
 }
 
-/** Phone: the floating white capsule (v3.8.0). Navy icons with labels; the active tab is emerald. */
+/** v3.30.15: the height of the floating bar with everything under it. Pages run behind the bar and use this to end clear of it (0 where there is no bar). */
 val NavNavy = Color(0xFF1E2A4A)
-/** v3.17.0: the height of the floating bottom bar, for screens that run behind it. */
 val LocalNavPad = androidx.compose.runtime.staticCompositionLocalOf { 0.dp }
+/** Space to leave at the end of a tab page, so its last row can scroll clear of the floating bar. */
+@Composable fun navSpace(least: Dp = 96.dp): Dp = maxOf(LocalNavPad.current + 20.dp, least)
 
+private val BarH = 62.dp
+private val Rise = 14.dp
+/** The bar's outline: a capsule that swells into a round hill where the chosen tab stands. The hill slides when the tab changes. */
+private class HillShape(val cx: Float) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
+        val top = with(density) { Rise.toPx() }; val r = with(density) { 32.dp.toPx() }; val c = (size.height - top) / 2
+        val bar = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, top, size.width, size.height, c, c)) }
+        val hill = androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(cx - r, 0f, cx + r, r * 2)) }
+        return androidx.compose.ui.graphics.Outline.Generic(androidx.compose.ui.graphics.Path().apply { op(bar, hill, androidx.compose.ui.graphics.PathOperation.Union) })
+    }
+}
+
+/** Phone: the bar floats over the page. The chosen tab rises out of it on a teal bubble; the others stay calm line icons with their names. */
 @Composable
 fun GlassNavBar(dests: List<NavDest>, current: String, badges: Map<String, Int>, onPick: (String) -> Unit) {
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 10.dp, top = 6.dp)) {
-        Row(Modifier.fillMaxWidth().height(70.dp).shadow(14.dp, RoundedCornerShape(35.dp), ambientColor = Color(0x33000000), spotColor = Color(0x40000000))
-            .clip(RoundedCornerShape(35.dp)).background(Color.White).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            dests.forEach { d -> NavItem(d, d.key == current, badges[d.key] ?: 0, Modifier.weight(1f)) { onPick(d.key) } }
+    val at = dests.indexOfFirst { it.key == current }.coerceAtLeast(0)
+    val pos by androidx.compose.animation.core.animateFloatAsState(at.toFloat(), androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 420f), label = "tab")
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), contentAlignment = Alignment.BottomCenter) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.widthIn(max = 520.dp).fillMaxWidth().height(BarH + Rise)) {
+            val side = 6.dp; val cell = (maxWidth - side * 2) / dests.size
+            val cx = side + cell * (pos + 0.5f)
+            val shape = HillShape(with(androidx.compose.ui.platform.LocalDensity.current) { cx.toPx() })
+            Box(Modifier.matchParentSize().shadow(16.dp, shape, ambientColor = Color(0x40063B34), spotColor = Color(0x59063B34)).background(Color.White, shape).border(1.dp, Color(0x1F0F766E), shape))
+            Box(Modifier.offset(x = cx - 24.dp, y = 8.dp).size(48.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF17998C), Brand.Primary, Color(0xFF0B4F4A)))).border(1.5.dp, Color(0x66F5C74A), CircleShape))
+            Row(Modifier.fillMaxSize().padding(horizontal = side)) {
+                dests.forEach { d -> NavItem(d, d.key == current, badges[d.key] ?: 0, Modifier.width(cell).fillMaxHeight()) { onPick(d.key) } }
+            }
         }
     }
 }
 
 @Composable
 private fun NavItem(d: NavDest, on: Boolean, badge: Int, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.defaultMinSize(minHeight = 56.dp).clip(RoundedCornerShape(24.dp)).background(if (on) Brand.MintSoft else Color.Transparent)
-        .semantics { selected = on; role = Role.Tab }.clickable(onClickLabel = d.label) { onClick() }.padding(vertical = 7.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(if (on) d.on else d.off, null, Modifier.size(24.dp), tint = if (on) Brand.Primary else NavNavy)
-            if (badge > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 9.dp, y = (-5).dp).defaultMinSize(16.dp, 16.dp).clip(CircleShape).background(Color(0xFFDC2626)), contentAlignment = Alignment.Center) {
-                Text(if (badge > 99) "99+" else "$badge", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 3.dp))
+    val lift by androidx.compose.animation.core.animateDpAsState(if (on) 20.dp else 27.dp, label = "lift")
+    Box(modifier.semantics { selected = on; role = Role.Tab }.clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClickLabel = d.label) { onClick() }) {
+        Box(Modifier.align(Alignment.TopCenter).offset(y = lift)) {
+            Icon(if (on) d.on else d.off, null, Modifier.size(24.dp), tint = if (on) Color.White else NavNavy)
+            if (badge > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 9.dp, y = (-6).dp).defaultMinSize(16.dp, 16.dp).clip(CircleShape).background(Color(0xFFDC2626)).border(1.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                Text(if (badge > 99) "99+" else "$badge", fontSize = 9.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 3.dp))
             }
         }
-        Text(d.label, fontSize = 11.5.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) Brand.Primary else Color(0xFF59647A), maxLines = 1)
+        Text(d.label, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Medium, color = if (on) Brand.Primary else Color(0xFF59647A), maxLines = 1, softWrap = false,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp))
     }
 }
 

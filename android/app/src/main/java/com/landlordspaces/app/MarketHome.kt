@@ -399,7 +399,7 @@ fun MarketHome(
     Box(Modifier.fillMaxSize().glassBackground()) {
         if (!wide) {
             // v3.8.0: the approved light homepage, top to bottom as in the reference design.
-            RefreshBox(loading, { load() }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 104.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            RefreshBox(loading, { load() }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = navSpace()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item { Box(Modifier.statusBarsPadding()) { HomeHeader(msgs, unread, avatar, me.ifEmpty { repo.session.name }, openMessages, openNotifications, openProfile) } }
                 item { Welcome(me.ifEmpty { repo.session.name }) }
                 item { HomeSearchBar({ openSearch("", "", "") }, speak, openFilters) }

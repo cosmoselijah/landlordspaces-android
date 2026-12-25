@@ -24,6 +24,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -97,6 +100,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false // no grey strip behind the phone's own buttons
         val session = Session(this)
         appSession = session
         PhoneStorage.install(this) // the app's photo store on the phone (v3.14.0)
@@ -151,7 +155,7 @@ fun App(session: Session, link: MutableState<String?>) {
         0
     }
     var phase by remember {
-        mutableStateOf(if (session.signedIn()) (if (session.bio && !Launch.signedIn && Bio.available(context)) "bio" else "main") else if (OnboardingSeen.done(context) || link.value != null) "browse" else "intro") // v3.19.0: the introduction is shown once
+        mutableStateOf(if (session.signedIn()) (if (session.bio && !Launch.signedIn && Bio.available(context)) "bio" else "main") else if (link.value != null) "browse" else if (!Launch.welcomed) "welcome" else if (OnboardingSeen.done(context)) "browse" else "intro") // v3.19.0: the introduction is shown once
     }
     // v3.30.12: browsing needs no account. The homepage, search, map and property pages are open; anything personal asks for sign-in and then continues.
     // The opening film plays once, on the first start after installing. Every later start opens straight away.
@@ -191,6 +195,10 @@ fun App(session: Session, link: MutableState<String?>) {
     LaunchedEffect(Unit) { online { Repo(session).listings("", "", "", "", "", 1) } }
     Box(Modifier.fillMaxSize()) {
         when (phase) {
+            "welcome" -> { val sc by Social.pending.collectAsState()
+                fun leave(to: String) { Launch.welcomed = true; phase = to }
+                LaunchedEffect(sc, link.value) { if (sc != null) leave("auth") else if (link.value != null) leave("browse") }
+                WelcomeScreen(onStart = { leave(if (OnboardingSeen.done(context)) "browse" else "intro") }, onSignIn = { leave("auth") }) }
             "intro" -> { val sc by Social.pending.collectAsState(); if (sc != null) phase = "auth"; Onboarding { phase = "browse" } }
             "bio" -> BiometricGate(onUnlocked = { Launch.signedIn = true; phase = "main" }, onPassword = { phase = "auth" })
             "browse" -> { val sc by Social.pending.collectAsState(); if (sc != null) phase = "auth"
@@ -609,7 +617,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                         else HomeFull(repo, size != WidthClass.Compact, { u, t -> openWeb(t, u) }, openListing, { signIn("") }, if (guest) null else ({ hub = true }), { push(NotificationsRoute) })
                     "search" -> Box(Modifier.fillMaxSize()) {
                         key(bMarket, bCat, bQuery, bCity, bMin, bMax, bSort) { SearchGlass(repo, size != WidthClass.Compact, paneHinge, bMarket, bCat, bQuery, openListing, bFilters, { bFilters = false }, openWeb, { push(PersonRoute(it)) }, { pick("map") }, bCity, bMin, bMax, bSort) }
-                        if (reserveHint) ReserveHintBanner(bMarket, { bMarket = if (bMarket == "sell") "rent" else "sell" }, { reserveHint = false }, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
+                        if (reserveHint) ReserveHintBanner(bMarket, { bMarket = if (bMarket == "sell") "rent" else "sell" }, { reserveHint = false }, Modifier.align(Alignment.BottomCenter).padding(bottom = navSpace()))
                     }
                     "map" -> ExploreMapScreen(repo, size != WidthClass.Compact, openListing)
                     "saved" -> SavedGlass(repo, size != WidthClass.Compact, openListing, { pick("search") })
@@ -621,10 +629,10 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                         { go(Env.MARKET, "saved") }, { push(NotificationsRoute) }, { push(WalletRoute) },
                         { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() }, { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() })
                 }
-                if (compare.size >= 2 && stack.isEmpty()) CompareBar(compare.size, { push(CompareRoute) }, { compare.clear() }, Modifier.align(Alignment.BottomCenter))
+                if (compare.size >= 2 && stack.isEmpty()) CompareBar(compare.size, { push(CompareRoute) }, { compare.clear() }, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalNavPad.current))
                 // The + is only on My Workspace → Properties (List Property) and Messages (New chat); nowhere else.
-                if (stack.isEmpty() && dest == "properties") TabFab("List Property", Icons.Outlined.AddHome, { push(NewListingRoute("sell")) }, Modifier.align(Alignment.BottomEnd))
-                if (stack.isEmpty() && dest == "messages") TabFab("New chat", Icons.Outlined.AddComment, { newChat = true }, Modifier.align(Alignment.BottomEnd))
+                if (stack.isEmpty() && dest == "properties") TabFab("List Property", Icons.Outlined.AddHome, { push(NewListingRoute("sell")) }, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalNavPad.current))
+                if (stack.isEmpty() && dest == "messages") TabFab("New chat", Icons.Outlined.AddComment, { newChat = true }, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalNavPad.current))
                 // v3.28.0: no floating button on the Marketplace tabs (Ask AI is in the Home top bar)
             }
         }
@@ -637,10 +645,9 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                 containerColor = Color.Transparent,
                 bottomBar = { GlassNavBar(destsOf(env), dest, badges) { pick(it) } },
             ) { pad ->
-                // v3.17.0: the dark wallet runs behind the floating bar (no light strip); it keeps its own space at the bottom
-                val under = false // v3.30.11: the Money tab is a light page like the others
+                // v3.30.15: every tab is full screen: the page runs behind the floating bar and keeps its own space at the end (navSpace)
                 androidx.compose.runtime.CompositionLocalProvider(LocalNavPad provides pad.calculateBottomPadding()) {
-                    Box(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding(), bottom = if (under) 0.dp else pad.calculateBottomPadding())) { content() }
+                    Box(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).windowInsetsPadding(WindowInsets.safeDrawing.only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal))) { content() }
                 }
             }
         }

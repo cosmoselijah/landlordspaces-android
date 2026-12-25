@@ -45,6 +45,8 @@ object Launch {
     var played = false
     /** True once the person has signed in during this run of the app. */
     var signedIn = false
+    /** The welcome screen was passed in this run of the app (turning the phone does not bring it back). */
+    var welcomed = false
     /** A short message for the sign-in screen, such as "Your session has ended". */
     var notice = ""
     /** When the app last went to the background (for the fingerprint re-check). */

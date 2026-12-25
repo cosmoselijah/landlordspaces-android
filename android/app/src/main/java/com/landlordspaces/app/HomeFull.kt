@@ -119,8 +119,8 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
     val h = d
     if (switching) CountrySwitcher(repo.session) { switching = false }
     val side = if (wide) 24.dp else 16.dp
-    Column(Modifier.fillMaxSize().background(Brand.Bg).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().background(Brand.Bg)) {
+        Row(Modifier.fillMaxWidth().background(Color.White).statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LsLogo(36.dp); LsWordmark(17.sp, Brand.Ink); Spacer(Modifier.weight(1f))
             if (dashboard == null) {
                 Text("Sign in", color = Brand.Primary, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).border(1.5.dp, Brand.Primary, RoundedCornerShape(20.dp)).clickable { signIn() }.padding(horizontal = 16.dp, vertical = 9.dp))
@@ -132,7 +132,7 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
             }
         }
         RefreshBox(busy && h != null, { tick += 1 }) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = navSpace()), verticalArrangement = Arrangement.spacedBy(22.dp)) {
                 if (h == null) { item { if (error.isEmpty()) Box(Modifier.fillMaxWidth().padding(80.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Brand.Primary) } else Box(Modifier.padding(16.dp)) { StateLine(error, true) { tick += 1 } } }; return@LazyColumn }
                 val pad = Modifier.fillMaxWidth().padding(horizontal = side)
                 val ads = h.optJSONObject("ads") ?: JSONObject()

@@ -270,7 +270,7 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
         }
     }
     val results: @Composable (Modifier, Int) -> Unit = { m, minCell ->
-        LazyVerticalGrid(GridCells.Adaptive(minCell.dp), m, contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyVerticalGrid(GridCells.Adaptive(minCell.dp), m, contentPadding = PaddingValues(bottom = navSpace()), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (loading && rows.isEmpty()) "Searching…" else "$total properties", color = Glass.Text2, fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -359,7 +359,7 @@ fun SavedGlass(repo: Repo, wide: Boolean, openListing: (Int) -> Unit, openSearch
     LaunchedEffect(Unit) { load() }
     fun unsave(l: Listing) { rows = rows.filter { it.id != l.id }; scope.launch { online { repo.toggleSave(l.id) } } }
     Box(Modifier.fillMaxSize().glassBackground()) {
-        RefreshBox(loading, { load() }) { LazyVerticalGrid(GridCells.Adaptive(if (wide) 230.dp else 300.dp), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+        RefreshBox(loading, { load() }) { LazyVerticalGrid(GridCells.Adaptive(if (wide) 230.dp else 300.dp), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = navSpace()),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) { GlassTitle("Saved properties", if (loading) "Loading…" else "${rows.size} saved") }
             if (offlineCopy && rows.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -389,7 +389,7 @@ fun MessagesGlass(repo: Repo, wide: Boolean, openChat: (Int) -> Unit) {
     LaunchedEffect(Unit) { while (true) { load(); kotlinx.coroutines.delay(20000) } }
     val shown = if (unreadOnly) rows.filter { it.unread > 0 } else rows
     Box(Modifier.fillMaxSize().glassBackground()) {
-        RefreshBox(loading, { load() }) { LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        RefreshBox(loading, { load() }) { LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = navSpace()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { GlassTitle("Messages", "Property enquiries, tenants and support") }
             item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { GChip("All", !unreadOnly) { unreadOnly = false }; GChip("Unread", unreadOnly) { unreadOnly = true } } }
             if (loading) item { Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Glass.Mint) } }
@@ -524,7 +524,7 @@ fun ProfileGlass(
         }
     }
     Box(Modifier.fillMaxSize().glassBackground()) {
-        if (!wide) LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!wide) LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = navSpace()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { GlassTitle("Profile") }
             if (error.isNotEmpty()) item { GlassMessage("Your profile did not load", error, "Try again") { load() } }
             item { head() }; item { account() }; item { security() }; item { money() }; item { support() }

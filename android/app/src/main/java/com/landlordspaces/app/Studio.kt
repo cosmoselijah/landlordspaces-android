@@ -318,7 +318,7 @@ fun ListScreen(
                 }
             }
 
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = navSpace(24.dp) + 64.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 // ---- offline mode, driven by the real state ----
                 item(key = "offline") {
                     val busy = waiting.isNotEmpty() || syncing

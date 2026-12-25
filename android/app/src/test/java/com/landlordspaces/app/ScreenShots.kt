@@ -32,13 +32,26 @@ class ScreenShots {
     private fun shotHome(name: String, guest: Boolean) {
         val r = repo(); r.session.cachePut("home649", res("home649.json"))
         rule.mainClock.autoAdvance = false
-        rule.setContent { LsTheme { Scaffold(bottomBar = { GlassNavBar(MARKET_DESTS, "home", emptyMap()) {} }) { p -> Box(Modifier.fillMaxSize().padding(p)) { HomeFull(r, false, { _, _ -> }, {}, {}, if (guest) null else ({}), {}) } } } }
+        rule.setContent { LsTheme { Scaffold(bottomBar = { GlassNavBar(MARKET_DESTS, "home", emptyMap()) {} }) { p -> androidx.compose.runtime.CompositionLocalProvider(LocalNavPad provides p.calculateBottomPadding()) { HomeFull(r, false, { _, _ -> }, {}, {}, if (guest) null else ({}), {}) } } } }
         settle(9000)
         rule.onRoot().captureRoboImage("build/shots/$name.png")
     }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun home() = shotHome("home_phone", true)
     @Test @Config(sdk = [34], qualifiers = "w412dp-h5600dp-hdpi") fun homeLong() = shotHome("home_long", false)
     @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi") fun homeSmall() = shotHome("home_small", false)
+    // v3.30.15: welcome page, and My Workspace without the wallet card
+    private fun welcome(name: String) { rule.setContent { LsTheme { WelcomeScreen({}, {}, still = true, season = true) } }; rule.waitForIdle(); rule.onRoot().captureRoboImage("build/shots/$name.png") }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun welcomePage() = welcome("welcome")
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi") fun welcomeSmall() = welcome("welcome_small")
+    private fun work(name: String, big: Boolean) {
+        val r = repo(); r.session.cachePut("wh:brief616", res("work652.json")); if (big) org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { Scaffold(bottomBar = { GlassNavBar(WORK_DESTS, if (big) "profile" else "overview", mapOf("messages" to 3)) {} }) { p -> androidx.compose.runtime.CompositionLocalProvider(LocalNavPad provides p.calculateBottomPadding()) { WorkHome(r, false, null, Env.WORK, {}, {}, {}, {}, {}, {}, { _, _ -> }) } } } }
+        settle(4000)
+        rule.onRoot().captureRoboImage("build/shots/$name.png")
+    }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun workspace() = work("workspace", false)
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h740dp-xhdpi") fun workspaceBigText() = work("workspace_big", true)
     // v3.30.14: the shared confirmation card (drawn without its window, over a page, so it can be captured)
     private fun glass(name: String, dark: Boolean, card: @androidx.compose.runtime.Composable () -> Unit) {
         rule.mainClock.autoAdvance = false
