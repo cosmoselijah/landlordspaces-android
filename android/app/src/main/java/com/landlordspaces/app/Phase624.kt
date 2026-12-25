@@ -128,7 +128,7 @@ fun RentSavingsPlanScreen(repo: Repo, id: Int, onBack: () -> Unit, openWeb: (Str
             AlertDialog({ dialog = "" }, title = { Text("Remind me before each payment") }, text = { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf(0, 1, 2, 3, 7).forEach { n -> Pill(if (n == 0) "Off" else "$n day" + (if (n > 1) "s" else ""), d == n, { d = n }) } } },
                 confirmButton = { TextButton({ act("reminder", JSONObject().put("days", d)) }) { Text("Save") } }, dismissButton = { TextButton({ dialog = "" }) { Text("Cancel") } }) }
         "withdraw" -> { var amt by remember { mutableStateOf("") }; var why by remember { mutableStateOf("") }
-            GlassAction("Withdraw early?", x.str("terms"), "Send request", { act("withdraw", JSONObject().put("amount", amt).put("reason", why.trim())) }, { dialog = "" }, icon = androidx.compose.material.icons.Icons.Outlined.Payments, enabled = (amt.toDoubleOrNull() ?: 0.0) > 0 && why.trim().length >= 3) {
+            GlassAction("Withdraw early?", x.str("terms"), "Send request", { act("withdraw", JSONObject().put("amount", amt).put("reason", why.trim())) }, { dialog = "" }, icon = Gi.Payments, enabled = (amt.toDoubleOrNull() ?: 0.0) > 0 && why.trim().length >= 3) {
                 GlassField(amt, { v -> amt = v.filter { it.isDigit() || it == '.' } }, "Amount (up to " + money2(x.optDouble("saved"), x.str("currency")) + ")", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 Spacer(Modifier.height(8.dp)); GlassField(why, { why = it.take(300) }, "Why do you need it?")
             } }

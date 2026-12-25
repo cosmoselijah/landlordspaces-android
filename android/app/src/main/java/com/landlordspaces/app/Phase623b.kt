@@ -132,7 +132,7 @@ fun TenantManagerHomeScreen(repo: Repo, onBack: () -> Unit, openTenant: (Int) ->
         }
     }
     rejecting?.let { c -> var why by remember { mutableStateOf("") }
-        GlassAction("Payment not received?", c.str("tenant") + " is told the payment was not found.", "Reject claim", { val id = c.optInt("id"); rejecting = null; act("/tm/claims/$id/reject", JSONObject().put("reason", why.trim())) }, { rejecting = null }, danger = true, icon = androidx.compose.material.icons.Icons.Outlined.Block) { GlassField(why, { why = it.take(200) }, "Reason (optional)") }
+        GlassAction("Payment not received?", c.str("tenant") + " is told the payment was not found.", "Reject claim", { val id = c.optInt("id"); rejecting = null; act("/tm/claims/$id/reject", JSONObject().put("reason", why.trim())) }, { rejecting = null }, danger = true, icon = Gi.Block) { GlassField(why, { why = it.take(200) }, "Reason (optional)") }
     }
 }
 
@@ -438,7 +438,7 @@ fun InspectionReportScreen(repo: Repo, id: String, onBack: () -> Unit) {
             Text("If you do nothing, the report is accepted automatically after 48 hours.", color = Brand.Muted, fontSize = 12.5.sp)
         }
     }
-    if (questioning) GlassAction("What is wrong with the report?", "Our team looks at it before anything else happens.", "Send to our team", { decide(JSONObject().put("dispute", why.trim()).put("rating", rating)) }, { questioning = false }, danger = true, icon = androidx.compose.material.icons.Icons.Outlined.Flag, enabled = why.trim().length >= 5 && !busy) { GlassField(why, { why = it.take(600) }, "At least a sentence", lines = 3) }
+    if (questioning) GlassAction("What is wrong with the report?", "Our team looks at it before anything else happens.", "Send to our team", { decide(JSONObject().put("dispute", why.trim()).put("rating", rating)) }, { questioning = false }, danger = true, icon = Gi.Flag, enabled = why.trim().length >= 5 && !busy) { GlassField(why, { why = it.take(600) }, "At least a sentence", lines = 3) }
 }
 
 // ===================================================================== Pro profile

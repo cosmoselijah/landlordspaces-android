@@ -440,7 +440,7 @@ fun LocationGlass(repo: Repo, id: Int, onBack: () -> Unit) {
     }
     offerMove?.let { g ->
         GlassAction("Move the pin to where you are?", "Your phone is not near the pin. If you are standing at the property now, the pin can move to your position (GPS accurate to about ${Math.round(g.accuracy)} m). This resets earlier checks and runs them again.", "Yes, I'm at the property",
-            { offerMove = null; post("gps", JSONObject().put("lat", g.lat).put("lng", g.lng).put("accuracy", g.accuracy).put("use_position", true)) }, { offerMove = null }, icon = androidx.compose.material.icons.Icons.Outlined.LocationOn, cancel = "No")
+            { offerMove = null; post("gps", JSONObject().put("lat", g.lat).put("lng", g.lng).put("accuracy", g.accuracy).put("use_position", true)) }, { offerMove = null }, icon = Gi.LocationOn, cancel = "No")
     }
 }
 

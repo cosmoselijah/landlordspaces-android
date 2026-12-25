@@ -497,7 +497,7 @@ fun ServiceOrderScreen(repo: Repo, ref: String, onBack: () -> Unit, navigate: (D
         { askRelease = false }, { askRelease = false; notice = "Payment released. Thank you!"; load() }) { p -> repo.session.callSite("POST", "/api/services/orders/" + Uri.encode(ref) + "/release", JSONObject().put("pin", p)) }
     if (askCancel) GlassAction("Cancel this order?", "The money held comes straight back to your wallet.", "Yes, cancel", { askCancel = false; act("cancel", ok = "Cancelled. Your money is back in your wallet.") }, { askCancel = false }, danger = true, cancel = "Keep it")
     if (askDispute) GlassAction("What is wrong?", "The payment stays in escrow until our team decides.", "Send dispute", { askDispute = false; act("dispute", JSONObject().put("reason", why.trim()), "Dispute sent. The payment stays in escrow until our team decides."); why = "" }, { askDispute = false },
-        danger = true, icon = Icons.Outlined.Flag, cancel = "Back", enabled = why.trim().length >= 10) { GlassField(why, { why = it.take(1000) }, "At least a sentence", lines = 3) }
+        danger = true, icon = Gi.Flag, cancel = "Back", enabled = why.trim().length >= 10) { GlassField(why, { why = it.take(1000) }, "At least a sentence", lines = 3) }
 }
 
 // ===================================================================== Pro console

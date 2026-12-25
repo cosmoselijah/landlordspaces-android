@@ -248,7 +248,7 @@ fun SecurityScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> 
             }
         }
     }
-    if (confirm) GlassAction("Sign out everywhere?", "Every phone and browser using the app will need to sign in again, including this one.", "Sign out all", { confirm = false; scope.launch { online { repo.revokeAll() }; repo.session.clear(); onSignedOut() } }, { confirm = false }, danger = true, icon = androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ExitToApp)
+    if (confirm) GlassAction("Sign out everywhere?", "Every phone and browser using the app will need to sign in again, including this one.", "Sign out all", { confirm = false; scope.launch { online { repo.revokeAll() }; repo.session.clear(); onSignedOut() } }, { confirm = false }, danger = true, icon = Gi.ExitToApp)
 }
 
 @Composable

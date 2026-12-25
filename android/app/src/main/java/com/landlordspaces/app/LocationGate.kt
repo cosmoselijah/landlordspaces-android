@@ -91,5 +91,5 @@ fun LocationGate(session: Session, onSignOut: () -> Unit, onReady: () -> Unit) {
             TextButton({ confirmOut = true }, Modifier.fillMaxWidth()) { Text("Sign out", color = Glass.Text2, fontWeight = FontWeight.SemiBold) }
         }
     }
-    if (confirmOut) GlassAction("Sign out?", "Landlordspaces can't be used without location. You can sign in again any time and allow it then.", "Sign out", { confirmOut = false; onSignOut() }, { confirmOut = false }, icon = androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ExitToApp, cancel = "Allow location", onCancel = { confirmOut = false; allow() })
+    if (confirmOut) GlassAction("Sign out?", "Landlordspaces can't be used without location. You can sign in again any time and allow it then.", "Sign out", { confirmOut = false; onSignOut() }, { confirmOut = false }, icon = Gi.ExitToApp, cancel = "Allow location", onCancel = { confirmOut = false; allow() })
 }

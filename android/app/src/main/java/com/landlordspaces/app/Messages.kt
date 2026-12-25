@@ -407,5 +407,5 @@ fun ChatScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -> Un
         blockAsk = false
         val o = info?.otherId ?: 0
         scope.launch { online { repo.blockUser(o) }.onSuccess { notice = "Blocked." }.onFailure { notice = friendly(it) } }
-    }, { blockAsk = false }, danger = true, icon = androidx.compose.material.icons.Icons.Outlined.Block)
+    }, { blockAsk = false }, danger = true, icon = Gi.Block)
 }

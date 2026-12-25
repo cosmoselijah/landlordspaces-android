@@ -226,7 +226,7 @@ private fun PasswordCodeDialog(repo: Repo, hasPw: Boolean, onClose: () -> Unit, 
     GlassAction("Turn off two-step sign-in?", "Your account will be easier to break into. Confirm with your password and a current code (or a backup code).", "Turn off", {
         busy = true; msg = ""
         scope.launch { online { repo.twoFaDisable(pw, code) }.onSuccess { onDone(it.str("message")) }.onFailure { msg = friendly(it) }; busy = false }
-    }, onClose, danger = true, icon = androidx.compose.material.icons.Icons.Outlined.Shield, busy = busy, error = msg, enabled = code.isNotEmpty() && (!hasPw || pw.isNotEmpty())) {
+    }, onClose, danger = true, icon = Gi.Shield, busy = busy, error = msg, enabled = code.isNotEmpty() && (!hasPw || pw.isNotEmpty())) {
         if (hasPw) { GlassField(pw, { pw = it }, "Password", password = true); Spacer(Modifier.height(8.dp)) }
         GlassField(code, { code = it.trim().take(16) }, "Code or backup code")
     }
@@ -243,7 +243,7 @@ private fun NewCodesDialog(repo: Repo, hasPw: Boolean, onClose: () -> Unit, onCo
             online { repo.twoFaBackup(pw) }.onSuccess { r -> val a = r.optJSONArray("backup_codes"); onCodes(r.str("message"), (0 until (a?.length() ?: 0)).map { a!!.getString(it) }) }.onFailure { msg = friendly(it) }
             busy = false
         }
-    }, onClose, icon = androidx.compose.material.icons.Icons.Outlined.Key, busy = busy, error = msg, enabled = !hasPw || pw.isNotEmpty(), content = if (hasPw) ({ GlassField(pw, { pw = it }, "Password", password = true) }) else null)
+    }, onClose, icon = Gi.Key, busy = busy, error = msg, enabled = !hasPw || pw.isNotEmpty(), content = if (hasPw) ({ GlassField(pw, { pw = it }, "Password", password = true) }) else null)
 }
 
 /** Shown once. The codes are not kept on the phone. */

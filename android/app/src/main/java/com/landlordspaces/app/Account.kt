@@ -264,6 +264,6 @@ fun AccountScreen(
             Spacer(Modifier.height(8.dp))
         }
     }
-    if (confirm) GlassAction("Sign out?", "You will need to sign in again to use your account. Drafts saved on this phone are kept until you sign out, then removed from this phone.", "Sign out", { confirm = false; scope.launch { online { repo.session.signOut() }; onSignedOut() } }, { confirm = false }, danger = true, icon = androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ExitToApp)
+    if (confirm) GlassAction("Sign out?", "You will need to sign in again to use your account. Drafts saved on this phone are kept until you sign out, then removed from this phone.", "Sign out", { confirm = false; scope.launch { online { repo.session.signOut() }; onSignedOut() } }, { confirm = false }, danger = true, icon = Gi.ExitToApp)
     if (deleteAsk) GlassAction("Delete your account?", "Deleting your account removes your profile, properties and messages and cannot be undone. You will be asked to confirm with your password on the website before anything is deleted.", "Continue", { deleteAsk = false; openInBrowser(context, "$SITE/delete-account") }, { deleteAsk = false }, danger = true, cancel = "Keep my account")
 }

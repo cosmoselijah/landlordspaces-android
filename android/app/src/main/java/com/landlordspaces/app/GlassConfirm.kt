@@ -19,6 +19,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -66,6 +68,12 @@ import org.json.JSONObject
  * It is always in the middle of the screen, moves up with the keyboard, closes with Back, x, Cancel or a tap outside,
  * and shows a wrong code inside the card without closing. Behind it the screen is dimmed and blurred (Android 12 and newer);
  * older phones get an almost solid card so the words stay readable. */
+
+/** The badges used on the card, in one place. */
+internal object Gi {
+    val ExitToApp = Icons.AutoMirrored.Outlined.ExitToApp; val Block = Icons.Outlined.Block; val Flag = Icons.Outlined.Flag; val LocationOn = Icons.Outlined.LocationOn; val EventBusy = Icons.Outlined.EventBusy
+    val Fingerprint = Icons.Outlined.Fingerprint; val Download = Icons.Outlined.Download; val Payments = Icons.Outlined.Payments; val Shield = Icons.Outlined.Shield; val Key = Icons.Outlined.Key
+}
 
 internal class GcColors(val dark: Boolean, blurred: Boolean) {
     val card = if (dark) Color(0xFF0F172A).copy(alpha = if (blurred) 0.80f else 0.97f) else Color.White.copy(alpha = if (blurred) 0.80f else 0.97f)

@@ -299,7 +299,7 @@ fun EscrowRoomScreen(repo: Repo, ref: String, onBack: () -> Unit, openWeb: (Stri
                     online { repo.session.fresh("POST", url + a, JSONObject().put("reason", reason)) }.onSuccess { ask = ""; reason = ""; msg = ""; load() }.onFailure { bad = friendly(it) }
                     busy = false
                 }
-            }, { ask = ""; bad = "" }, danger = true, icon = if (ask == "refund") null else Icons.Outlined.Flag, cancel = "Go back", busy = busy, error = bad, enabled = ask != "dispute" || reason.trim().length >= 10) {
+            }, { ask = ""; bad = "" }, danger = true, icon = if (ask == "refund") null else Gi.Flag, cancel = "Go back", busy = busy, error = bad, enabled = ask != "dispute" || reason.trim().length >= 10) {
             GlassField(reason, { reason = it.take(1000) }, if (ask == "dispute") "What went wrong?" else "Reason (optional)", lines = if (ask == "dispute") 3 else 1)
         }
     }

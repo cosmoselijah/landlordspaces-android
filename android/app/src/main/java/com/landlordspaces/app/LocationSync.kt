@@ -137,7 +137,7 @@ fun LocationGuard(session: Session, onSignOut: () -> Unit) {
             Text("Sign out", color = Glass.Text2, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { confirmOut = true }.padding(10.dp))
         }
     }
-    if (confirmOut) GlassAction("Sign out?", "The app needs location to work. You can sign out now and sign in again later.", "Sign out", { confirmOut = false; onSignOut() }, { confirmOut = false }, icon = androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ExitToApp, cancel = "Stay")
+    if (confirmOut) GlassAction("Sign out?", "The app needs location to work. You can sign out now and sign in again later.", "Sign out", { confirmOut = false; onSignOut() }, { confirmOut = false }, icon = Gi.ExitToApp, cancel = "Stay")
 }
 
 /** Choose the search area: the same choice the website keeps on the account, so both show the same place. */

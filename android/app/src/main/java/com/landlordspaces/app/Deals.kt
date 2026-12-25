@@ -218,6 +218,6 @@ private fun ActionDialog(repo: Repo, base: String, act: String, deposit: Boolean
             busy = true; error = ""
             val body = JSONObject().put("idempotency_key", key); if (dispute) body.put("reason", reason.trim())
             scope.launch { online { repo.session.fresh("POST", "$base/$act", body) }.onSuccess { r -> busy = false; onDone(r.optString("message", "Done.")) }.onFailure { e -> busy = false; error = friendly(e) } }
-        }, onClose, danger = dispute, icon = if (dispute) androidx.compose.material.icons.Icons.Outlined.Flag else null, busy = busy, error = error, enabled = !dispute || reason.trim().length >= 10,
+        }, onClose, danger = dispute, icon = if (dispute) Gi.Flag else null, busy = busy, error = error, enabled = !dispute || reason.trim().length >= 10,
         content = if (dispute) ({ GlassField(reason, { reason = it }, "What went wrong (at least a sentence)", lines = 3) }) else null)
 }

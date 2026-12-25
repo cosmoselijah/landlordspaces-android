@@ -782,7 +782,7 @@ fun MapScreen(target: MapTarget, autoRoute: Boolean, onBack: () -> Unit) {
 
     if (rationale) {
         GlassAction("Use your location?", "Landlordspaces uses your location only to draw the route from where you are to this property. It is not saved or shared.", "Allow", { rationale = false; permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
-            { rationale = false }, icon = androidx.compose.material.icons.Icons.Outlined.LocationOn, cancel = "Not now", onCancel = { rationale = false; notice = "No problem. You can type a starting address below instead." })
+            { rationale = false }, icon = Gi.LocationOn, cancel = "Not now", onCancel = { rationale = false; notice = "No problem. You can type a starting address below instead." })
     }
 }
 

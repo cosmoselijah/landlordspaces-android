@@ -350,7 +350,7 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
                 { session.bio = true; Launch.signedIn = true; onDone() },
                 { _, _ -> Launch.signedIn = true; onDone() },
             )
-        }, { offerBio = false; Launch.signedIn = true; onDone() }, icon = androidx.compose.material.icons.Icons.Outlined.Fingerprint, cancel = "Not now")
+        }, { offerBio = false; Launch.signedIn = true; onDone() }, icon = Gi.Fingerprint, cancel = "Not now")
     }
 }
 
