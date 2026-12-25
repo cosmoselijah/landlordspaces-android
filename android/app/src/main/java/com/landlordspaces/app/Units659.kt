@@ -130,7 +130,7 @@ private fun trim(v: Double) = if (v % 1.0 == 0.0) v.toLong().toString() else v.t
 // ---------------------------------------------------------------- small controls
 @Composable private fun Lab(t: String, need: Boolean = false) = Text(t, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = if (need) Brand.Warn else Brand.Ink)
 @OptIn(ExperimentalLayoutApi::class)
-@Composable private fun Picks(o: Map<String, String>, on: (String) -> Boolean, pick: (String) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { o.forEach { (k, v) -> Pill(v, on(k), { pick(k) }) } }
+@Composable private fun Picks(o: Map<String, String>, on: (String) -> Boolean, pick: (String) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy((-4).dp)) { o.forEach { (k, v) -> Pill(v, on(k), { pick(k) }) } }
 @Composable private fun Step9(label: String, v: Int?, min: Int = 0, max: Int = 5000, need: Boolean = false, modifier: Modifier = Modifier, set: (Int) -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Lab(label, need)
@@ -144,7 +144,7 @@ private fun trim(v: Double) = if (v % 1.0 == 0.0) v.toLong().toString() else v.t
 @Composable private fun Amount9(v: Double?, label: String, modifier: Modifier = Modifier, set: (Double?) -> Unit) {
     var s by remember { mutableStateOf(v?.let { trim(it) } ?: "") }
     LaunchedEffect(v) { if (s.replace(",", "").toDoubleOrNull() != v) s = v?.let { trim(it) } ?: "" }
-    Box(modifier) { LsField(s, { x -> s = x.filter { it.isDigit() || it == '.' || it == ',' }.take(16); set(s.replace(",", "").toDoubleOrNull()) }, label, keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal)) }
+    Column(modifier) { LsField(s, { x -> s = x.filter { it.isDigit() || it == '.' || it == ',' }.take(16); set(s.replace(",", "").toDoubleOrNull()) }, label, keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal)); if ((v ?: 0.0) >= 1000) Text(String.format(java.util.Locale.UK, "%,.0f", v), Modifier.padding(start = 4.dp, top = 3.dp), color = Brand.PrimaryDark, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
 }
 @Composable private fun Drop9(label: String, o: Map<String, String>, v: String?, need: Boolean = false, modifier: Modifier = Modifier, set: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -197,7 +197,7 @@ class Floor9(val name: String, val right: String, val open: Int, val total: Int,
 @Composable private fun FeeLine9(title: String, hint: String, f: Fee9, sym: String, need: Boolean, free: Boolean = false, noPct: Boolean = false, extra: @Composable ColumnScope.() -> Unit = {}) {
     Column(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column { Lab(title, need); if (hint.isNotEmpty()) Text(hint, color = Brand.Muted, fontSize = 12.sp) }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Pill(if (free) "Free" else "None", f.t == "none", { f.t = "none"; f.v = null }); Pill(sym, f.t == "amt", { f.t = "amt" }); if (!noPct) Pill("%", f.t == "pct", { f.t = "pct" }) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy((-4).dp)) { Pill(if (free) "Free" else "None", f.t == "none", { f.t = "none"; f.v = null }); Pill(sym, f.t == "amt", { f.t = "amt" }); if (!noPct) Pill("%", f.t == "pct", { f.t = "pct" }) }
         if (f.t != null && f.t != "none") { Amount9(f.v, if (f.t == "pct") "Percent of the price" else "Amount", Modifier.fillMaxWidth()) { f.v = it }; extra() }
     }
     HorizontalDivider(color = Brand.Line)
@@ -216,7 +216,7 @@ class Floor9(val name: String, val right: String, val open: Int, val total: Int,
         Row(verticalAlignment = Alignment.CenterVertically) { Lab(if (o.label == "other") "Other fee" else OTHER9[o.label] ?: "Other fee"); Spacer(Modifier.weight(1f)); TextButton({ f.other.remove(o) }) { Text("Remove", color = Brand.Danger) } }
         if (o.label == "other") LsField(o.name, { o.name = it.take(60) }, "What is it for?"); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Pill(sym, o.t == "amt", { o.t = "amt" }); Pill("%", o.t == "pct", { o.t = "pct" }) }; Amount9(o.v, if (o.t == "pct") "Percent" else "Amount", Modifier.fillMaxWidth()) { o.v = it } }; HorizontalDivider(color = Brand.Line) }
     Text("Add a fee", color = Brand.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { OTHER9.forEach { (k, v) -> if (k == "other" || f.other.none { it.label == k }) Pill("+ $v", false, { f.other.add(Fee9("amt").also { it.label = k }) }) } }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy((-4).dp)) { OTHER9.forEach { (k, v) -> if (k == "other" || f.other.none { it.label == k }) Pill("+ $v", false, { f.other.add(Fee9("amt").also { it.label = k }) }) } }
 }
 
 // ---------------------------------------------------------------- units
@@ -230,7 +230,7 @@ private val QUICK9 = listOf(Triple("Self contain", "self_contain", 1), Triple("1
     s.units.toList().forEachIndexed { i, u -> UnitCard9(s, u, i, land, market, currency, miss.filter { it.unit == i }.map { it.key }.toSet()) }
     if (!land) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brand.MintSoft).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(if (s.units.isEmpty()) "What is inside? Tap to add" else "Add another unit", fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { QUICK9.forEach { (t, k, b) -> Pill("+ $t", false, { s.fresh(k, b, market) }) } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy((-4).dp)) { QUICK9.forEach { (t, k, b) -> Pill("+ $t", false, { s.fresh(k, b, market) }) } }
     }
     if (s.units.any { it.fees == null }) SolidPanel(Modifier.fillMaxWidth()) {
         Text(if (s.units.size > 1) "Fees for every unit" else "Fees", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Brand.Ink); Text(if (s.units.size > 1) "A unit can have its own fees: open it and choose Own fees." else "Answer each line. “None” is a good answer.", color = Brand.Muted, fontSize = 12.5.sp)
@@ -259,7 +259,7 @@ private val QUICK9 = listOf(Triple("Self contain", "self_contain", 1), Triple("1
             if (!land) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Step9("How many like this", u.total, 1, 5000, false, Modifier.weight(1f)) { n -> u.open = (u.open + n - u.total).coerceIn(0, n); u.total = n }; Step9("Available now", u.open, 0, u.total, "open" in need, Modifier.weight(1f)) { u.open = it } }
             if (!land) { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Step9("Toilets", u.toilets, 0, 60, false, Modifier.weight(1f)) { u.toilets = it }; Spacer(Modifier.weight(1f)) }
                 Lab("Furnishing"); Picks(linkedMapOf("unfurnished" to "Unfurnished", "semi-furnished" to "Semi", "furnished" to "Furnished"), { u.furnishing == it }) { u.furnishing = if (u.furnishing == it) null else it } }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) { Amount9(u.size, if (land) "Land size" else "Size (optional)", Modifier.weight(1f)) { u.size = it }; Drop9("", linkedMapOf("sqm" to "sqm", "sqft" to "sq ft", "plot" to "plot", "acre" to "acre", "hectare" to "hectare"), u.sizeUnit, false, Modifier.weight(0.7f)) { u.sizeUnit = it } }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) { Amount9(u.size, if (land) "Land size" else "Size (optional)", Modifier.weight(1f)) { u.size = it }; Drop9("Measured in", linkedMapOf("sqm" to "sqm", "sqft" to "sq ft", "plot" to "plot", "acre" to "acre", "hectare" to "hectare"), u.sizeUnit, false, Modifier.weight(0.7f)) { u.sizeUnit = it } }
             LsField(u.note, { u.note = it.take(300) }, "Note (optional), e.g. big kitchen, balcony")
             if (s.units.size > 1) { Lab("Fees"); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Pill("Same as the others", u.fees == null, { u.fees = null }); Pill("Own fees", u.fees != null, { if (u.fees == null) u.fees = Fees9.of(s.fees.json()) }) }; u.fees?.let { Fees9Form(it, currency, sell, s.shortlet, need) } }
             PrimaryButton("Done", { s.open = -1 }, Modifier.fillMaxWidth())
@@ -269,11 +269,11 @@ private val QUICK9 = listOf(Triple("Self contain", "self_contain", 1), Triple("1
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun PropertyStep9(s: Struct9, market: String, type: String, types: List<String>, need: Set<String>, setMarket: (String) -> Unit, setType: (String) -> Unit) {
-    Lab("Purpose"); FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Lab("Purpose"); FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy((-4).dp)) {
         fun set(m: String, stay: Boolean) { setMarket(m); s.shortlet = stay; s.units.forEach { it.period = if (m == "sell") null else if (stay) "night" else if (it.period in setOf("year", "month")) it.period else "year" } }
         Pill("For rent", market == "rent" && !s.shortlet, { set("rent", false) }); Pill("For sale", market == "sell", { set("sell", false) }); Pill("Short stay", market == "rent" && s.shortlet, { set("rent", true) }) }
-    Lab("Property type", "type" in need); FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { types.forEach { t -> Pill(t, type == t, { setType(t) }) } }
-    Text("Several kinds of units in one place? Choose the building type. You add each kind of unit in the next step.", color = Brand.Muted, fontSize = 12.5.sp)
+    Lab("Property type", "type" in need); FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy((-4).dp)) { types.forEach { t -> Pill(t, type == t, { setType(t) }) } }
+    Text("Several kinds of units in one place? Choose Building. You add each kind of unit in the next step.", color = Brand.Muted, fontSize = 12.5.sp)
     if (!LAND9.matches(type)) { Lab("Condition", "condition" in need); Picks(COND9, { s.condition == it }) { s.condition = it }; Step9("Floors in the building (optional)", s.floors, 1, 200) { s.floors = it } }
 }
 @Composable internal fun AccessStep9(s: Struct9, type: String, need: Set<String>) {
@@ -295,7 +295,7 @@ private val QUICK9 = listOf(Triple("Self contain", "self_contain", 1), Triple("1
 @Composable internal fun Missing9(m: List<Miss9>, jump: (Miss9) -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (m.isEmpty()) Brand.MintSoft else Brand.WarnSoft).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(if (m.isEmpty()) "Everything is in. You can publish." else "${m.size} answer" + (if (m.size == 1) " is" else "s are") + " still needed. Tap one to answer it.", fontWeight = FontWeight.Bold, color = if (m.isEmpty()) Brand.PrimaryDark else Brand.Warn)
-        if (m.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { m.forEach { x -> Pill(x.label, false, { jump(x) }) } }
+        if (m.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy((-4).dp)) { m.forEach { x -> Pill(x.label, false, { jump(x) }) } }
     }
 }
 
