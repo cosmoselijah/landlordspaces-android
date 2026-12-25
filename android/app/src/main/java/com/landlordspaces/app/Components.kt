@@ -152,11 +152,12 @@ fun ListingCard(l: Listing, onClick: () -> Unit, onSave: () -> Unit, modifier: M
             }
             Column(Modifier.padding(14.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(l.priceText, fontWeight = FontWeight.ExtraBold, fontSize = if (compact) 15.sp else 19.sp, color = Brand.Ink)
+                    Text(l.fromText + l.priceText, fontWeight = FontWeight.ExtraBold, fontSize = if (compact) 15.sp else 19.sp, color = Brand.Ink)
                     if (l.periodText.isNotEmpty()) Text(l.periodText, fontSize = 12.sp, color = Brand.Muted, modifier = Modifier.padding(start = 2.dp, bottom = 2.dp))
                     Spacer(Modifier.weight(1f))
                     if (l.verified) Icon(Icons.Filled.Verified, "Verified", Modifier.size(18.dp), tint = Brand.Primary)
                 }
+                if (l.feeNote.isNotEmpty()) Text(l.feeNote, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Brand.PrimaryDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(l.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 if (l.area.isNotEmpty()) Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.LocationOn, null, Modifier.size(15.dp), tint = Brand.Muted)

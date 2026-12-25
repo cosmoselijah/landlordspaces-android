@@ -453,7 +453,7 @@ private fun BrowseCard(l: Listing, onOpen: () -> Unit, onSave: () -> Unit, onCon
             }
             Column(Modifier.padding(14.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(l.priceText, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = Brand.Ink)
+                    Text(l.fromText + l.priceText, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = Brand.Ink)
                     if (l.periodText.isNotEmpty()) Text(l.periodText, fontSize = 12.sp, color = Brand.Muted, modifier = Modifier.padding(start = 2.dp, bottom = 3.dp))
                 }
                 Text(l.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))

@@ -255,7 +255,7 @@ fun ListScreen(
         scope.launch {
             online { repo.session.call("POST", "/listings/$id/publish", JSONObject()) }
                 .onSuccess { message = it.optString("message").ifBlank { "Your listing is live." }; loadServer() }
-                .onFailure { e -> message = friendly(e); if (e is ApiError && e.code == "pin") openWeb("Map pin", "app:loc:$id") else if (e is ApiError && e.code == "photos") openWeb("Edit property", "/account/listings/$id/edit") }
+                .onFailure { e -> message = friendly(e); if (e is ApiError && e.code == "pin") openWeb("Map pin", "app:loc:$id") else if (e is ApiError && e.code in setOf("photos", "details")) editProperty9(id, "") }
         }
     }
     // v3.30.12: puts a closed listing back on the market on the same page address; anything missing opens the edit page
@@ -264,7 +264,7 @@ fun ListScreen(
         scope.launch {
             online { repo.session.fresh("POST", "/listings/$id/relist", JSONObject()) }
                 .onSuccess { message = it.optString("message").ifBlank { "Relisted." }; tab = if (it.optString("status") == "published") "live" else "drafts"; loadServer() }
-                .onFailure { e -> message = friendly(e); if (e is ApiError && e.status == 422) { if (e.code == "pin") openWeb("Map pin", "app:loc:$id") else if (e.code == "photos") openWeb("Relist", "/account/listings/$id/edit?relist=1") } }
+                .onFailure { e -> message = friendly(e); if (e is ApiError && e.status == 422) { if (e.code == "pin") openWeb("Map pin", "app:loc:$id") else if (e.code in setOf("photos", "details")) editProperty9(id, "", relist = true) } }
         }
     }
     fun statusChange(id: Int, status: String, done: String) {
@@ -437,7 +437,7 @@ fun ListScreen(
                             }, { Drafts.stop(ctx, d.id); refreshAll(); message = "Stopped. Photos already sent are kept." })
                         }
                         items(server.take(maxOf(0, limit - shown.size)), key = { "s" + it.optInt("id") }) { s ->
-                            ServerCard(s, tab, { openWeb("Edit property", "/account/listings/" + s.optInt("id") + "/edit") }, openWeb, { st, done -> statusChange(s.optInt("id"), st, done) }, { publishNow(s.optInt("id")) }, { relistNow(s.optInt("id")) })
+                            ServerCard(s, tab, { editProperty9(s.optInt("id"), s.str("market")) }, openWeb, { st, done -> statusChange(s.optInt("id"), st, done) }, { publishNow(s.optInt("id")) }, { relistNow(s.optInt("id")) })
                         }
                     }
                     else -> {
@@ -447,7 +447,7 @@ fun ListScreen(
                             else -> EmptyState("Nothing paused", "Properties you pause or archive appear here.")
                         } }
                         items(server.take(if (expanded) Int.MAX_VALUE else 3), key = { "s" + it.optInt("id") }) { s ->
-                            ServerCard(s, tab, { openWeb("Edit property", "/account/listings/" + s.optInt("id") + "/edit") }, openWeb, { st, done -> statusChange(s.optInt("id"), st, done) }, { publishNow(s.optInt("id")) }, { relistNow(s.optInt("id")) })
+                            ServerCard(s, tab, { editProperty9(s.optInt("id"), s.str("market")) }, openWeb, { st, done -> statusChange(s.optInt("id"), st, done) }, { publishNow(s.optInt("id")) }, { relistNow(s.optInt("id")) })
                         }
                         if (tab == "closed" && server.isNotEmpty() && reminder != null) item(key = "reminder") {
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -686,9 +686,10 @@ private fun ServerCard(s: JSONObject, tab: String, onEdit: () -> Unit, openWeb: 
         p, note, Brand.Muted, if (again) "Relist" else when (status) { "published" -> "View property"; "draft" -> "Publish now"; "pending" -> "In review"; else -> "Continue editing" },
         { if (again) relist() else if (status == "published" && slug.isNotEmpty()) openWeb("Property", "/property/$slug") else if (status == "draft") publish() else onEdit() },
     ) {
-        if (again) MenuItem({ Text("Edit, then relist") }, { openWeb("Relist", "/account/listings/" + s.optInt("id") + "/edit?relist=1") })
+        if (again) MenuItem({ Text("Edit, then relist") }, { editProperty9(s.optInt("id"), s.str("market"), relist = true) })
         if (status == "draft") MenuItem({ Text("Publish now") }, { publish() })
         MenuItem({ Text("Edit") }, { onEdit() })
+        if (s.str("market") != "buy") MenuItem({ Text("Add another unit") }, { editProperty9(s.optInt("id"), s.str("market"), add = true) })
         MenuItem({ Text("Preview") }, { openWeb("Preview", "/account/listings/" + s.optInt("id") + "/preview") })
         if (status == "published") {
             MenuItem({ Text("Share") }, {

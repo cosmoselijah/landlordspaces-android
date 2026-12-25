@@ -63,13 +63,13 @@ fun RelistPrompt(m: JSONObject, onRelist: () -> Unit, onDifferent: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (m.str("cover").isNotEmpty()) AsyncImage(img(m.str("cover")), null, Modifier.size(64.dp, 52.dp).clip(RoundedCornerShape(10.dp)).background(Brand.Bg), contentScale = ContentScale.Crop)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("You listed a similar property before:", fontSize = 13.5.sp, color = Brand.Ink)
+                Text(if (m.optBoolean("add_unit")) "You already have a property at this place:" else "You listed a similar property before:", fontSize = 13.5.sp, color = Brand.Ink)
                 Text(m.str("title") + " (" + m.str("status_label") + (if (m.str("date").isNotEmpty()) ", " + m.str("date") else "") + ").", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Brand.Ink)
             }
         }
-        Text("Reuse it to keep its photos, map pin, description, checks and page address.", fontSize = 12.5.sp, color = Brand.Muted)
-        PrimaryButton("Relist & Update", onRelist, Modifier.fillMaxWidth())
-        OutlineButton("It's a Different Unit", onDifferent, Modifier.fillMaxWidth())
+        Text(if (m.optBoolean("add_unit")) "Add this unit to it, so the whole building stays on one page." else "Reuse it to keep its photos, map pin, description, checks and page address.", fontSize = 12.5.sp, color = Brand.Muted)
+        PrimaryButton(if (m.optBoolean("add_unit")) "Add a unit to it" else "Relist & Update", onRelist, Modifier.fillMaxWidth())
+        OutlineButton(if (m.optBoolean("add_unit")) "It's another property" else "It's a Different Unit", onDifferent, Modifier.fillMaxWidth())
     }
 }
 

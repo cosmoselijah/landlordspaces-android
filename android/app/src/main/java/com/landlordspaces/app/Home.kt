@@ -197,9 +197,10 @@ private fun PropCard(l: Listing, onClick: () -> Unit, onSave: () -> Unit, modifi
             }
             Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(l.priceText, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink, maxLines = 1)
+                    Text(l.fromText + l.priceText, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink, maxLines = 1)
                     if (l.periodText.isNotEmpty()) Text(" " + l.periodText, fontSize = 11.sp, color = Brand.Muted, modifier = Modifier.padding(bottom = 1.dp))
                 }
+                if (l.feeNote.isNotEmpty()) Text(l.feeNote, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Brand.PrimaryDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(l.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Brand.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.LocationOn, null, Modifier.size(14.dp), tint = Brand.Muted)

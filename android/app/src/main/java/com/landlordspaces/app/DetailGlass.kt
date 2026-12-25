@@ -106,6 +106,7 @@ fun DetailGlass(
     var error by remember(key) { mutableStateOf("") }
     var saved by remember(key) { mutableStateOf(false) }
     var enquiry by remember(key) { mutableStateOf(false) }
+    var ask by remember(key) { mutableStateOf("") }
     var booking by remember(key) { mutableStateOf(false) }
     var notice by remember(key) { mutableStateOf("") }
     fun load() { scope.launch { loading = true; error = ""; online { repo.detail(key) }.onSuccess { d = it; saved = it.base.saved }.onFailure { error = friendly(it) }; loading = false } }
@@ -159,7 +160,7 @@ fun DetailGlass(
                     if (l.featured) Tag("Featured", Brand.WarnSoft, Brand.Warn)
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(l.priceText, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
+                    Text(l.fromText + l.priceText, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
                     if (l.periodText.isNotEmpty()) Text(" / " + l.periodText.removePrefix("/"), fontSize = 13.sp, color = Brand.Muted)
                 }
                 val approx = Money.approx(LocalContext.current, l.price, l.currency)
@@ -181,13 +182,14 @@ fun DetailGlass(
         }
         val actions: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                x.structured?.let { v -> UnitSwitcher9(repo, l.id, v, l.currency, x.own, { Nav621.open(PropertyFormRoute(l.id, add = true)) }) { u -> ask = u; enquiry = true } } // v3.30.21
                 AskAiButton("Ask about this property", AskAiRoute("property", l.id.toString(), l.title), Modifier.fillMaxWidth())
                 if (notice.isNotEmpty()) SolidPanel(Modifier.fillMaxWidth(), 12.dp) { Text(notice, color = Brand.PrimaryDark, fontSize = 13.sp) }
                 if (x.own) PrimaryButton("Manage my properties", { openWeb("My Properties", "/account/listings") }, Modifier.fillMaxWidth())
                 else {
                     PrimaryButton("Book a viewing", { booking = true }, Modifier.fillMaxWidth(), icon = Icons.Outlined.CalendarMonth)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(Modifier.weight(1f).height(48.dp).glass(RoundedCornerShape(24.dp)).clickable { enquiry = true }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).height(48.dp).glass(RoundedCornerShape(24.dp)).clickable { ask = ""; enquiry = true }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.ChatBubbleOutline, null, Modifier.size(18.dp), tint = Glass.Text); Text("  Message", color = Glass.Text, fontWeight = FontWeight.SemiBold)
                         }
                         Row(Modifier.weight(1f).height(48.dp).glass(RoundedCornerShape(24.dp)).clickable { openMap(target, true) }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -262,15 +264,15 @@ fun DetailGlass(
                 end = { LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { summary() }; item { actions() } } })
         }
 
-        if (enquiry) EnquiryDialog(repo, l.id, { enquiry = false }) { cid -> enquiry = false; if (cid > 0) openChat(cid) }
+        if (enquiry) EnquiryDialog(repo, l.id, { enquiry = false }, ask) { cid -> enquiry = false; if (cid > 0) openChat(cid) }
         if (booking) ViewingDialog(repo, l.id, { booking = false }) { msg -> booking = false; notice = msg }
     }
 }
 
 @Composable
-internal fun EnquiryDialog(repo: Repo, propertyId: Int, onClose: () -> Unit, onSent: (Int) -> Unit) {
+internal fun EnquiryDialog(repo: Repo, propertyId: Int, onClose: () -> Unit, unit: String = "", onSent: (Int) -> Unit) {
     val scope = rememberCoroutineScope()
-    var text by remember { mutableStateOf("Hello, I am interested in this property. Is it still available?") }
+    var text by remember { mutableStateOf("Hello, I am interested in " + (if (unit.isEmpty()) "this property" else "the $unit at this property") + ". Is it still available?") }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { if (Guest.ask != null) { onClose(); Guest.ask?.invoke() } } // v3.30.12: visitors sign in first

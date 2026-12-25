@@ -95,9 +95,10 @@ fun HomeCard(l: Listing, onClick: () -> Unit, onSave: () -> Unit, modifier: Modi
             }
             Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(l.priceText, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Brand.Ink, maxLines = 1)
+                    Text(l.fromText + l.priceText, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Brand.Ink, maxLines = 1)
                     if (l.periodText.isNotEmpty()) Text(" " + l.periodText.removePrefix("/").let { "/ $it" }, fontSize = 12.sp, color = Brand.Muted, maxLines = 1)
                 }
+                if (l.feeNote.isNotEmpty()) Text(l.feeNote, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Brand.PrimaryDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(l.title, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Brand.Ink)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     Icon(Icons.Outlined.LocationOn, null, Modifier.size(14.dp), tint = Brand.Muted)
@@ -383,9 +384,10 @@ fun MarketHome(
             AsyncImage(model = l.cover, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(84.dp, 64.dp).clip(RoundedCornerShape(10.dp)).background(Brand.Bg))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(l.priceText, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = Brand.Ink)
+                    Text(l.fromText + l.priceText, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = Brand.Ink)
                     if (l.periodText.isNotEmpty()) Text(" / " + l.periodText.removePrefix("/"), fontSize = 11.5.sp, color = Brand.Muted)
                 }
+                if (l.feeNote.isNotEmpty()) Text(l.feeNote, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Brand.PrimaryDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(l.title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(l.area, fontSize = 11.5.sp, color = Brand.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -689,7 +691,7 @@ fun RowCard(l: Listing, onClick: () -> Unit, onSave: () -> Unit) {
                 if (l.alsoListed > 0) Text("Also listed by " + l.alsoListed + " other agent" + (if (l.alsoListed > 1) "s" else ""), fontSize = 11.5.sp, color = Glass.Text2, maxLines = 1)
             }
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(l.priceText, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0B6B45), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(l.fromText + l.priceText, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0B6B45), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (l.periodText.isNotEmpty()) Text(" / " + l.periodText.removePrefix("/"), fontSize = 12.sp, color = Glass.Text2, maxLines = 1)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {

@@ -521,7 +521,8 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             path.startsWith("/account/reservations") -> push(PageRoute("Reservations", path))
             path.startsWith("/account/rent-savings") || path.startsWith("/account/rent-finance") || path.startsWith("/account/rent-loan") || path.startsWith("/account/maintenance-fund") -> push(RentSavingsRoute)
             path.startsWith("/account/rent") || path.startsWith("/tenant-management") || path.startsWith("/pro/tenants") -> push(TenantsRoute)
-            Regex("^/account/listings/\\d+/(edit|floorplan)$").matches(path) -> push(PageRoute("Edit property", path)) // v3.30.11
+            Regex("^/account/listings/\\d+/edit$").matches(path) -> push(PropertyFormRoute(n(2)!!, add = p.contains("add=1"), relist = p.contains("relist=1"))) // v3.30.21: native
+            Regex("^/account/listings/\\d+/floorplan$").matches(path) -> push(PageRoute("Edit property", path)) // v3.30.11
             path.startsWith("/account/listings") || path.startsWith("/account/studio") -> go(Env.WORK, "properties")
             path == "/account/devices" || path == "/account/security" || path.startsWith("/account/sessions") -> push(SecurityRoute)
             path == "/account/notification-settings" -> push(PrefsRoute)
@@ -724,6 +725,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                 is StillAvailableRoute -> StillAvailableScreen(repo, s.id, { pop() }) { slug -> push(ListingScreen(slug)) } // v3.30.3
                 ConnectPortalRoute -> ConnectPortalScreen(repo, { pop() }, { push(InspectJobsRoute) }, { push(ConnectRoute) }, { push(WalletRoute) }, { openWeb("Verification", "app:verification") }) // v3.30.2
                 is NewListingRoute -> NewListingScreen(session, repo, s.market, { pop() })
+                is PropertyFormRoute -> key(s) { PropertyFormScreen(session, repo, s, { pop() }) { t, p -> push(PageRoute(t, p)) } } // v3.30.21
                 WantedRoute -> WantedGlass(repo, { pop() }, openListing, { push(NewListingRoute("buy")) })
                 is MortgageRoute -> MortgageCalc(s.price, s.currency, { pop() }, openWeb)
                 PrefsRoute -> PrefsScreen(repo, { pop() })

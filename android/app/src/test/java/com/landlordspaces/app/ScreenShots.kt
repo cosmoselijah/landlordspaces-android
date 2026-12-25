@@ -278,4 +278,26 @@ class ScreenShots {
         ProOnline.setTold(c); ProOnline.follow(c, true); check(ProOnline.isOn(c)); ProOnline.follow(c, false); check(!ProOnline.isOn(c)) { "did not follow the other device" }
         ProOnline.follow(c, true); check(!ProOnline.isOn(c)) { "an old answer undid the last change" }; later(); ProOnline.follow(c, true); check(ProOnline.isOn(c) && ProOnline.told(c)); ProOnline.offHere(c); check(!ProOnline.isOn(c))
     }
+
+    // v3.30.21: units, fees and totals. The expected sums come from the website's own answer (units659.json, form659.json).
+    private fun demo9(): Struct9 { val u = org.json.JSONObject(res("form659.json")); return Struct9().also { it.load(u.optJSONArray("units"), u.optJSONObject("facts")) } }
+    @Test @Config(sdk = [34]) fun unitSums() {
+        val s = Struct9(); val f = org.json.JSONObject("{\"fees\":{\"agent\":{\"t\":\"pct\",\"v\":10},\"legal\":{\"t\":\"pct\",\"v\":10},\"caution\":{\"t\":\"amt\",\"v\":100000,\"refundable\":true},\"service\":{\"t\":\"amt\",\"v\":60000,\"note\":\"Security\"},\"inspection\":{\"t\":\"none\"},\"renewal\":{\"same\":true},\"other\":[{\"label\":\"development\",\"t\":\"amt\",\"v\":25000}]}}")
+        s.load(org.json.JSONArray("[{\"kind\":\"self_contain\",\"price\":350000,\"period\":\"year\",\"total\":4,\"open\":2}]"), f)
+        val site = org.json.JSONObject(res("units659.json")).getJSONArray("units").getJSONObject(0).getJSONObject("totals"); val c = s.cost(s.units[0], "rent")!!
+        check(c.move == site.getDouble("move_in")) { "move-in ${c.move}" }; check(c.renew == site.getDouble("renewal")) { "renewal ${c.renew}" }
+        val m = s.missing("rent", "House", emptyMap(), 0).map { it.key }; check(m.containsAll(listOf("condition", "bathrooms", "floor", "avail", "city", "pin", "photos", "power"))) { m.toString() }; check("agent" !in m && "renewal" !in m && "confirm" !in m)
+        s.fees.other.add(Fee9("amt", 5000.0).also { it.label = "other"; it.name = "Drink money" }); check(s.missing("rent", "House", emptyMap(), 4).any { it.key == "reason" }) { "slang accepted" }
+        val j = s.put(org.json.JSONObject()); val b = Struct9().also { it.load(org.json.JSONArray(j.getString("units_json")), org.json.JSONObject(j.getString("facts_json"))) }; check(b.cost(b.units[0], "rent")!!.move == c.move + 5000) { "round trip" }
+        val full = demo9(); check(full.missing(if (org.json.JSONObject(res("form659.json")).getJSONObject("fields").getString("market") == "sell") "sell" else "rent", "House", mapOf("state" to true, "city" to true, "neighbourhood" to true, "landmarks" to true, "pin" to true, "confirm" to true), 4).isEmpty()) { "a published property should have nothing missing: " + full.missing("rent", "House", emptyMap(), 4).map { it.key } }
+    }
+    private fun scroll9(name: String, body: @androidx.compose.runtime.Composable () -> Unit) { rule.setContent { LsTheme { androidx.compose.material3.Surface { androidx.compose.foundation.layout.Column(Modifier.padding(androidx.compose.ui.unit.Dp(16f)), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(androidx.compose.ui.unit.Dp(12f))) { body() } } } }; rule.waitForIdle(); rule.onRoot().captureRoboImage("build/shots/$name.png") }
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h2600dp-xhdpi") fun unitsForm() { val s = demo9(); s.open = 0; scroll9("units_form") { UnitsStep9(s, "rent", "House", "NGN", emptyList()) } }
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h900dp-xhdpi") fun unitsEmpty() = scroll9("units_empty") { UnitsStep9(Struct9(), "rent", "House", "NGN", emptyList()) }
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h1300dp-xhdpi") fun unitsPage() { val r = repo(); scroll9("units_page") { UnitSwitcher9(r, 1, org.json.JSONObject(res("units659.json")), "NGN", false, {}) {} } }
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h1500dp-xhdpi") fun unitsAccess() { val s = Struct9(); scroll9("units_access") { Missing9(s.missing("rent", "House", emptyMap(), 1)) {}; AccessStep9(s, "House", emptySet()) } }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun listForm() {
+        val r = repo(); val c = ApplicationProvider.getApplicationContext<android.content.Context>(); rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { ListingEditor(r.session, org.json.JSONObject("{\"types\":[\"House\",\"Apartment\",\"Flat\",\"Room\",\"Land\",\"Shop\"],\"structured\":true,\"min_photos\":4}"), null, c, {}, "rent") } }; settle(2500); rule.onRoot().captureRoboImage("build/shots/list_form.png")
+    }
 }

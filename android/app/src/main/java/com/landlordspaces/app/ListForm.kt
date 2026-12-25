@@ -81,6 +81,7 @@ internal fun statusText(d: Draft): String = when (d.state) {
 @Composable
 internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?, ctx: android.content.Context, onClose: () -> Unit, startMarket: String = "") {
     val scope = rememberCoroutineScope()
+    val formNew = form.has("structured"); val strict9 = form.optBoolean("structured", false); val minPhotos = form.optInt("min_photos", 4)
     val markets = form.optJSONArray("markets").texts().ifEmpty { listOf("sell", "rent", "buy") }
     val types = form.optJSONArray("types").texts()
     val currencies = form.optJSONArray("currencies").texts().ifEmpty { listOf("NGN") }
@@ -107,6 +108,12 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
     var address by remember { mutableStateOf(f.optString("address")) }
     var pinLat by remember { mutableStateOf(if (f.has("lat") && !f.isNull("lat")) f.optDouble("lat") else null) }
     var pinLng by remember { mutableStateOf(if (f.has("lng") && !f.isNull("lng")) f.optDouble("lng") else null) }
+    // v3.30.21: units, fees and building facts (Units659.kt). A draft written with an older version becomes a property with one unit.
+    val st = remember { Struct9().also { s -> if (f.has("units_json")) s.load(try { JSONArray(f.optString("units_json")) } catch (e: Exception) { null }, try { JSONObject(f.optString("facts_json")) } catch (e: Exception) { null })
+        else if (f.optString("price").isNotEmpty() || f.optString("bedrooms").isNotEmpty()) s.units.add(Unit9(JSONObject().put("kind", when (type.lowercase()) { "house" -> "house"; "apartment", "flat" -> "flat"; "room" -> "room"; "office" -> "office"; "shop" -> "shop"; "warehouse" -> "warehouse"; "land" -> "land"; else -> "other" }).put("bedrooms", beds.toIntOrNull() ?: JSONObject.NULL).put("bathrooms", baths.toIntOrNull() ?: JSONObject.NULL).put("price", price.toDoubleOrNull() ?: JSONObject.NULL).put("period", if (market == "rent") period else JSONObject.NULL).put("avail", "now"))) } }
+    var hood by remember { mutableStateOf(f.optString("neighbourhood")) }
+    var landmark by remember { mutableStateOf(f.optString("landmarks")) }
+    var titleAuto by remember { mutableStateOf(f.optString("title").isEmpty() || f.optString("title_auto") == "1") }
     var privacy by remember { mutableStateOf(f.optString("location_privacy").ifEmpty { "area" }) }
     var pinConfirmed by remember { mutableStateOf(f.optBoolean("loc_consent")) }
     val amenities = remember { mutableStateListOf<String>().also { l -> f.optJSONArray("amenities").texts().forEach { l.add(it) } } }
@@ -200,6 +207,8 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
     }
 
     val firstPhoto = photos.firstOrNull { !Drafts.isVideo(it) }
+    if (market != "buy") beds = st.units.firstOrNull()?.bedrooms?.toString() ?: ""
+    fun miss() = if (market == "buy") emptyList() else st.missing(market, type, mapOf("state" to state.isNotBlank(), "city" to city.isNotBlank(), "neighbourhood" to hood.isNotBlank(), "landmarks" to (address.isNotBlank() || landmark.isNotBlank()), "pin" to (pinLat != null), "confirm" to pinConfirmed), photoCount(), minPhotos)
     LaunchedEffect(type, beds, market, pinLat, pinLng, address, city, step >= 2, firstPhoto, different) {
         if (step < 2 || different || (existing?.serverId ?: 0) > 0) { similar = null; return@LaunchedEffect }
         delay(900)
@@ -207,8 +216,9 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
     }
 
     fun commit(send: Boolean, publish: Boolean = false) {
-        val n = price.replace(",", "").trim().toDoubleOrNull()
-        error = when {
+        val best = st.units.filter { (it.price ?: 0.0) > 0 }.minByOrNull { it.price!! }
+        val n = if (market == "buy") price.replace(",", "").trim().toDoubleOrNull() else best?.price ?: 0.0
+        error = if (market != "buy") (if (type.isEmpty()) "Choose a property type." else if (send && st.units.isEmpty()) "Add at least one unit." else if (send && city.isBlank()) "Enter the city." else "") else when {
             title.trim().length < 8 -> "Give the property a descriptive title (at least 8 characters)."
             description.trim().length < 30 -> "Add a description of at least 30 characters."
             type.isEmpty() -> "Choose a property type."
@@ -216,14 +226,20 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
             city.trim().isEmpty() -> "Enter the city."
             else -> ""
         }
-        if (error.isNotEmpty()) { step = if (type.isEmpty()) 0 else if (city.trim().isEmpty() && title.trim().length >= 8 && description.trim().length >= 30 && n != null && n >= 0) 2 else 1; return }
+        if (error.isNotEmpty()) { step = if (type.isEmpty()) 0 else if (market != "buy") (if (st.units.isEmpty()) 1 else 2) else if (city.trim().isEmpty() && title.trim().length >= 8 && description.trim().length >= 30 && n != null && n >= 0) 2 else 1; return }
         val j = JSONObject()
             .put("title", title.trim()).put("description", description.trim()).put("market", market).put("type", type)
             .put("price", n).put("currency", currency).put("negotiable", negotiable)
             .put("bedrooms", beds).put("bathrooms", baths).put("toilets", toilets).put("parking", parking)
             .put("furnishing", furnishing).put("country", defaults.optString("country")).put("state", state.trim()).put("city", city.trim()).put("address", address.trim())
             .put("amenities", JSONArray(amenities.toList()))
-        if (market == "rent") j.put("price_period", period)
+        if (market != "buy") {
+            st.put(j).put("draft", true).put("neighbourhood", hood.trim()).put("landmarks", landmark.trim()).put("title_auto", if (titleAuto || title.isBlank()) "1" else "").put("bedrooms", best?.bedrooms ?: beds).put("bathrooms", best?.bathrooms ?: "").put("parking", st.parking ?: "").put("furnishing", best?.furnishing ?: "")
+            val name = (st.units.firstOrNull()?.name ?: type) + (if (market == "sell") " for sale" else " to rent") + (if (city.isBlank()) "" else " in " + city.trim())
+            if (titleAuto || title.isBlank()) j.put("title", name) // shown in My Properties until the website writes the final title
+            if (!formNew && description.trim().length < 30) j.put("description", (description.trim() + " " + name + ". Contact us on Landlordspaces for a viewing.").trim())
+        }
+        if (market == "rent") j.put("price_period", best?.period ?: period)
         if (ownership.isNotBlank()) j.put("ownership_info", ownership.trim())
         if (docs.isNotEmpty() && market != "buy") j.put("_docs", JSONArray(docs.map { JSONObject().put("path", it.first).put("type", it.second) }))
         j.put("location_privacy", privacy)
@@ -242,7 +258,7 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
     }
 
     val steps = if (market == "buy") listOf("Listing type", "Details & budget", "Location", "Photos & videos", "Review & publish")
-        else listOf("Listing type", "Details & price", "Location & pin", "Photos & videos", "Ownership documents", "Review & publish")
+        else listOf("Property", "Units & price", "Location", "Photos & videos", "Ownership documents", "Check & publish")
     val last = steps.size - 1
     if (step > last) step = last
     val name = steps[step]
@@ -256,6 +272,7 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
                 n == null || n < 0 -> "Enter a valid price."
                 else -> "" }
             "Location", "Location & pin" -> if (city.trim().isEmpty()) "Enter the city." else ""
+            "Property" -> if (type.isEmpty()) "Choose a property type." else ""
             else -> ""
         }
         if (error.isEmpty() && step < last) step += 1
@@ -268,12 +285,35 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
             LinearProgressIndicator(progress = { (step + 1f) / steps.size }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp), color = Brand.Primary, trackColor = Brand.MintSoft)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            similar?.let { m -> if (step >= 2) RelistPrompt(m, { cancel(); Nav621.open(PageRoute("Relist", "/account/listings/" + m.optInt("id") + "/edit?relist=1")) }) { different = true; similar = null } }
+            similar?.let { m -> if (step >= 2) RelistPrompt(m, { cancel(); Nav621.open(PropertyFormRoute(m.optInt("id"), add = m.optBoolean("add_unit"), relist = !m.optBoolean("add_unit"))) }) { different = true; similar = null } }
             if (different && step >= 2 && market != "buy") {
                 LsField(unitLabel, { unitLabel = it.take(40) }, "Unit name (optional), for example Flat 2B")
                 Text("Only you see the unit name.", color = Brand.Muted, fontSize = 12.5.sp)
             }
+            val left = if (market == "buy") emptyList() else miss()
             when (name) {
+                "Property" -> {
+                    Paste9(session) { o ->
+                        o.str("market").let { if (it == "sell" || it == "rent") market = it }; types.firstOrNull { it.equals(o.str("type"), true) }?.let { type = it }; if (o.str("currency") in currencies) currency = o.str("currency")
+                        if (o.str("neighbourhood").isNotEmpty()) hood = o.str("neighbourhood"); if (o.str("city").isNotEmpty()) city = o.str("city"); if (o.str("landmarks").isNotEmpty()) landmark = o.str("landmarks"); if (o.str("description").isNotEmpty()) description = o.str("description"); st.merge(o)
+                    }
+                    PropertyStep9(st, market, type, types, emptySet(), { market = it }, { type = it })
+                    TextButton({ market = "buy"; step = 0 }) { Text("Looking for a property instead? Post a request", color = Brand.Primary) }
+                }
+                "Units & price" -> {
+                    UnitsStep9(st, market, type, currency, left.filter { it.step == 1 })
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Pill(if (negotiable) "Price is negotiable" else "Price is fixed", negotiable, { negotiable = !negotiable }); currencies.forEach { c -> Pill(c, currency == c, { currency = c }) } }
+                }
+                "Check & publish" -> {
+                    if (strict9) Missing9(left) { m -> step = m.step; m.unit?.let { st.open = it; st.view = it } }
+                    Building9(st.units.map { Floor9(it.name, it.price?.let { p -> money(p, currency) } ?: "", it.open, it.total, it.rank) }, st.view, Modifier.fillMaxWidth()) { st.view = it }
+                    st.units.getOrNull(st.view)?.let { u -> st.cost(u, market)?.let { c -> CostBox9(u.name, c, currency, u.period, market == "sell", (u.fees ?: st.fees).inspection.let { i -> if (i.t == null) null else i.worth(0.0) }) } }
+                    Pill("Write the title for me", titleAuto, { titleAuto = !titleAuto })
+                    if (!titleAuto) LsField(title, { title = it.take(140) }, "Title")
+                    LsField(description, { description = it.take(6000) }, "Anything else to say? (optional)", singleLine = false, minLines = 4)
+                    if (amenityList.isNotEmpty()) { Text("Features", fontWeight = FontWeight.SemiBold, color = Brand.Ink); FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { amenityList.forEach { a -> Pill(a, amenities.contains(a), { if (amenities.contains(a)) amenities.remove(a) else amenities.add(a) }) } } }
+                    if (photos.isNotEmpty()) Text(if (photos.all { Drafts.sourceOf(it) == "camera" }) "Every photo and video was taken with the camera here, so it goes live as soon as it is published." else "Some photos or videos come from the gallery, so our team gives the listing a quick check before it goes live.", color = Brand.Muted, fontSize = 12.5.sp)
+                }
                 "Listing type" -> {
                     Text("Saved on this phone as you go. Nothing needs a connection until you press Save and send.", color = Brand.Muted, fontSize = 13.sp)
                     Text("What are you doing?", fontWeight = FontWeight.SemiBold, color = Brand.Ink)
@@ -321,11 +361,15 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
                 "Location", "Location & pin" -> {
                     LsField(city, { city = it }, "City")
                     LsField(state, { state = it }, "State or region")
-                    LsField(address, { address = it }, "Street or area (optional)")
+                    if (market != "buy") LsField(hood, { hood = it.take(80) }, "Neighbourhood, e.g. Woji")
+                    LsField(address, { address = it }, if (market == "buy") "Street or area (optional)" else "Street or address")
+                    if (market != "buy") LsField(landmark, { landmark = it.take(120) }, "Nearest landmark")
                     if (market != "buy") PinSection(session, pinLat, pinLng, listOf(address, city).filter { it.isNotBlank() }.joinToString(", "), privacy, pinConfirmed,
                         { p -> pinLat = p.lat; pinLng = p.lng; pinConfirmed = false }, { privacy = it }, { pinConfirmed = it })
+                    if (market != "buy") AccessStep9(st, type, left.map { it.key }.toSet())
                 }
                 "Photos & videos" -> {
+                    if (market != "buy") Text("At least $minPhotos clear, real photos: front, sitting room, bedroom, kitchen or bathroom.", color = if (photoCount() < minPhotos) Brand.Warn else Brand.Muted, fontSize = 13.sp)
                     MediaStep(photos.toList(), adding, photoCount(), videoCount(),
                         onCamera = { if (!adding && photoCount() < 20) takePhoto() },
                         onRecord = { if (!adding && videoCount() < MAX_VIDEOS) recordVideo() else if (videoCount() >= MAX_VIDEOS) error = "You can add up to $MAX_VIDEOS videos." },
@@ -381,7 +425,9 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (step < last) PrimaryButton("Next: " + steps[step + 1], { next() }, Modifier.fillMaxWidth())
             else {
-                PrimaryButton("Publish now", { commit(true, publish = true) }, Modifier.fillMaxWidth())
+                val m = if (strict9) miss() else emptyList()
+                if (m.isNotEmpty()) PrimaryButton("${m.size} answer" + (if (m.size == 1) "" else "s") + " left", { step = m[0].step; m[0].unit?.let { st.open = it; st.view = it } }, Modifier.fillMaxWidth())
+                else PrimaryButton("Publish now", { commit(true, publish = true) }, Modifier.fillMaxWidth())
                 OutlineButton("Send to my account as a draft", { commit(true) }, Modifier.fillMaxWidth())
                 OutlineButton("Save draft on phone only", { commit(false) }, Modifier.fillMaxWidth())
             }
