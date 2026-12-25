@@ -236,7 +236,7 @@ fun AccountScreen(
             Section(Icons.Outlined.Person, "Personal & Property") {
                 AccountRow(Icons.Outlined.Person, "My Profile", editProfile); Divider1()
                 AccountRow(Icons.Outlined.FavoriteBorder, "Saved Properties", openSaved); Divider1()
-                AccountRow(Icons.Outlined.ViewInAr, "Floor Plan Studio", { openWeb("Floor Plan Studio", "/account/studio") })
+                AccountRow(Icons.Outlined.ViewInAr, "Floor Plan Studio", { Nav621.open(FloorPlansRoute) })
             }
             Section(Icons.Outlined.Groups, "Property Management") {
                 AccountRow(Icons.Outlined.Groups, "Tenant Manager", { openWeb("Tenant Manager", "/pro/tenants") }); Divider1()

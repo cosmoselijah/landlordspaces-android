@@ -59,7 +59,7 @@ private fun dataSaver(c: Context): Boolean = try { (c.getSystemService(Context.C
 internal fun nextIndex(i: Int, n: Int): Int = if (n < 1) 0 else (i + 1) % n
 
 @Composable
-private fun onScreen(): Boolean {
+internal fun onScreen(): Boolean {
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current; var on by remember { mutableStateOf(true) }
     DisposableEffect(owner) { val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_PAUSE) on = false else if (e == Lifecycle.Event.ON_RESUME) on = true }; owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) } }
     return on

@@ -97,6 +97,8 @@ object Guest {
     fun may(s: Screen): Boolean = when (s) {
         is PageRoute -> !PRIVATE.containsMatchIn(s.path)
         is ListingScreen, is GalleryRoute, is MapRoute, is PersonRoute, is ShowroomRoute, is MortgageRoute, is ServiceRequestRoute, is NavToRoute, is LinkGoneRoute, is AskWordsRoute, is AskAiRoute -> true
-        else -> s == InvestCalcRoute || s == WantedRoute || s == ServicesRoute || s == DiscoverRoute || s == CompareRoute || s == IntroRoute || s == AiRoute
+        is PlanRoute -> s.kind == "t" || s.kind == "p"
+        is PlanShowRoute -> s.kind == "t" || s.kind == "p"
+        else -> s == InvestCalcRoute || s == WantedRoute || s == ServicesRoute || s == DiscoverRoute || s == CompareRoute || s == IntroRoute || s == AiRoute || s == FloorPlansRoute
     }
 }

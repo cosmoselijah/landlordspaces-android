@@ -212,7 +212,7 @@ fun DetailGlass(
                     Column(Modifier.weight(1f)) { Text("Mortgage calculator", fontWeight = FontWeight.Bold, color = Glass.Text); Text("Monthly payments for this price", fontSize = 12.5.sp, color = Glass.Text2) }
                     Icon(Icons.Outlined.ChevronRight, null, tint = Glass.Text2)
                 }
-                if (x.hasFloorPlan && x.floorPlanUrl.isNotEmpty()) Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(14.dp)).clickable { openWeb("Floor plan", x.floorPlanUrl) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (x.hasFloorPlan && x.floorPlanUrl.isNotEmpty()) Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(14.dp)).clickable { Nav621.open(PlanRoute("p", l.id, l.title)) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Outlined.GridView, null, tint = Glass.Mint); Text("Floor plan and 3D walkthrough", color = Glass.Text, fontWeight = FontWeight.SemiBold)
                 }
                 Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(14.dp)).clickable { onCompare(l) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {

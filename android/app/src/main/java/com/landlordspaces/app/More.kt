@@ -242,7 +242,7 @@ fun WorkspaceScreen(repo: Repo, onBack: () -> Unit, openListing: (Int) -> Unit, 
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         QuickAction(Icons.Outlined.Savings, "Rent Savings", { openWeb("Rent Savings", "/account/rent-savings") }, Modifier.weight(1f))
-                        QuickAction(Icons.Outlined.ViewInAr, "Floor Plan Studio", { openWeb("Floor Plan Studio", "/account/studio") }, Modifier.weight(1f))
+                        QuickAction(Icons.Outlined.ViewInAr, "Floor Plan Studio", { Nav621.open(FloorPlansRoute) }, Modifier.weight(1f))
                     }
                 } else {
                     if (mine.isEmpty()) EmptyState("No properties yet", "List your first property and it will show here.")

@@ -284,7 +284,7 @@ fun MarketHome(
         HomeCat(Icons.Outlined.Storefront, "Commercial", Brand.Primary) { openSearch("", "commercial", "") },
         HomeCat(Icons.Outlined.AddHome, "List a property", Brand.Primary) { openListProperty() },
         HomeCat(Icons.Outlined.AccountBalanceWallet, "Wallet", Brand.Primary) { openWallet() },
-        HomeCat(Icons.Outlined.Architecture, "Floor Plan Studio", Brand.Primary) { openWeb("Floor Plan Studio", "/account/studio") },
+        HomeCat(Icons.Outlined.Architecture, "Floor Plan Studio", Brand.Primary) { Nav621.open(FloorPlansRoute) },
         HomeCat(Icons.Outlined.Insights, "Reports", Brand.Primary) { openWeb("Property Analytics", "/account/analytics") },
         HomeCat(Icons.Outlined.Translate, "Language & currency", Brand.Primary) { openPrefs() },
         HomeCat(Icons.Outlined.CardGiftcard, "Referral", Brand.Primary) { openWeb("Referral", "app:referral") },

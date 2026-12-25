@@ -318,4 +318,12 @@ class ScreenShots {
         rule.setContent { LsTheme { val p = androidx.compose.foundation.pager.rememberPagerState { shots.size }; page = p.settledPage; androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { MovingGallery(shots, p, "Flat") {} } } }
         settle(1500); check(page == 0) { "moved too early" }; settle(6000); check(page == 1) { "photos did not slide: $page" }
     }
+
+    // v3.30.23: Floor Plan Studio, drawn from the development website's answers
+    private fun plan661(name: String, body: @androidx.compose.runtime.Composable (Repo) -> Unit) { val r = repo(); rule.mainClock.autoAdvance = false; rule.setContent { LsTheme { body(r) } }; settle(2500); rule.onRoot().captureRoboImage("build/shots/$name.png") }
+    private fun plans(edit: (org.json.JSONObject) -> Unit = {}) = org.json.JSONObject(res("plans661.json")).also(edit)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1900dp-xhdpi") fun planStudioReady() = plan661("plan_ready") { PlanStudioScreen(it, {}, {}, plans { p -> p.put("designs", org.json.JSONArray()) }) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1500dp-xhdpi") fun planStudioMine() = plan661("plan_mine") { PlanStudioScreen(it, {}, {}, plans()) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h2400dp-xhdpi") fun planOne() = plan661("plan_one") { r -> val p = org.json.JSONObject(res("plan661.json")); PlanScreen(r, PlanRoute("d", p.getInt("id")), {}, { _, _ -> }, p) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun planPresent() = plan661("plan_present") { r -> val p = org.json.JSONObject(res("plan661.json")); PlanShowScreen(r, PlanShowRoute("d", p.getInt("id")), {}, p) }
 }

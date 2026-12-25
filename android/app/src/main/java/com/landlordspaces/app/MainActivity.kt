@@ -377,7 +377,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             go(Env.MARKET, "search"); return true
         }
         // A visitor reads the public page about a tool or service; a member opens the tool itself.
-        if (guest && q0 in listOf("/tenant-management", "/rent-savings", "/rent-loans", "/floor-plans", "/list-property", "/help", "/relocate", "/contact", "/support")) { push(PageRoute(t, p)); return true }
+        if (guest && q0 in listOf("/tenant-management", "/rent-savings", "/rent-loans", "/list-property", "/help", "/relocate", "/contact", "/support")) { push(PageRoute(t, p)); return true }
         when (q0) {
             "/list-property" -> { push(NewListingRoute("sell")); return true }
             "/tenant-management" -> { push(TenantsRoute); return true }
@@ -441,7 +441,8 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             p == "app:quick-earn" || p == "/account/quick-earn" -> push(QuickEarnRoute)
             p == "app:click-bonus" || p == "/account/bonus" -> push(ClickBonusRoute)
             p == "app:invest" || p == "/tools/investment-calculator" -> push(InvestCalcRoute)
-            (p == "/floor-plans" || p == "/account/studio") && t != "Floor Plan Studio" -> push(FloorPlansRoute)
+            p == "/floor-plans" || p == "/account/studio" || p == "/account/studio/new" -> push(FloorPlansRoute) // v3.30.23: native, for looking and presenting
+            Regex("^/account/studio/\\d+(/view)?$").matches(p) -> push(PlanRoute("d", p.split("/")[3].toInt()))
             p == "app:rent-loan" -> push(RentLoanApplyRoute)
             native603(p) != null -> push(native603(p)!!) // v3.18.0: business, verification, community, valuation, catalogues
             native606(p.substringBefore("?"), Regex("[?&]category=([a-z-]+)").find(p)?.groupValues?.get(1) ?: "", if (p.contains("mode=pick")) "pick" else "") != null -> push(native606(p.substringBefore("?"), Regex("[?&]category=([a-z-]+)").find(p)?.groupValues?.get(1) ?: "", if (p.contains("mode=pick")) "pick" else "")!!)
@@ -506,6 +507,8 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             // v3.30.1: Plan Studio stays on the web. The studio home opens the native Floor plans list; a link to one plan
             // (edit, view, comments, review) opens that plan in the web editor directly.
             path == "/account/studio" || path == "/studio" -> push(FloorPlansRoute)
+            Regex("^/account/studio/\\d+(/view)?$").matches(path) -> push(PlanRoute("d", path.split("/")[3].toInt()))
+            path == "/account/studio/new" -> push(FloorPlansRoute)
             path.startsWith("/account/studio/") -> openWeb("Floor Plan Studio", p)
             path.startsWith("/account/wallet") || path == "/account/payments" -> push(WalletRoute)
             path.startsWith("/account/referrals") || path.startsWith("/referral") -> push(ReferralRoute)
@@ -581,7 +584,9 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             path.startsWith("/property/") -> { val slug = path.removePrefix("/property/").substringBefore("/"); resolve { push(ListingScreen(slug)) } }
             Regex("^/(agents|lister)/[^/]+(/catalog)?$").matches(path) -> resolve { openWeb("Landlordspaces", full) }
             path == "/studio" || path == "/account/studio" -> push(FloorPlansRoute) // v3.30.1: Plan Studio home → native Floor plans list
-            path.startsWith("/account/studio/") -> openWeb("Floor Plan Studio", full.substringBefore("#")) // one plan → the web editor
+            Regex("^/account/studio/\\d+(/view)?$").matches(path) -> push(PlanRoute("d", path.split("/")[3].toInt())) // v3.30.23: one plan opens on its own screen
+            path == "/account/studio/new" -> push(FloorPlansRoute)
+            path.startsWith("/account/studio/") -> openWeb("Floor Plan Studio", full.substringBefore("#")) // workbench and intelligence
             path == "/wallet" -> push(WalletRoute)
             path == "/profile" -> push(ProfileRoute)
             path == "/list-property" -> push(NewListingRoute("sell")) // v3.21.0: the website's new address for listing a property
@@ -620,7 +625,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         SideLink(Icons.Outlined.CardGiftcard, "Referral") { push(ReferralRoute) },
         SideLink(Icons.Outlined.Storage, "Storage and data") { push(StorageRoute) },
         SideLink(Icons.Outlined.Event, "Viewings") { push(ViewingsRoute) },
-        SideLink(Icons.Outlined.Architecture, "Studio (Floor Plan)") { openWeb("Floor Plan Studio", "/account/studio") },
+        SideLink(Icons.Outlined.Architecture, "Studio (Floor Plan)") { Nav621.open(FloorPlansRoute) },
         SideLink(Icons.Outlined.Notifications, "Notifications", unreadNotes) { push(NotificationsRoute) },
         SideLink(Icons.Outlined.Insights, "Reports & Analytics") { openWeb("Property Analytics", "/account/analytics") },
         SideLink(Icons.Outlined.Settings, "Settings") { push(SecurityRoute) },
@@ -779,7 +784,9 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                 QuickEarnRoute -> QuickEarnScreen(repo, { pop() })
                 ClickBonusRoute -> ClickBonusScreen(repo, { pop() }, openListing)
                 InvestCalcRoute -> InvestmentCalculatorScreen { pop() }
-                FloorPlansRoute -> FloorPlansGalleryScreen(repo, { pop() }, openWeb) { push(ServiceRequestRoute("architecture", "pick")) }
+                FloorPlansRoute -> PlanStudioScreen(repo, { pop() }, { push(ServiceRequestRoute("architecture", "pick")) })
+                is PlanRoute -> key(s) { PlanScreen(repo, s, { pop() }, openWeb) }
+                is PlanShowRoute -> key(s) { PlanShowScreen(repo, s, { pop() }) }
                 SupportTicketsRoute -> SupportTicketsScreen(repo, { pop() }) { push(SupportTicketRoute(it)) }
                 is SupportTicketRoute -> SupportTicketScreen(repo, s.ref, { pop() })
                 // v3.27.0: Phase 2 screens

@@ -406,38 +406,6 @@ fun InvestmentCalculatorScreen(onBack: () -> Unit) {
     }
 }
 
-// ===================================================================== Floor plans
-@Composable
-fun FloorPlansGalleryScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit, requestPlan: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var d by remember { mutableStateOf<JSONObject?>(null) }
-    var error by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    fun load() { busy = true; scope.launch { online { repo.session.fresh("GET", "/floor-plans") }.onSuccess { d = it; error = "" }.onFailure { error = friendly(it) }; busy = false } }
-    LaunchedEffect(Unit) { load() }
-    ScreenTemplate("Floor plans", onBack, busy, { load() }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlineButton("Request a floor plan", requestPlan, Modifier.weight(1f)); OutlineButton("Floor Plan Studio", { openWeb("Floor Plan Studio", "/account/studio") }, Modifier.weight(1f))
-        }
-        val x = d
-        if (x == null) { if (error.isNotEmpty()) StateLine(error, true) { load() } else StateLine("Loading…"); return@ScreenTemplate }
-        Text(x.str("note"), color = Brand.Muted, fontSize = 12.5.sp)
-        val ds = x.optJSONArray("designs").objects()
-        if (ds.isEmpty()) StateLine("No floor plans yet. Draw one in Floor Plan Studio on a computer or tablet, or request one from a professional.")
-        val pics = ds.filter { it.str("thumb").isNotEmpty() }
-        ds.forEach { p -> Card621(Modifier.clickable { val i = pics.indexOf(p); if (i >= 0) Nav621.open(GalleryRoute(pics.map { img(it.str("thumb")) }, i, "Floor plans")) }) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (p.str("thumb").isNotEmpty()) AsyncImage(img(p.str("thumb")), p.str("title"), Modifier.size(84.dp).clip(RoundedCornerShape(10.dp)).background(Color.White), contentScale = ContentScale.Fit)
-                Column(Modifier.weight(1f)) {
-                    Text(p.str("title"), fontWeight = FontWeight.Bold, color = Brand.Ink, maxLines = 2)
-                    Text((if (!p.isNull("area")) String.format(java.util.Locale.UK, "%.0f %s² · ", p.optDouble("area"), p.str("unit")) else "") + (if (!p.isNull("rooms")) p.optInt("rooms").toString() + " rooms · " else "") + p.str("state"), color = Brand.Muted, fontSize = 12.5.sp)
-                    val ls = p.optJSONArray("listings").objects(); if (ls.isNotEmpty()) Text("On: " + ls.joinToString(", ") { it.str("title") }, color = Brand.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        } }
-    }
-}
-
 // ===================================================================== Help Centre and Support tickets
 @Composable
 fun HelpCenterScreen(repo: Repo, onBack: () -> Unit, openArticle: (String) -> Unit, openTickets: () -> Unit, openAi: () -> Unit) {
