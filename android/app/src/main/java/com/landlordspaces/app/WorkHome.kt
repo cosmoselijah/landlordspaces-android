@@ -133,6 +133,8 @@ fun WorkHome(
 ) {
     StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    remember { ProOnline.load(ctx) } // v3.30.6: the saved Online switch, before the first frame
     var data by remember { mutableStateOf<JSONObject?>(repo.session.cacheGet("wh:workspace")?.let { try { JSONObject(it) } catch (e: Exception) { null } }) }
     var brief by remember { mutableStateOf<JSONObject?>(repo.session.cacheGet("wh:brief616")?.let { try { JSONObject(it) } catch (e: Exception) { null } }) }
     var balance by remember { mutableStateOf<String?>(null) }
@@ -244,16 +246,17 @@ fun WorkHome(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { k ->
                         if (k.optBoolean("toggle")) {
-                            val on = k.optBoolean("value"); val verified = k.optBoolean("verified")
+                            val on = ProOnline.on.value; val verified = k.optBoolean("verified")
                             Column(Modifier.weight(1f).glass().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Outlined.PowerSettingsNew, null, Modifier.size(18.dp), tint = if (on) Color(0xFF16A34A) else Glass.Text2)
                                     Spacer(Modifier.weight(1f))
                                     Switch(on, { want ->
                                         onlineBusy = true; onlineNote = ""
-                                        scope.launch { online { repo.session.fresh("POST", "/workspace616/online", JSONObject().put("online", want)) }
+                                        if (want) ProOnline.goOnline(ctx) else ProOnline.goOffline(ctx) // v3.30.6: stays on until switched off
+                                        scope.launch { online { repo.session.fresh("POST", "/workspace616/online", JSONObject().put("online", want).put("sticky", true)) }
                                             .onSuccess { r -> onlineNote = r.str("note"); online { repo.session.fresh("GET", "/workspace616?mode=pro") }.onSuccess { brief = it } }
-                                            .onFailure { e -> onlineNote = friendly(e) }; onlineBusy = false }
+                                            .onFailure { e -> onlineNote = friendly(e); if (want) ProOnline.goOffline(ctx, onlineNote) }; onlineBusy = false }
                                     }, enabled = verified && !onlineBusy, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A)))
                                 }
                                 Text(if (on) k.str("text").ifEmpty { "Online" } else "Offline", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Glass.Text)

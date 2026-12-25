@@ -151,7 +151,7 @@ object Drafts {
                 try {
                     var d = get(c, id) ?: continue
                     if (d.serverId == 0) {
-                        val body = JSONObject(d.fields.toString()).apply { remove("_docs") } // documents go up separately, privately
+                        val body = JSONObject(d.fields.toString()).apply { remove("_docs"); remove("_publish") } // documents go up separately, privately
                         val j = session.call("POST", "/listings", body)
                         update(c, id) { it.serverId = j.optInt("id") }
                         d = get(c, id) ?: continue
@@ -189,10 +189,25 @@ object Drafts {
                         update(c, id) { x -> val a = x.fields.optJSONArray("_docs") ?: JSONArray(); val rest = JSONArray(); for (k in 1 until a.length()) rest.put(a.get(k)); x.fields.put("_docs", rest) }
                     }
                     if (stopped || get(c, id)?.state == "draft") { update(c, id) { it.note = "Stopped. " + it.uploaded + " of " + it.photos.size + " photos sent. Tap Send to continue." }; continue }
+                    // v3.30.6: "Publish now" - once the property, photos and documents are up, publish it with the website's rules.
+                    var pubNote = ""
+                    val want = get(c, id)?.fields?.optBoolean("_publish") == true
+                    if (want) {
+                        update(c, id) { it.note = "Publishing" }
+                        val sid = get(c, id)?.serverId ?: 0
+                        pubNote = try {
+                            val r = session.call("POST", "/listings/$sid/publish", JSONObject())
+                            r.optString("message").ifBlank { "Your listing is live." }
+                        } catch (e: ApiError) {
+                            if (e.status == 401 || e.status == 429 || e.status >= 500) throw e
+                            "Saved as a draft but not published yet: " + (e.message ?: "please check the listing.") + " Fix it, then tap Publish now in My Properties."
+                        }
+                    }
                     update(c, id) { x ->
                         x.photos.forEach { try { File(it).delete() } catch (e: Exception) { } }
                         x.state = "sent"
-                        x.note = ""
+                        x.note = pubNote
+                        x.fields.remove("_publish")
                     }
                     done++
                 } catch (e: ApiError) {

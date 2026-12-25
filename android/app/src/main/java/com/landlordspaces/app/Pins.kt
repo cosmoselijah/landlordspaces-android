@@ -180,16 +180,19 @@ fun PinPicker(session: Session, startLat: Double?, startLng: Double?, hintAddres
             }.onFailure { gpsBusy = false; note = it.message ?: "No GPS reading." }
         }
     }
-    androidx.compose.ui.window.Dialog(onDismissRequest = { onDone(null) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(Color.White)) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    // v3.30.6: the picker window now receives the system bar and keyboard sizes (decorFitsSystemWindows = false), so the
+    // buttons always sit above the navigation bar and the keyboard instead of being cut off at the bottom.
+    androidx.compose.ui.window.Dialog(onDismissRequest = { onDone(null) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val focus = androidx.compose.ui.platform.LocalFocusManager.current
+        Column(Modifier.fillMaxSize().background(Color.White).windowInsetsPadding(WindowInsets.safeDrawing)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ onDone(null) }) { Icon(Icons.Outlined.Close, "Close", tint = Brand.Ink) }
                 Text("Place the map pin", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Brand.Ink, modifier = Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 LsField(query, { query = it }, "Search the address", Modifier.weight(1f), icon = Icons.Outlined.Search)
                 FilledIconButton({
-                    searching = true; results = emptyList()
+                    focus.clearFocus(); searching = true; results = emptyList()
                     scope.launch {
                         online { session.fresh("GET", "/geocode?q=" + java.net.URLEncoder.encode(query.trim(), "UTF-8")) }
                             .onSuccess { searching = false; results = it.optJSONArray("results").objects(); if (results.isEmpty()) note = "Nothing found for that address. Move the map to the property instead." }
@@ -199,9 +202,10 @@ fun PinPicker(session: Session, startLat: Double?, startLng: Double?, hintAddres
                     if (searching) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp) else Icon(Icons.Outlined.Search, "Search", tint = Color.White)
                 }
             }
-            if (results.isNotEmpty()) LazyColumn(Modifier.fillMaxWidth().heightIn(max = 200.dp).padding(horizontal = 12.dp)) {
+            if (results.isNotEmpty()) LazyColumn(Modifier.fillMaxWidth().heightIn(max = 160.dp).padding(horizontal = 12.dp)) {
                 items(results) { r ->
                     Text(r.str("label"), fontSize = 13.sp, color = Brand.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().clickable {
+                        focus.clearFocus()
                         go(r.optDouble("lat"), r.optDouble("lng"), 18, null); at = Pair(r.optDouble("lat"), r.optDouble("lng")); source = "search"; accuracy = null; results = emptyList()
                         note = "Search finds the street or area, not the building. Move the map until the pin sits on the actual roof."
                     }.padding(vertical = 8.dp))
@@ -219,16 +223,18 @@ fun PinPicker(session: Session, startLat: Double?, startLng: Double?, hintAddres
                     SmallFloatingActionButton({ web?.evaluateJavascript("zoom(-1)", null) }, containerColor = Color.White) { Icon(Icons.Outlined.Remove, "Zoom out", tint = Brand.Ink) }
                 }
             }
-            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (note.isNotEmpty()) Text(note, fontSize = 12.5.sp, color = Brand.Muted)
-                Text(coord(at.first) + ", " + coord(at.second) + "  ·  " + when (source) { "gps" -> "from GPS at the property"; "search" -> "from address search (check it)"; "map" -> "placed on the map"; else -> "not placed yet" },
-                    fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Brand.Ink)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton({ useGps() }, Modifier.weight(1f).height(48.dp), enabled = !gpsBusy) {
+            // The action panel: never squeezed by the map (the map takes what is left), always above the system bars.
+            Surface(Modifier.fillMaxWidth(), color = Color.White, shadowElevation = 10.dp) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (note.isNotEmpty()) Text(note, fontSize = 12.5.sp, color = Brand.Muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(coord(at.first) + ", " + coord(at.second) + "  ·  " + when (source) { "gps" -> "from GPS at the property"; "search" -> "from address search (check it)"; "map" -> "placed on the map"; else -> "not placed yet" },
+                        fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Brand.Ink)
+                    PrimaryButton(if (source == "none") "Move the map to the property first" else "Use this position", { onDone(PickedPin(at.first, at.second, source, accuracy)) },
+                        Modifier.fillMaxWidth().heightIn(min = 54.dp), enabled = !gpsBusy && source != "none")
+                    OutlinedButton({ useGps() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !gpsBusy) {
                         if (gpsBusy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Brand.Primary) else Icon(Icons.Outlined.MyLocation, null, tint = Brand.Primary)
-                        Text("  I'm at the property", color = Brand.Primary, fontSize = 13.sp)
+                        Text("  I'm at the property (use GPS)", color = Brand.Primary, fontSize = 14.sp)
                     }
-                    PrimaryButton("Use this position", { onDone(PickedPin(at.first, at.second, source, accuracy)) }, Modifier.weight(1f), enabled = !gpsBusy && source != "none")
                 }
             }
         }

@@ -72,7 +72,7 @@ private fun JSONArray?.texts(): List<String> {
 internal fun statusText(d: Draft): String = when (d.state) {
     "queued" -> "Waiting for network. It will send by itself."
     "sending" -> d.note.ifBlank { "Sending..." }
-    "sent" -> "Saved to your account as a draft. Open My Properties to preview and publish."
+    "sent" -> d.note.ifBlank { "Saved to your account as a draft. Open My Properties and tap Publish now." }
     "failed" -> d.note.ifBlank { "The server could not accept this property." }
     else -> d.note.ifBlank { "Draft saved on this phone." }
 }
@@ -163,7 +163,7 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
         onClose()
     }
 
-    fun commit(send: Boolean) {
+    fun commit(send: Boolean, publish: Boolean = false) {
         val n = price.replace(",", "").trim().toDoubleOrNull()
         error = when {
             title.trim().length < 8 -> "Give the property a descriptive title (at least 8 characters)."
@@ -185,6 +185,7 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
         if (docs.isNotEmpty() && market != "buy") j.put("_docs", JSONArray(docs.map { JSONObject().put("path", it.first).put("type", it.second) }))
         j.put("location_privacy", privacy)
         if (pinLat != null && pinLng != null) { j.put("lat", pinLat).put("lng", pinLng); if (pinConfirmed) j.put("loc_consent", true) }
+        if (send && publish) j.put("_publish", true) // v3.30.6: publish as soon as it is uploaded
         removedOld.forEach { try { File(it).delete() } catch (e: Exception) { } }
         val d = existing ?: Draft(java.util.UUID.randomUUID().toString(), j, mutableListOf(), "draft", 0, 0, "", 0L)
         d.fields = j
@@ -336,7 +337,9 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
                     ).plus(if (market != "buy") listOf("Ownership documents" to (if (docs.isEmpty()) "none yet" else docs.size.toString() + " to send")) else emptyList()).forEach { (k, v) ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text(k, Modifier.weight(0.42f), color = Brand.Muted, fontSize = 13.5.sp); Text(v, Modifier.weight(0.58f), color = if (v == "missing") Brand.Danger else Brand.Ink, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold) }
                     }
-                    Text("Sending saves it to your account as a draft first; it is published after the usual checks, the same as on the website.", color = Brand.Muted, fontSize = 12.5.sp)
+                    Text("Publish now uploads it and puts it live with the same checks as the website (at least one photo" + (if (market != "buy") " and a confirmed map pin, if you placed one" else "") + "). With no connection it waits and publishes by itself when you are back online. A listing flagged by our checks is held for a quick team review.", color = Brand.Muted, fontSize = 12.5.sp)
+                    if (market != "buy" && photos.isEmpty()) Text("Add at least one photo to publish.", color = Brand.Danger, fontSize = 13.sp)
+                    if (market != "buy" && pinLat != null && !pinConfirmed) Text("Tick \"I confirm this pin is the exact property\" on the Location step, or the listing stays a draft.", color = Brand.Danger, fontSize = 13.sp)
                 }
             }
             if (error.isNotEmpty()) Text(error, color = Brand.Danger, fontSize = 14.sp)
@@ -345,7 +348,8 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (step < last) PrimaryButton("Next: " + steps[step + 1], { next() }, Modifier.fillMaxWidth())
             else {
-                PrimaryButton("Save and send when online", { commit(true) }, Modifier.fillMaxWidth())
+                PrimaryButton("Publish now", { commit(true, publish = true) }, Modifier.fillMaxWidth())
+                OutlineButton("Send to my account as a draft", { commit(true) }, Modifier.fillMaxWidth())
                 OutlineButton("Save draft on phone only", { commit(false) }, Modifier.fillMaxWidth())
             }
         }

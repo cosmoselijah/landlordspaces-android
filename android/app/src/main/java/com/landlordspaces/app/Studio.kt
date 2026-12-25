@@ -247,6 +247,15 @@ fun ListScreen(
         templatesOpen = false
         editing = Draft(java.util.UUID.randomUUID().toString(), j, mutableListOf(), "draft", 0, 0, "", 0L)
     }
+    // v3.30.6: publish a draft with the website's rules; when the pin needs confirming, open the pin screen for that listing
+    fun publishNow(id: Int) {
+        message = "Publishing…"
+        scope.launch {
+            online { repo.session.call("POST", "/listings/$id/publish", JSONObject()) }
+                .onSuccess { message = it.optString("message").ifBlank { "Your listing is live." }; loadServer() }
+                .onFailure { e -> message = friendly(e); if (e is ApiError && e.code == "pin") openWeb("Map pin", "app:loc:$id") else if (e is ApiError && e.code == "photos") openWeb("Edit property", "/account/listings/$id/edit") }
+        }
+    }
     fun statusChange(id: Int, status: String, done: String) {
         scope.launch {
             online { repo.setListingStatus(id, status) }.onSuccess { message = done; loadServer() }.onFailure { message = friendly(it) }
@@ -408,7 +417,7 @@ fun ListScreen(
                             }, { Drafts.stop(ctx, d.id); refreshAll(); message = "Stopped. Photos already sent are kept." })
                         }
                         items(server.take(maxOf(0, limit - shown.size)), key = { "s" + it.optInt("id") }) { s ->
-                            ServerCard(s, tab, { openWeb("Edit property", "/account/listings/" + s.optInt("id") + "/edit") }, openWeb, { st, done -> statusChange(s.optInt("id"), st, done) })
+                            ServerCard(s, tab, { openWeb("Edit property", "/account/listings/" + s.optInt("id") + "/edit") }, openWeb, { st, done -> statusChange(s.optInt("id"), st, done) }, { publishNow(s.optInt("id")) })
                         }
                     }
                     "pending" -> {
@@ -431,7 +440,7 @@ fun ListScreen(
                     else -> {
                         if (server.isEmpty()) item(key = "empty") { EmptyState(if (tab == "published") "No published properties" else "No archived properties", "Properties you " + (if (tab == "published") "publish from My Properties" else "archive") + " appear here.") }
                         items(server.take(if (expanded) Int.MAX_VALUE else 3), key = { "s" + it.optInt("id") }) { s ->
-                            ServerCard(s, tab, { openWeb("Edit property", "/account/listings/" + s.optInt("id") + "/edit") }, openWeb, { st, done -> statusChange(s.optInt("id"), st, done) })
+                            ServerCard(s, tab, { openWeb("Edit property", "/account/listings/" + s.optInt("id") + "/edit") }, openWeb, { st, done -> statusChange(s.optInt("id"), st, done) }, { publishNow(s.optInt("id")) })
                         }
                     }
                 }
@@ -639,7 +648,7 @@ private fun LocalDraftCard(
 }
 
 @Composable
-private fun ServerCard(s: JSONObject, tab: String, onEdit: () -> Unit, openWeb: (String, String) -> Unit, change: (String, String) -> Unit) {
+private fun ServerCard(s: JSONObject, tab: String, onEdit: () -> Unit, openWeb: (String, String) -> Unit, change: (String, String) -> Unit, publish: () -> Unit = {}) {
     val ctx = LocalContext.current
     val p = Progress(s.optInt("photos"), s.optBoolean("has_description"), s.optBoolean("has_price"), s.optBoolean("has_location"))
     val cover = img(s.optString("cover"))
@@ -655,9 +664,10 @@ private fun ServerCard(s: JSONObject, tab: String, onEdit: () -> Unit, openWeb: 
     DraftShell(
         s.optString("title").ifBlank { "Untitled property" }, badge, color, line + " · " + s.optInt("views") + " views", s.optInt("photos"),
         { if (cover.isNotEmpty()) AsyncImage(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) },
-        p, "", Brand.Muted, if (status == "published") "View property" else "Continue editing",
-        { if (status == "published" && slug.isNotEmpty()) openWeb("Property", "/property/$slug") else onEdit() },
+        p, "", Brand.Muted, when (status) { "published" -> "View property"; "draft" -> "Publish now"; "pending" -> "In review"; else -> "Continue editing" },
+        { if (status == "published" && slug.isNotEmpty()) openWeb("Property", "/property/$slug") else if (status == "draft") publish() else onEdit() },
     ) {
+        if (status == "draft" || status == "archived") MenuItem({ Text("Publish now") }, { publish() })
         MenuItem({ Text("Edit") }, { onEdit() })
         MenuItem({ Text("Preview") }, { openWeb("Preview", "/account/listings/" + s.optInt("id") + "/preview") })
         if (status == "published") {

@@ -491,23 +491,23 @@ fun ProConsoleScreen(repo: Repo, onBack: () -> Unit, openOrder: (String) -> Unit
     var here by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var tick by remember { mutableIntStateOf(0) }
     val seen = remember { HashSet<Int>() }
-    fun load() { scope.launch { online { repo.session.callSite("GET", "/api/services/pro") }.onSuccess { j -> d = j; error = ""; if (tick == 0) on = j.optJSONObject("presence")?.str("state")?.let { it != "offline" } ?: false
+    fun load() { scope.launch { online { repo.session.callSite("GET", "/api/services/pro") }.onSuccess { j -> d = j; error = ""; if (tick == 0) on = ProOnline.isOn(ctx)
         j.optJSONArray("offers").objects().forEach { if (seen.add(it.optInt("invite_id"))) { try { android.media.RingtoneManager.getRingtone(ctx, android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION))?.play() } catch (e: Exception) { } } } }.onFailure { if (d == null) error = friendly(it) } } }
     LaunchedEffect(Unit) { while (true) { load(); delay(5000); tick++ } }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
-    // heartbeat while switched on and this screen is open (the website shows the professional as online)
-    LaunchedEffect(on) {
-        if (!on) return@LaunchedEffect
-        if (!LocationSync.granted(ctx)) ask.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
-        while (on) {
-            if (LocationSync.granted(ctx)) oneFix(ctx) { p -> if (p != null) here = p }
-            val b = JSONObject().put("online", true).apply { here?.let { put("lat", it.first).put("lng", it.second) } }
-            online { repo.session.callSite("POST", "/api/services/pro/beat", b) }.onFailure { notice = friendly(it); on = false }
-            delay(30000)
-        }
+    // v3.30.6: the switch stays on until the professional switches it off (a background service keeps them online, see OnlineService.kt)
+    val askNotes = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) { ProOnline.load(ctx); on = ProOnline.on.value }
+    LaunchedEffect(ProOnline.on.value) { on = ProOnline.on.value; if (ProOnline.note.value.isNotEmpty()) notice = ProOnline.note.value }
+    fun setOn(v: Boolean) {
+        tick++
+        if (v) {
+            if (!LocationSync.granted(ctx)) ask.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+            if (android.os.Build.VERSION.SDK_INT >= 33) askNotes.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            ProOnline.goOnline(ctx); on = true
+            scope.launch { online { repo.session.callSite("POST", "/api/services/pro/beat", JSONObject().put("online", true).put("sticky", true)) }.onFailure { notice = friendly(it); ProOnline.goOffline(ctx, notice); on = false }; load() }
+        } else { ProOnline.goOffline(ctx); on = false; scope.launch { delay(800); load() } }
     }
-    DisposableEffect(Unit) { onDispose { } }
-    fun setOn(v: Boolean) { on = v; tick++; if (!v) scope.launch { online { repo.session.callSite("POST", "/api/services/pro/beat", JSONObject().put("online", false)) }; load() } }
     val j = d
     Box(Modifier.fillMaxSize().glassBackground()) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding().imePadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -521,7 +521,7 @@ fun ProConsoleScreen(repo: Repo, onBack: () -> Unit, openOrder: (String) -> Unit
                 item {
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (on) Color(0xFFECFDF5) else Color.White).border(1.dp, Glass.Edge, RoundedCornerShape(20.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(12.dp).clip(CircleShape).background(if (on) Color(0xFF16A34A) else Color(0xFF9CA3AF)))
-                        Column(Modifier.weight(1f).padding(start = 10.dp)) { Text(if (on) "Online" else "Offline", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Glass.Text); Text(if (on) "Keep this screen open to receive offers." else "Go online to receive instant jobs near you.", fontSize = 12.sp, color = Glass.Text2) }
+                        Column(Modifier.weight(1f).padding(start = 10.dp)) { Text(if (on) "Online" else "Offline", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Glass.Text); Text(if (on) "You stay online until you switch off, even with the app closed." else "Go online to receive instant jobs near you.", fontSize = 12.sp, color = Glass.Text2) }
                         Switch(on, { setOn(it) }, enabled = j.optBoolean("verified"))
                     }
                 }

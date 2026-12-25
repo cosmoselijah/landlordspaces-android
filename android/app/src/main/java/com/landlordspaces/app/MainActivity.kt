@@ -111,6 +111,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         super.onStart()
         val s = appSession ?: return
         lifecycleScope.launch { LocationContext.onForeground(this@MainActivity, s) }
+        ProOnline.resume(this) // v3.30.6: a professional who left the Online switch on stays online
     }
     /** Live location stops as soon as the app is no longer on screen. */
     override fun onStop() {
