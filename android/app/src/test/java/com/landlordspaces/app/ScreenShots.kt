@@ -25,31 +25,32 @@ class ScreenShots {
     private fun settle(ms: Long) { val end = System.currentTimeMillis() + ms; while (System.currentTimeMillis() < end) { Thread.sleep(250); rule.mainClock.advanceTimeBy(250) } ; rule.waitForIdle() }
     private fun repo() = Repo(Session(ApplicationProvider.getApplicationContext()))
 
-    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi")
-    fun home() {
-        val r = repo()
+    // v3.30.12: the website homepage in the app, drawn from a saved copy of the development website's answer
+    private fun res(n: String) = javaClass.classLoader!!.getResource(n)!!.readText()
+    private fun shotHome(name: String, guest: Boolean) {
+        val r = repo(); r.session.cachePut("home649", res("home649.json"))
         rule.mainClock.autoAdvance = false
-        rule.setContent { LsTheme { Scaffold(bottomBar = { GlassNavBar(MARKET_DESTS, "home", mapOf("home" to 0)) {} }) { p -> Box(Modifier.fillMaxSize().padding(p)) { MarketHome(r, false, null, Env.MARKET, {}, {}, { _, _, _ -> }, { _, _ -> }, {}, {}, {}, {}) } } } }
-        settle(12000)
-        rule.onRoot().captureRoboImage("build/shots/home_phone.png")
+        rule.setContent { LsTheme { Scaffold(bottomBar = { GlassNavBar(MARKET_DESTS, "home", emptyMap()) {} }) { p -> Box(Modifier.fillMaxSize().padding(p)) { HomeFull(r, false, { _, _ -> }, {}, {}, if (guest) null else ({}), {}) } } } }
+        settle(9000)
+        rule.onRoot().captureRoboImage("build/shots/$name.png")
     }
-
-    @Test @Config(sdk = [34], qualifiers = "w412dp-h4200dp-xxhdpi")
-    fun homeLong() {
-        val r = repo()
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun home() = shotHome("home_phone", true)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h5600dp-hdpi") fun homeLong() = shotHome("home_long", false)
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi") fun homeSmall() = shotHome("home_small", false)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h2000dp-xhdpi")
+    fun myProperties() {
+        val r = repo(); val c = ApplicationProvider.getApplicationContext<android.content.Context>(); val j = org.json.JSONObject(res("closed649.json"))
+        c.getSharedPreferences("ls_studio", 0).edit().putString("items649:live", j.optJSONArray("items").toString()).putString("counts649", "{\"live\":9,\"closed\":1,\"paused\":0,\"draft\":0,\"views\":15526}").commit()
         rule.mainClock.autoAdvance = false
-        rule.setContent { LsTheme { MarketHome(r, false, null, Env.MARKET, {}, {}, { _, _, _ -> }, { _, _ -> }, {}, {}, {}, {}) } }
-        settle(15000)
-        rule.onRoot().captureRoboImage("build/shots/home_long.png")
+        rule.setContent { LsTheme { ListScreen(r.session, r, { _, _ -> }, {}) } }
+        settle(6000)
+        rule.onRoot().captureRoboImage("build/shots/my_properties.png")
     }
-
-    @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
-    fun homeSmall() {
-        val r = repo()
-        rule.mainClock.autoAdvance = false
-        rule.setContent { LsTheme { Scaffold(bottomBar = { GlassNavBar(MARKET_DESTS, "home", emptyMap()) {} }) { p -> Box(Modifier.fillMaxSize().padding(p)) { MarketHome(r, false, null, Env.MARKET, {}, {}, { _, _, _ -> }, { _, _ -> }, {}, {}, {}, {}) } } } }
-        settle(12000)
-        rule.onRoot().captureRoboImage("build/shots/home_small.png")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h400dp-xhdpi")
+    fun relist() {
+        rule.setContent { LsTheme { Box(Modifier.padding(androidx.compose.ui.unit.Dp(16f))) { RelistPrompt(org.json.JSONObject().put("title", "3 bedroom flat in Lekki").put("status_label", "Rented").put("date", "10 May 2026"), {}, {}) } } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/shots/relist.png")
     }
 
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi")
