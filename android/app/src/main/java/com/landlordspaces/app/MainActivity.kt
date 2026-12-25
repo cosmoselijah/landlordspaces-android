@@ -194,11 +194,13 @@ fun App(session: Session, link: MutableState<String?>) {
         when (phase) {
             "intro" -> { val sc by Social.pending.collectAsState(); if (sc != null) phase = "auth"; Onboarding { phase = "auth" } }
             "bio" -> BiometricGate(onUnlocked = { Launch.signedIn = true; phase = "main" }, onPassword = { phase = "auth" })
-            "auth" -> AuthScreen(session, startRegister = false, onDone = { Launch.signedIn = true; Launch.notice = ""; AppUpdate.justSignedIn = true; phase = "main" }, onBack = { phase = "intro" }, notice = Launch.notice)
+            // v3.30.11: services are open to everyone; signing in is the last step and the filled form comes back
+            "guest" -> GuestServices(session, { phase = "auth" }) { Launch.notice = "Last step: create a free account or sign in. Your booking is saved and opens again right after."; phase = "auth" }
+            "auth" -> AuthScreen(session, startRegister = false, onGuest = { phase = "guest" }, onDone = { Launch.signedIn = true; Launch.notice = ""; AppUpdate.justSignedIn = true; phase = "main" }, onBack = { phase = "intro" }, notice = Launch.notice)
             // v3.13.0: location first. Until it is allowed and switched on, the member sees only the location step (or signs out).
-            else -> if (emailAsk) EmailVerifyScreen(session, { emailAsk = false }, { emailAsk = false })
-                else if (!gateOk) LocationGate(session, onSignOut = { session.signOut(); Alerts.stop(context); Push.forget(context); Drafts.clearAll(context); Launch.signedIn = false; Launch.notice = ""; phase = "auth" }) { gateOk = true }
-                else MainShell(session, link) { Drafts.clearAll(context); EmailGate.asked = false; Launch.signedIn = false; Launch.notice = ""; phase = "auth" }
+            else -> if (emailAsk && !SvcDraft.live) EmailVerifyScreen(session, { emailAsk = false }, { emailAsk = false })
+                else if (!gateOk && !SvcDraft.live) LocationGate(session, onSignOut = { session.signOut(); Alerts.stop(context); Push.forget(context); Drafts.clearAll(context); Launch.signedIn = false; Launch.notice = ""; phase = "auth" }) { gateOk = true }
+                else MainShell(session, link) { Drafts.clearAll(context); SvcDraft.clear(context); EmailGate.asked = false; Launch.signedIn = false; Launch.notice = ""; phase = "auth" }
         }
         // v3.30.5: update check right after sign-in (ignores the 6-hour pause) and on cold start; the prompt sits above everything
         if (phase == "main") {
@@ -310,11 +312,24 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
     DisposableEffect(Unit) { Nav621.push = { push(it) }; onDispose { Nav621.push = null } }
     // Display currency and exchange rates for "≈" prices, from the account and the website.
     LaunchedEffect(Unit) { online { Money.refresh(context, session) } }
-    val openWeb: (String, String) -> Unit = { t, p0 ->
+    /** Opens the app's own screen for a website address; false when the app has no screen of its own for it. */
+    fun nativeFor(t: String, p0: String): Boolean {
         // Old app links that do not exist on the website go to the right page (they used to open "Page not found").
         val p = when (p0) { "/wanted", "/requests" -> "/buy"; "/pro/tenants" -> "/tenant-management"; // v3.23.1: website phase 612 names
-            "/account/verify" -> "/account/verification"; "/ai" -> "/ask"; "/account/security" -> "/account/profile"; else -> p0 }
+            "/account/verify" -> "/account/verification"; "/ai" -> "/ask"; else -> p0 }.let { if (it.startsWith(SITE)) it.removePrefix(SITE).ifEmpty { "/" } else it }
+        val q0 = p.substringBefore("#").substringBefore("?")
         when {
+            // v3.30.11: every remaining money, saved, viewing, profile and security address has its own screen
+            q0 == "/account" || q0 == "/account/dashboard" -> go(Env.WORK, "overview")
+            q0 == "/account/wallet/withdraw" && t == "Bank accounts" -> push(BanksRoute)
+            q0 == "/account/wallet" || q0 == "/wallet" || q0 == "/account/payments" || q0.startsWith("/account/wallet/add") || q0 == "/account/wallet/transactions" || q0 == "/account/wallet/withdraw" -> push(WalletRoute)
+            q0 == "/account/rent-vault" || q0 == "/account/rent-finance" || q0 == "/account/maintenance-fund" -> push(RentSavingsRoute)
+            q0 == "/account/saved" || q0 == "/saved" || q0 == "/account/favourites" -> push(SavedRoute)
+            q0 == "/account/inspections" || q0 == "/account/viewings" || q0 == "/account/field-visits" -> push(ViewingsRoute)
+            q0 == "/account/billing" -> push(VerificationRoute)
+            q0 == "/account/profile" || q0 == "/account/profile/edit" -> push(ProfileRoute)
+            q0 == "/account/security" || q0 == "/account/devices" -> push(SecurityRoute)
+            q0 == "/account/notification-settings" -> push(PrefsRoute)
             // v3.30.0: these open native screens (they used to open website pages)
             Regex("^/account/listings/(\\d+)/still-available$").matches(p) -> push(StillAvailableRoute(p.split("/")[3].toInt())) // v3.30.3
             p == "/account/listings/new" || p == "app:list-property" -> push(NewListingRoute("sell"))
@@ -371,14 +386,23 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             p == "/tools/mortgage-calculator" -> push(MortgageRoute(0.0, ""))
             p == "/account/connect/mine" -> push(ConnectRoute)
             p == "/account/listings" -> go(Env.WORK, "properties")
-            p == "/account/wallet" -> go(Env.WORK, "money")
             p == "/search?view=map" -> go(Env.MARKET, "map")
             p == "/account/deals" || p == "/account/deposits" -> push(DealsRoute)
             p == "/tenant-management" && (t == "Tenant Management" || t == "Tenant Manager") -> push(TenantsRoute)
-            p == "/account/profile" && t == "My Profile" -> push(ProfileRoute)
-            p == "/account/security" -> push(SecurityRoute)
             p == "/help" && t == "Help & Support" -> push(HelpRoute)
-            else -> push(WebRoute(t, p))
+            else -> return false
+        }
+        return true
+    }
+    // v3.30.11: a page without its own screen is drawn natively from the website's description of it (PageKit). Only the floor plan
+    // drawing editor stays a page; other sites (a payment provider, a link in a listing) open in the phone's secure browser panel.
+    val openWeb: (String, String) -> Unit = { t, p0 ->
+        val p = if (p0.startsWith(SITE)) p0.removePrefix(SITE).ifEmpty { "/" } else p0
+        if (!nativeFor(t, p)) when {
+            p.startsWith("http") -> openTab(context, p)
+            p.startsWith("/uploads/") && Regex("\\.(jpe?g|png|webp)$", RegexOption.IGNORE_CASE).containsMatchIn(p) -> push(GalleryRoute(listOf(img(p)), 0, t))
+            p.startsWith("/account/studio") -> push(WebRoute(t, p))
+            else -> push(PageRoute(t, p))
         }
     }
     /**
@@ -414,18 +438,21 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             // (edit, view, comments, review) opens that plan in the web editor directly.
             path == "/account/studio" || path == "/studio" -> push(FloorPlansRoute)
             path.startsWith("/account/studio/") -> openWeb("Floor Plan Studio", p)
-            path.startsWith("/account/wallet") || path == "/account/payments" -> go(Env.WORK, "money")
+            path.startsWith("/account/wallet") || path == "/account/payments" -> push(WalletRoute)
             path.startsWith("/account/referrals") || path.startsWith("/referral") -> push(ReferralRoute)
             path.startsWith("/account/inspect-jobs") -> push(InspectJobsRoute) // v3.28.0
             path.startsWith("/pro/agency") -> push(AgencyRoute)
             path == "/account/connect" -> push(ConnectPortalRoute) // v3.30.2
             Regex("^/account/listings/(\\d+)/still-available$").matches(path) -> push(StillAvailableRoute(seg[2].toInt())) // v3.30.3: 1-tap availability check
+            path.startsWith("/account/connect/requests/") || path.startsWith("/account/connect/jobs/") || path.startsWith("/account/services/") || path.startsWith("/account/relocation/") -> push(PageRoute("Request", path)) // v3.30.11: the request itself, not the list
             path.startsWith("/account/connect") || path.startsWith("/account/services") -> push(ConnectRoute)
             path.startsWith("/account/deals/") && n(2) != null -> push(DealRoute(n(2)!!, false))
             path.startsWith("/account/deposits/") && n(2) != null -> push(DealRoute(n(2)!!, true))
-            path.startsWith("/account/deals") || path.startsWith("/account/deposits") || path.startsWith("/account/reservations") -> push(DealsRoute)
+            path.startsWith("/account/deals") || path.startsWith("/account/deposits") -> push(DealsRoute)
+            path.startsWith("/account/reservations") -> push(PageRoute("Reservations", path))
             path.startsWith("/account/rent-savings") || path.startsWith("/account/rent-finance") || path.startsWith("/account/rent-loan") || path.startsWith("/account/maintenance-fund") -> push(RentSavingsRoute)
             path.startsWith("/account/rent") || path.startsWith("/tenant-management") || path.startsWith("/pro/tenants") -> push(TenantsRoute)
+            Regex("^/account/listings/\\d+/(edit|floorplan)$").matches(path) -> push(PageRoute("Edit property", path)) // v3.30.11
             path.startsWith("/account/listings") || path.startsWith("/account/studio") -> go(Env.WORK, "properties")
             path == "/account/devices" || path == "/account/security" || path.startsWith("/account/sessions") -> push(SecurityRoute)
             path == "/account/notification-settings" -> push(PrefsRoute)
@@ -441,7 +468,9 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
         return true
     }
     val openNotice: (String, String) -> Unit = { t, u -> if (!routeNative(u)) openWeb(t, u) }
-    LaunchedEffect(Unit) { if (Social.needsDetails) { Social.needsDetails = false; push(WebRoute("Complete your account", "/complete-registration")) } }
+    // v3.30.11: a booking filled in before signing in opens again, ready for the last tap; the account step (if any) comes on top of it.
+    LaunchedEffect(Unit) { SvcDraft.load(context)?.let { d -> push(ServiceRequestRoute(d.str("category"), d.str("mode").ifEmpty { "express" })) } }
+    LaunchedEffect(Unit) { if (Social.needsDetails) { Social.needsDetails = false; push(PageRoute("Complete your account", "/complete-registration")) } }
     val toggleCompare: (Listing) -> Unit = { l ->
         val at = compare.indexOfFirst { it.id == l.id }
         if (at >= 0) compare.removeAt(at) else if (compare.size < 3) compare.add(l)
@@ -474,7 +503,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             Regex("^/(agents|lister)/[^/]+(/catalog)?$").matches(path) -> resolve { openWeb("Landlordspaces", full) }
             path == "/studio" || path == "/account/studio" -> push(FloorPlansRoute) // v3.30.1: Plan Studio home → native Floor plans list
             path.startsWith("/account/studio/") -> openWeb("Floor Plan Studio", full.substringBefore("#")) // one plan → the web editor
-            path == "/wallet" -> go(Env.WORK, "money")
+            path == "/wallet" -> push(WalletRoute)
             path == "/profile" -> push(ProfileRoute)
             path == "/list-property" -> push(NewListingRoute("sell")) // v3.21.0: the website's new address for listing a property
             native606(path, q("category"), q("mode")) != null -> push(native606(path, q("category"), q("mode"))!!) // v3.21.0: P2P services
@@ -523,7 +552,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
             val inner = if (band) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
             Box(Modifier.weight(1f).fillMaxWidth().then(inner)) {
                 when (dest) {
-                    "home" -> MarketHome(repo, size != WidthClass.Compact, paneHinge, env, { switchEnv(it) }, openListing, openBrowse, openWeb, { push(NotificationsRoute) }, openMessages, { pick("map") }, { go(Env.WORK, "money") },
+                    "home" -> MarketHome(repo, size != WidthClass.Compact, paneHinge, env, { switchEnv(it) }, openListing, openBrowse, openWeb, { push(NotificationsRoute) }, openMessages, { pick("map") }, { push(WalletRoute) },
                         { push(DealsRoute) }, { push(NewListingRoute("sell")) }, { go(Env.MARKET, "profile") },
                         openFilters = { bFilters = true; openBrowse("", "", "") }, openSavings = { push(RentSavingsRoute) }, openConnect = { push(ConnectRoute) },
                         openWanted = { push(WantedRoute) }, openMortgage = { push(MortgageRoute(0.0, "")) }, openPrefs = { push(PrefsRoute) },
@@ -534,12 +563,12 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                     }
                     "map" -> ExploreMapScreen(repo, size != WidthClass.Compact, openListing)
                     "saved" -> SavedGlass(repo, size != WidthClass.Compact, openListing, { pick("search") })
-                    "overview" -> WorkHome(repo, size != WidthClass.Compact, paneHinge, env, { switchEnv(it) }, openListing, { pick("properties") }, { pick("money") }, { pick("messages") }, { push(NotificationsRoute) }, openWeb)
+                    "overview" -> WorkHome(repo, size != WidthClass.Compact, paneHinge, env, { switchEnv(it) }, openListing, { pick("properties") }, { push(WalletRoute) }, { pick("messages") }, { push(NotificationsRoute) }, openWeb)
                     "properties" -> ListScreen(session, repo, openWeb, { pick("overview") }, { push(NotificationsRoute) }, { push(AiRoute) }, openAccount, { pick("overview") })
-                    "money" -> Wallet610Screen(repo, openWeb, { push(RentSavingsRoute) }, { push(DealsRoute) }, { push(ReferralRoute) }, { push(NotificationsRoute) }, { ref -> push(ServiceOrderRoute(ref)) }, { push(EscrowRoute) }) // v3.22.0 redesigned wallet; v3.23.0 Held in Escrow opens Escrow & Service Holds
+                    "money" -> MoneyHome({ push(it) }, openWeb) // v3.30.11: a simple icon grid; the Wallet icon opens the full wallet
                     "messages" -> MessagesGlass(repo, size != WidthClass.Compact) { push(ChatRoute(it)) }
                     else -> ProfileGlass(repo, size != WidthClass.Compact, paneHinge, openWeb, { push(ProfileRoute) }, { push(SecurityRoute) }, { push(HelpRoute) }, { push(AiRoute) },
-                        { go(Env.MARKET, "saved") }, { push(NotificationsRoute) }, { go(Env.WORK, "money") },
+                        { go(Env.MARKET, "saved") }, { push(NotificationsRoute) }, { push(WalletRoute) },
                         { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() }, { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() })
                 }
                 if (compare.size >= 2 && stack.isEmpty()) CompareBar(compare.size, { push(CompareRoute) }, { compare.clear() }, Modifier.align(Alignment.BottomCenter))
@@ -559,7 +588,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 bottomBar = { GlassNavBar(destsOf(env), dest, badges) { pick(it) } },
             ) { pad ->
                 // v3.17.0: the dark wallet runs behind the floating bar (no light strip); it keeps its own space at the bottom
-                val under = dest == "money" && stack.isEmpty()
+                val under = false // v3.30.11: the Money tab is a light page like the others
                 androidx.compose.runtime.CompositionLocalProvider(LocalNavPad provides pad.calculateBottomPadding()) {
                     Box(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding(), bottom = if (under) 0.dp else pad.calculateBottomPadding())) { content() }
                 }
@@ -584,6 +613,8 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                     TopBar(liveTitle, { pop() })
                     WebPage(session, s.path, Modifier.weight(1f).navigationBarsPadding(), onTitle = { liveTitle = it })
                 }
+                is PageRoute -> key(s) { PageScreen(repo, s.title, s.path, { if (stack.lastOrNull() === s) pop() else stack.remove(s) }, { stack.remove(s) }, { nativeFor("", it) }, openWeb) { t, p -> push(WebRoute(t, p)) } }
+                WalletRoute -> Wallet610Screen(repo, openWeb, { push(RentSavingsRoute) }, { push(DealsRoute) }, { push(ReferralRoute) }, { push(NotificationsRoute) }, { ref -> push(ServiceOrderRoute(ref)) }, { push(EscrowRoute) }, { pop() })
                 SavedRoute -> SavedScreen(repo, { pop() }, openListing)
                 NotificationsRoute -> NotificationsScreen(repo, { pop() }, openNotice)
                 ViewingsRoute -> ViewingsScreen(repo, { pop() }, { k -> push(ListingScreen(k)) })
@@ -597,8 +628,8 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 is InspectReportRoute -> InspectionReportScreen(repo, s.id, { pop() })
                 is ProProfileRoute -> ProProfileScreen(repo, s.id, { pop() })
                 AgencyRoute -> AgencyHubScreen(repo, { pop() }, openWeb, { push(BusinessRoute) }) { push(CataloguesRoute) }
-                ProfileRoute -> ProfileScreen(repo, { pop() }, { t, p -> push(WebRoute(t, p)) })
-                SecurityRoute -> SecurityScreen(repo, { pop() }, { t, p -> push(WebRoute(t, p)) }, { Alerts.stop(context); onSignedOut() })
+                ProfileRoute -> ProfileScreen(repo, { pop() }, openWeb)
+                SecurityRoute -> SecurityScreen(repo, { pop() }, openWeb, { Alerts.stop(context); onSignedOut() })
                 HelpRoute, HelpCenterRoute -> HelpCenterScreen(repo, { pop() }, { push(GuideRoute(it)) }, { push(SupportTicketsRoute) }) { push(AiRoute) } // v3.29.0: native Help Centre
                 AiRoute -> AiScreen(repo, { pop() }, openWeb, openListing)
                 is MapRoute -> MapScreen(s.target, s.auto, { pop() })
@@ -606,7 +637,7 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 is DealRoute -> DealDetailGlass(repo, s.id, s.deposit, { pop() })
                 ConnectRoute -> ConnectGlass(repo, { pop() }, openWeb, { tg -> push(MapRoute(tg, true)) })
                 is StillAvailableRoute -> StillAvailableScreen(repo, s.id, { pop() }) { slug -> push(ListingScreen(slug)) } // v3.30.3
-                ConnectPortalRoute -> ConnectPortalScreen(repo, { pop() }, { push(InspectJobsRoute) }, { push(ConnectRoute) }, { go(Env.WORK, "money") }, { openWeb("Verification", "app:verification") }) // v3.30.2
+                ConnectPortalRoute -> ConnectPortalScreen(repo, { pop() }, { push(InspectJobsRoute) }, { push(ConnectRoute) }, { push(WalletRoute) }, { openWeb("Verification", "app:verification") }) // v3.30.2
                 is NewListingRoute -> NewListingScreen(session, repo, s.market, { pop() })
                 WantedRoute -> WantedGlass(repo, { pop() }, openListing, { push(NewListingRoute("buy")) })
                 is MortgageRoute -> MortgageCalc(s.price, s.currency, { pop() }, openWeb)
@@ -644,8 +675,8 @@ fun MainShell(session: Session, link: MutableState<String?>, onSignedOut: () -> 
                 ProjectsRoute -> ProjectsScreen(repo, { pop() })
                 // v3.21.0: P2P services and navigation to a client
                 ServicesRoute -> ServicesScreen(repo, { pop() }, { c, m -> push(ServiceRequestRoute(c, m)) }, { push(ServiceOrderRoute(it)) }, { push(ProConsoleRoute) }, openWeb)
-                is ServiceRequestRoute -> ServiceRequestScreen(repo, s.category, s.mode, { pop() }, { ref -> pop(); push(EscrowRoomRoute(ref)) }, { go(Env.WORK, "money") }) // v3.28.0: every escrow checkout ends in the Order Room
-                EscrowRoute -> EscrowScreen(repo, { pop() }, { push(EscrowRoomRoute(it)) }, { m -> push(ServiceRequestRoute("", m)) }, openWeb, { go(Env.WORK, "money") }) // v3.23.0
+                is ServiceRequestRoute -> ServiceRequestScreen(repo, s.category, s.mode, { pop() }, { ref -> pop(); push(EscrowRoomRoute(ref)) }, { push(WalletRoute) }) // v3.28.0: every escrow checkout ends in the Order Room
+                EscrowRoute -> EscrowScreen(repo, { pop() }, { push(EscrowRoomRoute(it)) }, { m -> push(ServiceRequestRoute("", m)) }, openWeb, { push(WalletRoute) }) // v3.23.0
                 // v3.26.0: Report Center and money screens
                 is ReportSubmitRoute -> SubmitReportScreen(repo, s.type, s.id, s.ref, { pop() }) { t -> pop(); push(ReportDoneRoute(t)) }
                 is ReportDoneRoute -> ReportConfirmationScreen(s.ticket, { pop() }) { pop(); push(MyReportsRoute) }

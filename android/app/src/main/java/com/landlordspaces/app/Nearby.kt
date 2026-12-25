@@ -35,14 +35,31 @@ fun NearbyPanel(repo: Repo, key: String) {
     var data by remember(key) { mutableStateOf<JSONObject?>(null) }
     var failed by remember(key) { mutableStateOf(false) }
     var open by remember(key) { mutableStateOf<String?>(null) }
-    LaunchedEffect(key) { online { repo.session.call("GET", "/listings/$key/nearby") }.onSuccess { data = it }.onFailure { failed = true } }
+    var tries by remember(key) { androidx.compose.runtime.mutableIntStateOf(0) }
+    var waiting by remember(key) { mutableStateOf(true) }
+    // v3.30.11: while the places are being looked up the panel checks again by itself, and it always ends with the places or a clear message
+    LaunchedEffect(key, tries) {
+        waiting = true; failed = false
+        for (n in 0..13) {
+            val r = online { repo.session.fresh("GET", "/listings/$key/nearby" + (if (n == 0 && tries > 0) "?retry=1" else "")) }
+            r.onSuccess { data = it }.onFailure { failed = data == null }
+            if (r.isFailure || data?.str("state") != "pending") break
+            kotlinx.coroutines.delay(if (n < 3) 2500L else 5000L)
+        }
+        waiting = false
+    }
     val d = data
     if (d == null && !failed) return
     SolidPanel(Modifier.fillMaxWidth()) {
         Text("What is nearby", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Brand.Ink)
         if (d == null) { Text("Nearby places could not be loaded. Check your connection.", fontSize = 13.sp, color = Brand.Muted); return@SolidPanel }
         val groups = d.optJSONArray("groups").objects()
-        if (d.str("state") != "ok" || groups.isEmpty()) { Text(d.str("note").ifEmpty { "Nearby places are not available for this property yet." }, fontSize = 13.sp, color = Brand.Muted); return@SolidPanel }
+        if (d.str("state") != "ok" || groups.isEmpty()) {
+            Text(if (waiting) "Finding schools, hospitals, shops, banks and transport nearby. This can take up to a minute." else if (d.str("state") == "ok") "No places are on the map near this property." else "The map service did not answer this time. The places will show here once it does.", fontSize = 13.sp, color = Brand.Muted)
+            if (waiting) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth(), color = Brand.Primary, trackColor = Brand.Line)
+            else if (d.str("state") != "ok") androidx.compose.material3.TextButton({ tries += 1 }) { Text("Try again", color = Brand.Primary, fontWeight = FontWeight.Bold) }
+            return@SolidPanel
+        }
         Text("Within " + d.optDouble("radius_km", 1.5).let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } + " km · " + d.str("note"), fontSize = 12.sp, color = Brand.Muted)
         groups.forEach { g ->
             val k = g.str("k"); val count = g.optInt("count"); val items = g.optJSONArray("items").objects()

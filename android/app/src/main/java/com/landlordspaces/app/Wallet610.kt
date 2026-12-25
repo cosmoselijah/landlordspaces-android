@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Fingerprint
@@ -105,7 +106,7 @@ internal val Tnum = TextStyle(fontFeatureSettings = "tnum")
 private fun w10Prefs(c: Context) = c.getSharedPreferences("ls_wallet610", Context.MODE_PRIVATE)
 
 @Composable
-fun Wallet610Screen(repo: Repo, openWeb: (String, String) -> Unit, openSavings: () -> Unit, openDeals: () -> Unit, openReferral: () -> Unit, openNotifications: () -> Unit, openOrder: (String) -> Unit = {}, openEscrow: () -> Unit = {}) {
+fun Wallet610Screen(repo: Repo, openWeb: (String, String) -> Unit, openSavings: () -> Unit, openDeals: () -> Unit, openReferral: () -> Unit, openNotifications: () -> Unit, openOrder: (String) -> Unit = {}, openEscrow: () -> Unit = {}, onBack: (() -> Unit)? = null) {
     val P = if (isSystemInDarkTheme()) W10Dark else W10Light
     StatusBar(darkBackground = isSystemInDarkTheme())
     val ctx = LocalContext.current
@@ -150,6 +151,7 @@ fun Wallet610Screen(repo: Repo, openWeb: (String, String) -> Unit, openSavings: 
     Column(Modifier.fillMaxSize().background(P.bg).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = P.ink) }
             Text("Wallet", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = P.ink, modifier = Modifier.weight(1f))
             IconButton({ load(); loadRows(false) }) { Icon(Icons.Outlined.Refresh, "Refresh", tint = P.muted) }
         }

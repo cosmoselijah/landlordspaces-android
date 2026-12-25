@@ -138,7 +138,7 @@ private fun SelectField(label: String, value: String, icon: ImageVector, options
 }
 
 @Composable
-fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onBack: () -> Unit, notice: String = "") {
+fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onBack: () -> Unit, notice: String = "", onGuest: (() -> Unit)? = null) {
     StatusBar(darkBackground = true)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -177,7 +177,7 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
         session.save(json)
         RefLink.clear(context)
         // Offer fingerprint sign-in once, on phones that have one set up.
-        if (keep && Bio.available(context) && !session.bio) offerBio = true else onDone()
+        if (keep && Bio.available(context) && !session.bio && !SvcDraft.live) offerBio = true else onDone()
     }
     // v3.17.0: back from Google / Facebook in the browser: swap the one-time code for this app's session
     val socialCode by Social.pending.collectAsState()
@@ -336,6 +336,7 @@ fun AuthScreen(session: Session, startRegister: Boolean, onDone: () -> Unit, onB
                         modifier = Modifier.clickable { register = !register; error = ""; info = "" },
                     )
                 }
+                if (onGuest != null && !SvcDraft.live) OutlineButton("Book a professional without signing in", onGuest, Modifier.fillMaxWidth())
                 Text("Back to intro", color = Brand.Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().clickable { onBack() }.padding(8.dp))
             }
         }

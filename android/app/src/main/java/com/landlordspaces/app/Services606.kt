@@ -172,18 +172,21 @@ fun ServicesScreen(repo: Repo, onBack: () -> Unit, openRequest: (String, String)
 // ===================================================================== Request: Express Connect / Pick your pro
 @SuppressLint("MissingPermission")
 @Composable
-fun ServiceRequestScreen(repo: Repo, category0: String, mode0: String, onBack: () -> Unit, openOrder: (String) -> Unit, openWallet: () -> Unit) {
+fun ServiceRequestScreen(repo: Repo, category0: String, mode0: String, onBack: () -> Unit, openOrder: (String) -> Unit, openWallet: () -> Unit, onSignIn: (() -> Unit)? = null) {
     StatusBar(darkBackground = false)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val back = remember { SvcDraft.load(ctx) } // v3.30.11: filled in before signing in
+    DisposableEffect(Unit) { onDispose { if (onSignIn == null) SvcDraft.clear(ctx) } }
     var cats by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var cat by rememberSaveable { mutableStateOf(category0) }
     var mode by rememberSaveable { mutableStateOf(mode0) }
-    var point by remember { mutableStateOf<Pair<Double, Double>?>(null) }
-    var gpsNote by remember { mutableStateOf("") }
-    var city by rememberSaveable { mutableStateOf("") }
-    var address by rememberSaveable { mutableStateOf("") }
-    var desc by rememberSaveable { mutableStateOf("") }
+    var point by remember { mutableStateOf<Pair<Double, Double>?>(back?.let { if (it.has("lat")) Pair(it.optDouble("lat"), it.optDouble("lng")) else null }) }
+    var gpsNote by remember { mutableStateOf(if (point != null) "Location set" else "") }
+    var city by rememberSaveable { mutableStateOf(back?.str("city").orEmpty()) }
+    var address by rememberSaveable { mutableStateOf(back?.str("address").orEmpty()) }
+    var desc by rememberSaveable { mutableStateOf(back?.str("description").orEmpty()) }
+    val wanted = back?.optInt("provider_id") ?: 0
     var list by remember { mutableStateOf<JSONObject?>(null) }
     var listErr by remember { mutableStateOf("") }
     var sort by remember { mutableStateOf("best") }
@@ -196,7 +199,7 @@ fun ServiceRequestScreen(repo: Repo, category0: String, mode0: String, onBack: (
     LaunchedEffect(Unit) { online { repo.session.callSite("GET", "/api/services/categories") }.onSuccess { cats = it.optJSONArray("categories").objects() } }
     fun gps() { gpsNote = "Finding you…"; oneFix(ctx) { p -> if (p != null) { point = p; gpsNote = "Location set" } else gpsNote = "We could not get your location. Type the city instead." } }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.any { it }) gps() else gpsNote = "Location is off. Type the city instead." }
-    LaunchedEffect(Unit) { if (LocationSync.granted(ctx)) gps() else ask.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)) }
+    LaunchedEffect(Unit) { if (back == null && onSignIn == null) { if (LocationSync.granted(ctx)) gps() else ask.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)) } }
     // the live list: refreshed every 15 seconds while the screen is open
     LaunchedEffect(cat, point, city) {
         while (true) {
@@ -215,13 +218,21 @@ fun ServiceRequestScreen(repo: Repo, category0: String, mode0: String, onBack: (
     fun send(path: String, b: JSONObject) {
         val dept = cats.firstOrNull { it.str("key") == cat }?.str("dept") ?: "pro"
         if (dept == "pro" && desc.trim().length < 10) { notice = "Describe the work in a sentence or two."; return }
+        if (onSignIn != null) { SvcDraft.save(ctx, JSONObject(b.toString()).put("mode", mode)); onSignIn(); return } // everything is filled in: signing in is the last step
         busy = true; notice = ""; needFunds = false; lastBody = b
-        scope.launch { online { repo.session.callSite("POST", path, b) }.onSuccess { busy = false; openOrder(it.str("ref")) }.onFailure { busy = false; notice = friendly(it); needFunds = notice.contains("wallet needs", true) } }
+        scope.launch { online { repo.session.callSite("POST", path, b) }.onSuccess { busy = false; SvcDraft.clear(ctx); openOrder(it.str("ref")) }.onFailure { busy = false; notice = friendly(it); needFunds = notice.contains("wallet needs", true) } }
     }
     fund?.let { (draft, total) -> FundEscrowSheet(repo, draft, total, c.ifEmpty { "NGN" }, { ref -> fund = null; needFunds = false; openOrder(ref) }) { fund = null } }
     Box(Modifier.fillMaxSize().glassBackground()) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding().imePadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { BackTitle(cats.firstOrNull { it.str("key") == cat }?.str("name") ?: "Request a professional", "Money is held in escrow before anyone is contacted", onBack) }
+            if (back != null && onSignIn == null) item {
+                SolidPanel(Modifier.fillMaxWidth()) {
+                    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(9.dp)).background(Brand.Line)) { Box(Modifier.fillMaxWidth(0.9f).height(8.dp).clip(RoundedCornerShape(9.dp)).background(Brush.horizontalGradient(listOf(Brand.Primary, Amber)))) }
+                    Text("You are signed in. One tap left.", fontWeight = FontWeight.ExtraBold, color = Glass.Text)
+                    Text(if (mode == "express") "Check the price range, then tap Express Connect." else if (wanted > 0 && list != null && pros.none { it.optInt("id") == wanted }) "The professional you chose is not online right now. Choose another, or use Express Connect." else "Tap Connect next to your professional, first in the list below.", fontSize = 13.5.sp, color = Glass.Text2)
+                }
+            }
             item {
                 SolidPanel(Modifier.fillMaxWidth()) {
                     Text("1. Service", fontWeight = FontWeight.Bold, color = Glass.Text)
@@ -284,7 +295,7 @@ fun ServiceRequestScreen(repo: Repo, category0: String, mode0: String, onBack: (
             } else {
                 item { ChoiceRow(listOf("best" to "Best match", "price" to "Lowest price", "rating" to "Top rated", "near" to "Nearest", "fast" to "Fastest response"), sort, { sort = it }) }
                 if (d != null && pros.isEmpty()) item { SolidPanel(Modifier.fillMaxWidth()) { Text("No professional is online for this right now. Check back soon, or get quotes.", color = Glass.Text2, fontSize = 13.5.sp) } }
-                items(pros, key = { it.optInt("id") }) { p -> ProRow(p, c, "Connect", busy) { send("/api/services/connect", body { put("provider_id", p.optInt("id")) }) } }
+                items(if (wanted > 0) pros.sortedByDescending { it.optInt("id") == wanted } else pros, key = { it.optInt("id") }) { p -> ProRow(p, c, "Connect", busy) { send("/api/services/connect", body { put("provider_id", p.optInt("id")) }) } }
             }
             if (d != null && !d.isNull("wallet")) item { Text("Wallet: " + money(d.optDouble("wallet"), c), fontSize = 13.sp, color = Glass.Text2) }
         }
@@ -410,7 +421,7 @@ fun ServiceOrderScreen(repo: Repo, ref: String, onBack: () -> Unit, navigate: (D
                         if (can.optBoolean("setoff")) PrimaryButton("I'm on my way", { act("setoff", ok = "On your way. Your client can follow you.") }, Modifier.fillMaxWidth(), icon = Icons.Outlined.Navigation)
                         if (who == "pro" && !o.isNull("lat") && ph in listOf("matched", "enroute")) OutlinedButton({ navigate(o.optDouble("lat"), o.optDouble("lng"), o.str("address").ifEmpty { "Client" }) }, Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Directions, null); Spacer(Modifier.width(6.dp)); Text("Navigate to the client") }
                         if (can.optBoolean("arrive")) PrimaryButton("I've arrived — start work", { act("arrive", ok = "Work started.") }, Modifier.fillMaxWidth())
-                        if (can.optBoolean("report")) OutlinedButton({ ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SITE + o.str("report_url")))) }, Modifier.fillMaxWidth()) { Text("Send the inspection report") }
+                        if (can.optBoolean("report")) OutlinedButton({ Nav621.open(PageRoute("Inspection report", o.str("report_url"))) }, Modifier.fillMaxWidth()) { Text("Send the inspection report") }
                         if (can.optBoolean("finish")) PrimaryButton("Mark job done", { act("finish", ok = "Marked done. The client will release the payment.") }, Modifier.fillMaxWidth())
                         if (can.optBoolean("release")) Button({ askRelease = true }, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = AmberInk), shape = RoundedCornerShape(26.dp)) { Icon(Icons.Outlined.Check, null); Spacer(Modifier.width(6.dp)); Text("Job done — release payment", fontWeight = FontWeight.ExtraBold) }
                         if (can.optBoolean("dispute")) OutlinedButton({ askDispute = true }, Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Danger)) { Icon(Icons.Outlined.Report, null); Spacer(Modifier.width(6.dp)); Text("Raise dispute") }

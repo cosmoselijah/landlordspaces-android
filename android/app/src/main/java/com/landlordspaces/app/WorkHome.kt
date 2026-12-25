@@ -306,11 +306,11 @@ fun WorkHome(
                             Text("Latest", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = gold)
                             // the exact title from the ledger ("Rent Savings returned", never shortened)
                             Text(t.str("title").ifEmpty { t.str("label") }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (void) mint else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(t.str("at").take(10) + " · " + t.str("channel"), fontSize = 10.5.sp, color = Color(0xFFB9DCD6), maxLines = 1)
+                            Text(if (void) "Not completed. Your balance did not change." else t.str("at").take(10) + " · " + t.str("channel"), fontSize = 10.5.sp, color = Color(0xFFB9DCD6), maxLines = 1)
                         }
-                        Text((if (a > 0) "+" else if (a < 0) "−" else "") + money2(kotlin.math.abs(a), tc), fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
+                        Text((if (void) "" else if (a > 0) "+" else if (a < 0) "−" else "") + money2(kotlin.math.abs(a), tc), fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
                             color = if (void) Color(0xFF9CC9C1) else if (a > 0) Color(0xFF86EFAC) else Color.White,
-                            style = if (void) TextStyle(textDecoration = TextDecoration.LineThrough) else TextStyle(fontFeatureSettings = "tnum"))
+                            style = TextStyle(fontFeatureSettings = "tnum"))
                     }
                 } ?: Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
