@@ -28,7 +28,9 @@ import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.animation.core.*
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -197,6 +199,8 @@ fun ServiceRequestScreen(repo: Repo, category0: String, mode0: String, onBack: (
     var needFunds by remember { mutableStateOf(false) }
     var fund by remember { mutableStateOf<Pair<JSONObject, Double>?>(null) } // v3.26.0: FundEscrowSheet when the wallet is short
     var lastBody by remember { mutableStateOf<JSONObject?>(null) }
+    var scanning by remember { mutableStateOf(false) } // v3.30.29: Express Connect live scan
+    var scanDone by remember { mutableStateOf<JSONObject?>(null) }
     val idem = remember { java.util.UUID.randomUUID().toString().take(18) }
     LaunchedEffect(Unit) { online { repo.session.callSite("GET", "/api/services/categories") }.onSuccess { cats = it.optJSONArray("categories").objects() } }
     // v3.30.13: the address and town are filled in from the position; words typed by hand are never replaced
@@ -236,6 +240,23 @@ fun ServiceRequestScreen(repo: Repo, category0: String, mode0: String, onBack: (
         if (onSignIn != null) { SvcDraft.save(ctx, JSONObject(b.toString()).put("mode", mode)); onSignIn(); return } // everything is filled in: signing in is the last step
         busy = true; notice = ""; needFunds = false; lastBody = b
         scope.launch { online { repo.session.callSite("POST", path, b) }.onSuccess { busy = false; SvcDraft.clear(ctx); openOrder(it.str("ref")) }.onFailure { busy = false; notice = friendly(it); needFunds = notice.contains("wallet needs", true) } }
+    }
+    // v3.30.29: tapping Express runs a live scan at the pin, shows the count, then connects to the best match.
+    fun scanConnect() {
+        if (cat.isEmpty()) { notice = "Choose a service first."; return }
+        if (point == null && city.isBlank()) { notice = "Set the place: use your location or type the city."; return }
+        val dept = cats.firstOrNull { it.str("key") == cat }?.str("dept") ?: "pro"
+        if (dept == "pro" && desc.trim().length < 10) { notice = "Describe the work in a sentence or two."; return }
+        scanDone = null; scanning = true
+        scope.launch {
+            val q = "category=" + Uri.encode(cat) + (point?.let { "&lat=" + it.first + "&lng=" + it.second } ?: "") + (if (city.isNotBlank()) "&city=" + Uri.encode(city.trim()) else "")
+            delay(650) // let the radar breathe so the scan reads as real
+            online { repo.session.callSite("GET", "/api/services/pros?$q") }.onSuccess { r ->
+                list = r; listErr = ""
+                if (r.optInt("online") > 0) { scanDone = r; delay(950); scanning = false; scanDone = null; send("/api/services/express", body { }) }
+                else scanDone = r
+            }.onFailure { scanning = false; scanDone = null; notice = friendly(it) }
+        }
     }
     fund?.let { (draft, total) -> FundEscrowSheet(repo, draft, total, c.ifEmpty { "NGN" }, { ref -> fund = null; needFunds = false; openOrder(ref) }) { fund = null } }
     Box(Modifier.fillMaxSize().glassBackground()) {
@@ -305,7 +326,7 @@ fun ServiceRequestScreen(repo: Repo, category0: String, mode0: String, onBack: (
                         listOf("Your job goes to the best online professional first.", "Each has 45 seconds to accept; if not, it moves to the next one.", "Nobody accepts? All the money comes back.").forEach { Text("•  $it", fontSize = 13.sp, color = Glass.Text2) }
                     }
                 }
-                item { Button({ send("/api/services/express", body { }) }, Modifier.fillMaxWidth().height(54.dp), enabled = range != null && !busy, shape = RoundedCornerShape(27.dp), colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = AmberInk)) {
+                item { Button({ scanConnect() }, Modifier.fillMaxWidth().height(54.dp), enabled = !busy && !scanning && cat.isNotEmpty() && (point != null || city.isNotBlank()), shape = RoundedCornerShape(27.dp), colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = AmberInk)) {
                     if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = AmberInk, strokeWidth = 2.dp) else { Icon(Icons.Outlined.Bolt, null); Spacer(Modifier.width(8.dp)); Text("Express Connect", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) } } }
             } else {
                 item { ChoiceRow(listOf("best" to "Best match", "price" to "Lowest price", "rating" to "Top rated", "near" to "Nearest", "fast" to "Fastest response"), sort, { sort = it }) }
@@ -313,6 +334,40 @@ fun ServiceRequestScreen(repo: Repo, category0: String, mode0: String, onBack: (
                 items(if (wanted > 0) pros.sortedByDescending { it.optInt("id") == wanted } else pros, key = { it.optInt("id") }) { p -> ProRow(p, c, "Connect", busy) { send("/api/services/connect", body { put("provider_id", p.optInt("id")) }) } }
             }
             if (d != null && !d.isNull("wallet")) item { Text("Wallet: " + money(d.optDouble("wallet"), c), fontSize = 13.sp, color = Glass.Text2) }
+        }
+        if (scanning) ServiceScanOverlay(found = scanDone, categoryName = cats.firstOrNull { it.str("key") == cat }?.str("name") ?: "this",
+            onPick = { scanning = false; scanDone = null; mode = "pick" },
+            onQuotes = { scanning = false; scanDone = null; openWeb("Get quotes", "/account/find/professional") },
+            onClose = { scanning = false; scanDone = null })
+    }
+}
+
+/** v3.30.29: the Express Connect scanning wizard — a radar sweep, the live count, then connect; or a clear "nobody online" with next steps. */
+@Composable
+private fun ServiceScanOverlay(found: JSONObject?, categoryName: String, onPick: () -> Unit, onQuotes: () -> Unit, onClose: () -> Unit) {
+    val none = found != null && found.optInt("online") == 0
+    val pulse = rememberInfiniteTransition(label = "scan")
+    val w1 by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "w1")
+    val w2 by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(2200, delayMillis = 730, easing = LinearEasing)), label = "w2")
+    val w3 by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(2200, delayMillis = 1460, easing = LinearEasing)), label = "w3")
+    Box(Modifier.fillMaxSize().background(Color(0x8C041F1C)).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { if (none) onClose() }, contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = 360.dp).fillMaxWidth().padding(24.dp).clip(RoundedCornerShape(24.dp)).background(Color.White).padding(26.dp)
+            .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(118.dp), contentAlignment = Alignment.Center) {
+                if (!none) listOf(w1, w2, w3).forEach { w -> Box(Modifier.size(118.dp).graphicsLayer { val s = 0.42f + w * 0.58f; scaleX = s; scaleY = s; alpha = (1f - w) * 0.9f }.clip(CircleShape).background(Color.Transparent).border(2.dp, Amber, CircleShape)) }
+                Box(Modifier.size(56.dp).clip(CircleShape).background(if (none) Color(0xFFFDE8E8) else Amber), contentAlignment = Alignment.Center) {
+                    Icon(if (none) Icons.Outlined.SearchOff else Icons.Outlined.Bolt, null, Modifier.size(28.dp), tint = if (none) Color(0xFFB91C1C) else AmberInk)
+                }
+            }
+            Text(if (none) "Nobody is online right now" else if (found != null) "Found " + found.optInt("online") + " " + (if (found.optInt("online") == 1) "professional" else "professionals") else "Scanning near you…",
+                fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, color = Brand.Ink, textAlign = TextAlign.Center)
+            Text(if (none) "No professional is online for $categoryName near this place yet. Try picking a pro, or get quotes." else if (found != null) "Connecting you to the best match…" else "Checking which professionals are online for this job right now.",
+                fontSize = 14.sp, lineHeight = 20.sp, color = Glass.Text2, textAlign = TextAlign.Center)
+            if (none) Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onPick, Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(24.dp), colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = AmberInk)) { Icon(Icons.Outlined.Groups, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Pick your pro", fontWeight = FontWeight.Bold) }
+                OutlineButton("Get quotes", onQuotes, Modifier.fillMaxWidth())
+                Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(22.dp)).clickable { onClose() }, contentAlignment = Alignment.Center) { Text("Close", fontWeight = FontWeight.Bold, color = Glass.Text2) }
+            }
         }
     }
 }
