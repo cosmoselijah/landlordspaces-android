@@ -101,6 +101,29 @@ private fun MenuItem(text: @Composable () -> Unit, onClick: () -> Unit) {
 
 private val TABS = listOf("live" to "Live", "closed" to "Rented / Sold", "paused" to "Paused / Expired", "drafts" to "Drafts") // v3.30.12: the website's tabs
 
+// v3.30.27: editing a local draft now opens as its own full-screen route, so the bottom bar, the List Property button and the location beacon no longer sit on top of the form.
+data class DraftRoute(val id: String) : Screen
+
+@Composable
+fun DraftEditScreen(session: Session, repo: Repo, id: String, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val draft = remember(id) { Drafts.get(ctx, id) }
+    var form by remember { mutableStateOf<JSONObject?>(null) }
+    var error by remember { mutableStateOf("") }
+    var tries by remember { mutableStateOf(0) }
+    LaunchedEffect(id, tries) { if (draft != null) online { repo.listingForm() }.onSuccess { form = it }.onFailure { error = friendly(it) } }
+    if (draft == null) { LaunchedEffect(id) { onClose() }; return }
+    val f = form
+    if (f == null) {
+        Column(Modifier.fillMaxSize().background(Brand.Bg)) {
+            StatusBar(darkBackground = false)
+            TopBar("Edit property", onClose)
+            EmptyState("Getting the form ready", error.ifEmpty { "One moment." })
+            if (error.isNotEmpty()) PrimaryButton("Try again", { error = ""; tries += 1 }, Modifier.padding(16.dp).fillMaxWidth())
+        }
+    } else ListingEditor(session, f, draft, ctx, onClose)
+}
+
 /** Progress of a draft from what is really saved: photos, description, pricing, location. */
 private class Progress(val photos: Int, val description: Boolean, val pricing: Boolean, val location: Boolean) {
     val percent: Int get() = (listOf(photos > 0, description, pricing, location).count { it } * 100) / 4
@@ -138,10 +161,7 @@ fun ListScreen(
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var drafts by remember { mutableStateOf(Drafts.all(ctx)) }
-    var editing by remember { mutableStateOf<Draft?>(null) }
-    var creating by remember { mutableStateOf(false) }
     var form by remember { mutableStateOf<JSONObject?>(null) }
-    var formError by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf(if (Drafts.all(ctx).isEmpty()) "live" else "drafts") }
     var expanded by remember { mutableStateOf(false) }
     var counts by remember { mutableStateOf(readCache(ctx, "counts649")?.let { JSONObject(it) } ?: JSONObject()) }
@@ -189,9 +209,10 @@ fun ListScreen(
         }
     }
     fun refreshAll() { drafts = Drafts.all(ctx); loadServer() }
+    fun openDraft(d: Draft) { Drafts.save(ctx, d); drafts = Drafts.all(ctx); Nav621.open(DraftRoute(d.id)) }
 
     LaunchedEffect(Unit) {
-        online { repo.listingForm() }.onSuccess { form = it }.onFailure { formError = "Open this page once with internet so the form can be saved on your phone." }
+        online { repo.listingForm() }.onSuccess { form = it }.onFailure { }
         online { repo.home() }.onSuccess { h ->
             val u = h.optJSONObject("user")
             name = u?.str("name") ?: name
@@ -199,27 +220,13 @@ fun ListScreen(
             unread = h.optJSONObject("kpi")?.optInt("unread_notifications") ?: 0
         }
     }
-    LaunchedEffect(tab, editing, creating) {
-        if (!creating && editing == null) while (true) {
+    LaunchedEffect(tab) {
+        while (true) {
             drafts = Drafts.all(ctx)
             delay(2000)
         }
     }
-    LaunchedEffect(tab, creating, editing) { if (!creating && editing == null) loadServer() }
-
-    if (creating || editing != null) {
-        val f = form
-        if (f == null) {
-            Column(Modifier.fillMaxSize().background(Brand.Bg)) {
-                StatusBar(darkBackground = false)
-                TopBar("Create property", { creating = false; editing = null })
-                EmptyState("Getting the form ready", if (formError.isNotEmpty()) formError else "One moment.")
-            }
-        } else {
-            ListingEditor(session, f, editing, ctx, { creating = false; editing = null; refreshAll() })
-        }
-        return
-    }
+    LaunchedEffect(tab) { loadServer() }
 
     // ---- numbers, all real ----
     val local = drafts
@@ -247,7 +254,7 @@ fun ListScreen(
         if (t.period.isNotEmpty()) j.put("price_period", t.period)
         if (t.furnishing.isNotEmpty()) j.put("furnishing", t.furnishing)
         templatesOpen = false
-        editing = Draft(java.util.UUID.randomUUID().toString(), j, mutableListOf(), "draft", 0, 0, "", 0L)
+        openDraft(Draft(java.util.UUID.randomUUID().toString(), j, mutableListOf(), "draft", 0, 0, "", 0L))
     }
     // v3.30.6: publish a draft with the website's rules; when the pin needs confirming, open the pin screen for that listing
     fun publishNow(id: Int) {
@@ -354,7 +361,7 @@ fun ListScreen(
                             Text("Bring your property to the market.", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 24.sp, modifier = Modifier.padding(top = 8.dp))
                             Text("Create a professional property with photos, pricing, specifications and location.", color = Color.White.copy(alpha = 0.92f), fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp), maxLines = 3)
                         }
-                        Surface(onClick = { creating = true }, shape = RoundedCornerShape(24.dp), color = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 14.dp).height(48.dp).fillMaxWidth(0.6f)) {
+                        Surface(onClick = { Nav621.open(NewListingRoute("sell")) }, shape = RoundedCornerShape(24.dp), color = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 14.dp).height(48.dp).fillMaxWidth(0.6f)) {
                             Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Filled.Add, null, Modifier.size(20.dp), tint = Brand.Primary)
                                 Text(" Create New Property", color = Brand.Primary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1)
@@ -377,7 +384,7 @@ fun ListScreen(
                 item(key = "shortcuts") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Shortcut(Icons.Outlined.EditNote, "Continue Draft", "Resume an unfinished property.", Modifier.weight(1f)) {
-                            if (recent != null) editing = recent else noDrafts = true
+                            if (recent != null) openDraft(recent) else noDrafts = true
                         }
                         Shortcut(Icons.Outlined.Layers, "Use Template", "Start with a saved property template.", Modifier.weight(1f)) { templatesOpen = true }
                     }
@@ -432,7 +439,7 @@ fun ListScreen(
                         if (all == 0) item(key = "empty") { EmptyState("No drafts yet", "Tap Create New Property. Photos and details are saved on this phone.") }
                         val limit = if (expanded) Int.MAX_VALUE else 3
                         items(shown.take(limit), key = { "l" + it.id }) { d ->
-                            LocalDraftCard(d, { editing = d }, { editing = d }, { duplicate(d) }, { previewing = d }, { renaming = d }, { deleting = d }, {
+                            LocalDraftCard(d, { openDraft(d) }, { openDraft(d) }, { duplicate(d) }, { previewing = d }, { renaming = d }, { deleting = d }, {
                                 d.state = "queued"; d.note = ""; Drafts.save(ctx, d); syncNow()
                             }, { Drafts.stop(ctx, d.id); refreshAll(); message = "Stopped. Photos already sent are kept." })
                         }
@@ -478,7 +485,7 @@ fun ListScreen(
     if (noDrafts) AlertDialog(
         onDismissRequest = { noDrafts = false }, title = { Text("No unfinished drafts") },
         text = { Text("You have no draft on this phone yet. Create a new property to begin.") },
-        confirmButton = { TextButton({ noDrafts = false; creating = true }) { Text("Create New Property") } },
+        confirmButton = { TextButton({ noDrafts = false; Nav621.open(NewListingRoute("sell")) }) { Text("Create New Property") } },
         dismissButton = { TextButton({ noDrafts = false }) { Text("Not now") } },
     )
     if (templatesOpen) AlertDialog(
@@ -529,7 +536,7 @@ fun ListScreen(
                     Text("${d.photos.size} photo(s) · " + statusText(d), color = Brand.Muted, fontSize = 12.sp)
                 }
             },
-            confirmButton = { TextButton({ val x = d; previewing = null; editing = x }) { Text("Edit") } },
+            confirmButton = { TextButton({ previewing = null; openDraft(d) }) { Text("Edit") } },
             dismissButton = { TextButton({ previewing = null }) { Text("Close") } },
         )
     }

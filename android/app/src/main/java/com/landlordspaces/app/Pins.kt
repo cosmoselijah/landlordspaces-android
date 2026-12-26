@@ -104,7 +104,7 @@ private fun pinHtml(lat: Double, lng: Double, z: Int, js: String, css: String): 
 <script>
 var map=null,street,sat,acc=null,prog=true;
 function init(){
- map=L.map('m',{zoomControl:false}).setView([$lat,$lng],$z);
+ map=L.map('m',{zoomControl:false,dragging:true,touchZoom:true,doubleClickZoom:true,scrollWheelZoom:false,boxZoom:false,keyboard:false,tap:false}).setView([$lat,$lng],$z);
  street=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'&copy; OpenStreetMap'});
  sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:18,attribution:'Imagery &copy; Esri'});
  sat.addTo(map);
@@ -114,7 +114,7 @@ function init(){
 function setSat(on){if(on){map.removeLayer(street);sat.addTo(map);}else{map.removeLayer(sat);street.addTo(map);}}
 function go(a,b,z,r){prog=true;map.setView([a,b],z||map.getZoom());if(acc){map.removeLayer(acc);acc=null;}if(r){acc=L.circle([a,b],{radius:r,color:'#1a73e8',weight:1,fillOpacity:0.12}).addTo(map);}}
 function zoom(d){map.setZoom(map.getZoom()+d);}
-function sized(n){var el=document.getElementById('m');if((el.clientWidth>0&&el.clientHeight>0)||n>25){init();setTimeout(function(){map.invalidateSize();},300);}else{setTimeout(function(){sized((n||0)+1);},100);}}
+function sized(n){var el=document.getElementById('m');if((el.clientWidth>0&&el.clientHeight>0)||n>25){init();setTimeout(function(){if(map)map.invalidateSize();},300);setTimeout(function(){if(map)map.invalidateSize();},1200);}else{setTimeout(function(){sized((n||0)+1);},100);}}
 window.addEventListener('resize',function(){if(map){map.invalidateSize();}});
 sized(0);
 </script></body></html>

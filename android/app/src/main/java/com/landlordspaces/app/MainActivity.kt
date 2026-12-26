@@ -741,6 +741,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                 is StillAvailableRoute -> StillAvailableScreen(repo, s.id, { pop() }) { slug -> push(ListingScreen(slug)) } // v3.30.3
                 ConnectPortalRoute -> ConnectPortalScreen(repo, { pop() }, { push(InspectJobsRoute) }, { push(ConnectRoute) }, { push(WalletRoute) }, { openWeb("Verification", "app:verification") }) // v3.30.2
                 is NewListingRoute -> NewListingScreen(session, repo, s.market, { pop() })
+                is DraftRoute -> DraftEditScreen(session, repo, s.id, { pop() }) // v3.30.27: edit a local draft full-screen (no bottom bar / beacon on top)
                 is PropertyFormRoute -> key(s) { PropertyFormScreen(session, repo, s, { pop() }) { t, p -> push(PageRoute(t, p)) } } // v3.30.21
                 WantedRoute -> WantedGlass(repo, { pop() }, openListing, { push(NewListingRoute("buy")) })
                 is MortgageRoute -> MortgageCalc(s.price, s.currency, { pop() }, openWeb)
