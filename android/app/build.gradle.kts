@@ -17,8 +17,8 @@ android {
         applicationId = "com.landlordspaces.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 97
-        versionName = "3.30.27"
+        versionCode = 98
+        versionName = "3.30.28"
         // Google Navigation SDK key: from the MAPS_API_KEY repository secret at build time, never stored in the code.
         val mapsKey = System.getenv("MAPS_API_KEY") ?: ""
         manifestPlaceholders["MAPS_API_KEY"] = mapsKey

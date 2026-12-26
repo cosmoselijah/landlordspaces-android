@@ -47,6 +47,9 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.PinDrop
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -285,17 +288,35 @@ fun SpotQuick(onClose: () -> Unit, demo: Spot? = null, onSave: () -> Unit) {
     }
 }
 
-/** Shown once, on the first visit to the tabs after installing: nothing is asked for until "Turn on" is tapped. */
+@Composable
+private fun SpotBenefit(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Brand.MintSoft), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(21.dp), tint = Brand.Primary) }
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = Brand.Ink)
+            Text(text, fontSize = 13.sp, lineHeight = 18.sp, color = Brand.Muted)
+        }
+    }
+}
+
+/** v3.30.28: shown once, on the first visit to the tabs after installing. Framed around the whole benefit so more people
+ * keep it on; nothing is asked for until "Turn on location" is tapped, and tapping it goes straight to the phone's prompt. */
 @Composable
 fun SpotOffer(still: Boolean = false, onOpen: () -> Unit, onDone: () -> Unit) {
     val ctx = LocalContext.current; val on = rememberSpotTurnOn { SpotKeep.offerDone(ctx); onDone(); if (hasLocation(ctx)) onOpen() }
     Box(Modifier.fillMaxSize().background(Color(0x73041F1C)).clickable(remember { MutableInteractionSource() }, null) { }, contentAlignment = Alignment.BottomCenter) {
-        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(12.dp).navigationBarsPadding().clip(RoundedCornerShape(28.dp)).background(Color.White).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(12.dp).navigationBarsPadding().clip(RoundedCornerShape(28.dp)).background(Color.White).verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SpotBeacon(still = still || reducedMotion(ctx)) { on() }
-            Text("Your exact location, one swipe away", fontFamily = LsHead, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, lineHeight = 27.sp, color = Brand.Ink, textAlign = TextAlign.Center)
-            Text("Keep your live coordinates in your notifications. Swipe down to see, copy or share them, with or without internet. They stay on this phone, and you can turn this off at any time.", fontSize = 14.5.sp, lineHeight = 21.sp, color = Brand.Muted, textAlign = TextAlign.Center)
-            Act("Turn on", Icons.Outlined.LocationOn, Modifier.fillMaxWidth().heightIn(min = 50.dp), main = true) { on() }
+            Text("Turn on your exact location", fontFamily = LsHead, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, lineHeight = 27.sp, color = Brand.Ink, textAlign = TextAlign.Center)
+            Text("One tap makes everything about a property\u2019s place easier on Landlordspaces.", fontSize = 14.5.sp, lineHeight = 21.sp, color = Brand.Muted, textAlign = TextAlign.Center)
+            Column(Modifier.fillMaxWidth().padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                SpotBenefit(Icons.Outlined.PinDrop, "Pin your listings to the exact spot", "Drop the map pin on the right roof in seconds, so buyers and tenants can find the place.")
+                SpotBenefit(Icons.Outlined.Search, "Find homes right around you", "See what is for rent or sale near where you are standing.")
+                SpotBenefit(Icons.Outlined.NotificationsActive, "Your coordinates, one swipe away", "Copy or share your live position for inspections and directions, with or without network.")
+            }
+            Act("Turn on location", Icons.Outlined.LocationOn, Modifier.fillMaxWidth().heightIn(min = 52.dp), main = true) { on() }
             Box(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(23.dp)).clickable { SpotKeep.offerDone(ctx); onDone() }, contentAlignment = Alignment.Center) { Text("Not now", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Brand.Muted) }
+            Text("Your phone asks once. Your position stays on this phone, and you can turn this off any time.", fontSize = 12.sp, lineHeight = 16.sp, color = Brand.Muted, textAlign = TextAlign.Center)
         }
     }
 }
