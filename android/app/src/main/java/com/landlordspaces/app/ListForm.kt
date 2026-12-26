@@ -279,7 +279,7 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
     }
     Column(Modifier.fillMaxSize().background(Color.White)) {
         StatusBar(darkBackground = false)
-        TopBar(if (existing == null) "List Property" else "Edit property", { if (step > 0) { step -= 1; error = "" } else cancel() })
+        TopBar(if (existing == null || existing.id == "video") "List Property" else "Edit property", { if (step > 0) { step -= 1; error = "" } else cancel() })
         Column(Modifier.padding(horizontal = 16.dp)) {
             Text("Step " + (step + 1) + " of " + steps.size + " · " + name, fontWeight = FontWeight.Bold, color = Brand.Ink, fontSize = 15.sp)
             LinearProgressIndicator(progress = { (step + 1f) / steps.size }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp), color = Brand.Primary, trackColor = Brand.MintSoft)

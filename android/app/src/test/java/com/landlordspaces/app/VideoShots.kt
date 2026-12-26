@@ -45,7 +45,7 @@ class VideoShots {
         return cuts.mapIndexed { i, c -> File(dir, "cam_$i.jpg").also { f -> f.outputStream().use { o -> android.graphics.Bitmap.createBitmap(b, c[0], c[1], c[2], c[3]).compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, o) } }.absolutePath }
     }
     private fun draft(): Draft {
-        val s = JSONObject(res("form659.json")); val u = s.getJSONArray("units").getJSONObject(1).put("kind", "house").put("bedrooms", 4).put("bathrooms", 4).put("price", 3500000).put("move_in", 4300000).put("renewal", 3500000).put("floor", JSONObject.NULL)
+        val s = JSONObject(res("form659.json")); val u = s.getJSONArray("units").getJSONObject(1).put("kind", "house").put("bedrooms", 4).put("bathrooms", 4).put("price", 3500000).put("move_in", 4300000).put("renewal", 3500000).put("floor", "ground").put("toilets", 5)
         val x = s.getJSONObject("facts").put("parking", 4).put("security", JSONArray(listOf("fenced", "gated"))); x.getJSONObject("fees").put("agent", JSONObject().put("t", "pct").put("v", 5)).put("legal", JSONObject().put("t", "pct").put("v", 5))
         val f = JSONObject().put("market", "rent").put("type", "House").put("currency", "NGN").put("price", 3500000).put("price_period", "year").put("bedrooms", "4").put("city", "Port Harcourt").put("state", "Rivers").put("neighbourhood", "Woji").put("address", "Example Street").put("landmarks", "Woji town hall")
             .put("lat", 4.8242).put("lng", 7.0534).put("loc_consent", true).put("location_privacy", "area").put("units_json", JSONArray().put(u).toString()).put("facts_json", x.toString())
@@ -72,4 +72,9 @@ class VideoShots {
     }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h420dp-xhdpi") fun cardPlain() = card("v_card", false)
     @Test @Config(sdk = [34], qualifiers = "w412dp-h420dp-xhdpi") fun cardVerified() = card("v_card_ok", true)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h892dp-xhdpi") fun wallet() {
+        ctx.getSharedPreferences("ls_wallet610", 0).edit().putBoolean("hide", true).commit()
+        VIDEO_WALLET = "{\"currency\":\"NGN\",\"currencies\":[\"NGN\"],\"balances\":{\"available\":0,\"held\":0,\"on_the_way\":0,\"withdrawn\":0},\"pay\":{\"on\":true,\"choices\":[]},\"auto_earnings\":true,\"earnings\":{\"total\":0,\"month\":0,\"zero\":true},\"rows\":[],\"pages\":1}"
+        val r = Repo(Session(ctx)); rule.mainClock.autoAdvance = false; rule.setContent { LsTheme { Wallet610Screen(r, { _, _ -> }, {}, {}, {}, {}) } }; settle(4000); shot("v_wallet"); VIDEO_WALLET = null
+    }
 }
