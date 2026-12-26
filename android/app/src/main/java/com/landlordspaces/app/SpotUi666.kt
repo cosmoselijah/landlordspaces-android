@@ -137,9 +137,9 @@ private fun Context.findFragmentOrPlainActivity(): android.app.Activity? { var c
 
 @Composable
 private fun Act(label: String, icon: ImageVector, modifier: Modifier = Modifier, main: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    Row(modifier.height(50.dp).clip(RoundedCornerShape(25.dp)).background(if (main) Brand.Primary.copy(alpha = if (enabled) 1f else 0.4f) else Brand.MintSoft).clickable(enabled = enabled) { onClick() }.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(50.dp).clip(RoundedCornerShape(25.dp)).background(if (main) Brand.Primary.copy(alpha = if (enabled) 1f else 0.4f) else Brand.MintSoft).clickable(enabled = enabled) { onClick() }.padding(horizontal = 9.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         val c = if (main) Color.White else Brand.Primary.copy(alpha = if (enabled) 1f else 0.45f)
-        Icon(icon, null, Modifier.size(19.dp), tint = c); Spacer(Modifier.size(8.dp)); Text(label, color = c, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, maxLines = 1)
+        Icon(icon, null, Modifier.size(18.dp), tint = c); Spacer(Modifier.size(6.dp)); Text(label, color = c, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, softWrap = false)
     }
 }
 
