@@ -61,6 +61,7 @@ fun native603(url: String): Screen? {
     val path = p.substringBefore("?").trimEnd('/').ifEmpty { "/" }
     val seg = path.trim('/').split("/")
     fun n(i: Int) = seg.getOrNull(i)?.toIntOrNull()
+    docRoute(url)?.let { return it } // v3.30.24: every document check
     return when {
         path == "app:catalogues" || path == "/account/catalogues" -> CataloguesRoute
         path == "app:showroom:me" -> ShowroomRoute(0)

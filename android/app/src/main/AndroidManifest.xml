@@ -105,6 +105,10 @@
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/badge" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/verification" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/verify-profile" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/verify/" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/verify-receipt" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/verify-certificate" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/partnership/verify/" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/identity" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/referrals" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/quick-earn" />
@@ -166,6 +170,10 @@
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/badge" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/verification" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/verify-profile" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/verify/" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/verify-receipt" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/verify-certificate" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/partnership/verify/" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/identity" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/referrals" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/quick-earn" />

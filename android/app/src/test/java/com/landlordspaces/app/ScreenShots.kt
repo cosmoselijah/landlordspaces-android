@@ -326,4 +326,21 @@ class ScreenShots {
     @Test @Config(sdk = [34], qualifiers = "w412dp-h1500dp-xhdpi") fun planStudioMine() = plan661("plan_mine") { PlanStudioScreen(it, {}, {}, plans()) }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h2400dp-xhdpi") fun planOne() = plan661("plan_one") { r -> val p = org.json.JSONObject(res("plan661.json")); PlanScreen(r, PlanRoute("d", p.getInt("id")), {}, { _, _ -> }, p) }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun planPresent() = plan661("plan_present") { r -> val p = org.json.JSONObject(res("plan661.json")); PlanShowScreen(r, PlanShowRoute("d", p.getInt("id")), {}, p) }
+
+    // v3.30.24: the document check, with the development website's own answers
+    @Test @Config(sdk = [34]) fun docLinks() {
+        check(docRoute("/verify") == DocCheckRoute("") && docRoute("$SITE/verify/agreement/TA-2026-00001")!!.text == "$SITE/verify/agreement/TA-2026-00001" && docRoute("/verify/txn/LST-1?c=AB")!!.text == "$SITE/verify/txn/LST-1?c=AB" && docRoute("/verify?q=TA-1")!!.text.endsWith("?q=TA-1"))
+        check(listOf("/verify-email", "/verify-email/abc", "/account/verify-profile", "/account/listings/3/verify", "/property/verify", "/verify/unknown/x").all { docRoute(it) == null }); check(native603("$SITE/verify-certificate/LS-LV-26-ABCD2345") is DocCheckRoute); check(Guest.may(DocCheckRoute()))
+    }
+    @Test @Config(sdk = [34]) @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) fun docQr() {
+        fun qr(t: String, px: Int): android.graphics.Bitmap { val m = com.google.zxing.qrcode.QRCodeWriter().encode(t, com.google.zxing.BarcodeFormat.QR_CODE, px, px); val b = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888); for (x in 0 until px) for (y in 0 until px) b.setPixel(x, y, if (m[x, y]) -0x1000000 else -1); return b }
+        val t = "$SITE/verify/statement/LS-ST-202612-ABCDEF?c=196BEE8977"; check(findQr(qr(t, 400)) == t) { "plain code" }
+        val page = android.graphics.Bitmap.createBitmap(1240, 1754, android.graphics.Bitmap.Config.ARGB_8888); page.eraseColor(-1); android.graphics.Canvas(page).drawBitmap(qr(t, 200), 90f, 1480f, null); check(findQr(page) == t) { "code in the corner of a page" }
+        val none = android.graphics.Bitmap.createBitmap(600, 600, android.graphics.Bitmap.Config.ARGB_8888); none.eraseColor(-1); check(findQr(none) == "")
+    }
+    private fun doc663(name: String, k: String) = plan661(name) { r -> DocCheckScreen(r, DocCheckRoute(), {}, if (k.isEmpty()) null else org.json.JSONObject(res("doc663.json")).getJSONObject(k)) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1250dp-xhdpi") fun docStart() = doc663("doc_start", "")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1250dp-xhdpi") fun docGood() = doc663("doc_good", "good")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1000dp-xhdpi") fun docFalse() = doc663("doc_false", "false")
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h1000dp-xhdpi") fun docAsk() = doc663("doc_ask", "ask")
 }

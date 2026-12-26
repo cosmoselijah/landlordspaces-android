@@ -284,6 +284,7 @@ fun MarketHome(
         HomeCat(Icons.Outlined.Storefront, "Commercial", Brand.Primary) { openSearch("", "commercial", "") },
         HomeCat(Icons.Outlined.AddHome, "List a property", Brand.Primary) { openListProperty() },
         HomeCat(Icons.Outlined.AccountBalanceWallet, "Wallet", Brand.Primary) { openWallet() },
+        HomeCat(Icons.Outlined.VerifiedUser, "Verify document", Brand.Primary) { Nav621.open(DocCheckRoute()) },
         HomeCat(Icons.Outlined.Architecture, "Floor Plan Studio", Brand.Primary) { Nav621.open(FloorPlansRoute) },
         HomeCat(Icons.Outlined.Insights, "Reports", Brand.Primary) { openWeb("Property Analytics", "/account/analytics") },
         HomeCat(Icons.Outlined.Translate, "Language & currency", Brand.Primary) { openPrefs() },
@@ -405,6 +406,7 @@ fun MarketHome(
                 item { Box(Modifier.statusBarsPadding()) { HomeHeader(msgs, unread, avatar, me.ifEmpty { repo.session.name }, openMessages, openNotifications, openProfile) } }
                 item { Welcome(me.ifEmpty { repo.session.name }) }
                 item { HomeSearchBar({ openSearch("", "", "") }, speak, openFilters) }
+                item { DocCheckCard() } // v3.30.24
                 item {
                     HomeLocationCard(if (browse.explore) (browse.flag + " " + browse.label).trim() else placeNow?.label?.ifEmpty { null } ?: place,
                         if (browse.explore) "Exploring" else when (locStatus) {
@@ -472,6 +474,7 @@ fun MarketHome(
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { (cats.take(6) + cats.last()).forEach { c -> CatTile(c, Modifier.weight(1f)) } }
                 }
+                item(span = { GridItemSpan(maxLineSpan) }) { DocCheckCard() }
                 item(span = { GridItemSpan(maxLineSpan) }) { Text("Quick Actions", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Glass.Text) }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

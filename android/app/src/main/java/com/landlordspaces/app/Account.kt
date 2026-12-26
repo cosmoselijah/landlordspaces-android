@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Apartment
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Dashboard
@@ -247,6 +248,7 @@ fun AccountScreen(
                 AccountRow(Icons.Outlined.AutoAwesome, "Ask AI", openAi)
             }
             Section(Icons.Outlined.Security, "Security & Assistance") {
+                AccountRow(Icons.Outlined.VerifiedUser, "Verify a document", { Nav621.open(DocCheckRoute()) }); Divider1()
                 AccountRow(Icons.Outlined.Security, "Security & Privacy", { openWeb("Security & Privacy", "/account/security") }); Divider1()
                 AccountRow(Icons.Outlined.Info, "Help & Support", { openWeb("Help & Support", "/help") })
             }

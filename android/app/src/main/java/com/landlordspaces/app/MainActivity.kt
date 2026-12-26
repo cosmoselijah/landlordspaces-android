@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.AddHome
@@ -583,6 +584,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             }
             path.startsWith("/property/") -> { val slug = path.removePrefix("/property/").substringBefore("/"); resolve { push(ListingScreen(slug)) } }
             Regex("^/(agents|lister)/[^/]+(/catalog)?$").matches(path) -> resolve { openWeb("Landlordspaces", full) }
+            docRoute(full) != null -> push(docRoute(full)!!) // v3.30.24: the QR code of a document, opened with the phone's own camera
             path == "/studio" || path == "/account/studio" -> push(FloorPlansRoute) // v3.30.1: Plan Studio home → native Floor plans list
             Regex("^/account/studio/\\d+(/view)?$").matches(path) -> push(PlanRoute("d", path.split("/")[3].toInt())) // v3.30.23: one plan opens on its own screen
             path == "/account/studio/new" -> push(FloorPlansRoute)
@@ -625,6 +627,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         SideLink(Icons.Outlined.CardGiftcard, "Referral") { push(ReferralRoute) },
         SideLink(Icons.Outlined.Storage, "Storage and data") { push(StorageRoute) },
         SideLink(Icons.Outlined.Event, "Viewings") { push(ViewingsRoute) },
+        SideLink(Icons.Outlined.VerifiedUser, "Verify a document") { Nav621.open(DocCheckRoute()) },
         SideLink(Icons.Outlined.Architecture, "Studio (Floor Plan)") { Nav621.open(FloorPlansRoute) },
         SideLink(Icons.Outlined.Notifications, "Notifications", unreadNotes) { push(NotificationsRoute) },
         SideLink(Icons.Outlined.Insights, "Reports & Analytics") { openWeb("Property Analytics", "/account/analytics") },
@@ -784,6 +787,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                 QuickEarnRoute -> QuickEarnScreen(repo, { pop() })
                 ClickBonusRoute -> ClickBonusScreen(repo, { pop() }, openListing)
                 InvestCalcRoute -> InvestmentCalculatorScreen { pop() }
+                is DocCheckRoute -> key(s) { DocCheckScreen(repo, s, { pop() }) } // v3.30.24
                 FloorPlansRoute -> PlanStudioScreen(repo, { pop() }, { push(ServiceRequestRoute("architecture", "pick")) })
                 is PlanRoute -> key(s) { PlanScreen(repo, s, { pop() }, openWeb) }
                 is PlanShowRoute -> key(s) { PlanShowScreen(repo, s, { pop() }) }

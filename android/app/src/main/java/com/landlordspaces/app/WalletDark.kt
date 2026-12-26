@@ -178,7 +178,6 @@ fun DarkWallet(repo: Repo, openWeb: (String, String) -> Unit, openNotifications:
     var adding by remember { mutableStateOf(false) }
     var openRef by rememberSaveable { mutableStateOf<String?>(null) }
     var scanResult by remember { mutableStateOf<JSONObject?>(null) }
-    var scanText by remember { mutableStateOf("") }
 
     fun load() {
         scope.launch {
@@ -206,20 +205,12 @@ fun DarkWallet(repo: Repo, openWeb: (String, String) -> Unit, openNotifications:
     val cur = bal?.str("currency")?.ifEmpty { "NGN" } ?: "NGN"
 
     fun handleScan(raw: String) {
-        scanResult = null; scanText = raw
+        scanResult = null
         val u = try { android.net.Uri.parse(raw) } catch (e: Exception) { null }
         val host = u?.host ?: ""
-        if (u == null || !(host == "landlordspaces.com" || host.endsWith(".landlordspaces.com"))) { sheet = "scan"; return }
+        if (u == null || !(host == "landlordspaces.com" || host == "www.landlordspaces.com") || docRoute("/" + (u.encodedPath ?: "").trim('/') + (u.encodedQuery?.let { "?$it" } ?: "")) != null) { Nav621.open(DocCheckRoute(raw)); return } // v3.30.24: one check for every document, and a warning for codes that are not ours
         val segs = u.pathSegments
         when {
-            segs.size >= 3 && segs[0] == "verify" && (segs[1] == "txn" || segs[1] == "statement") -> {
-                val kind = if (segs[1] == "txn") "receipt" else "statement"
-                sheet = "scan"
-                scope.launch {
-                    online { repo.session.open("GET", "/verify?kind=$kind&ref=" + java.net.URLEncoder.encode(segs[2], "UTF-8") + "&c=" + java.net.URLEncoder.encode(u.getQueryParameter("c") ?: "", "UTF-8")) }
-                        .onSuccess { scanResult = it }.onFailure { e -> scanResult = JSONObject().put("ok", false).put("message", friendly(e)) }
-                }
-            }
             segs.size >= 2 && (segs[0] == "property" || segs[0] == "p" || segs[0] == "listing") -> openListingKey(segs[1])
             segs.size >= 2 && segs[0] == "r" -> { scanResult = JSONObject().put("ok", true).put("kind", "referral").put("code", segs[1]); sheet = "scan" }
             else -> openWeb("Landlordspaces", u.encodedPath ?: "/")
@@ -348,22 +339,8 @@ fun DarkWallet(repo: Repo, openWeb: (String, String) -> Unit, openNotifications:
                 "scan" -> {
                     SheetTitle("Scan result")
                     val r = scanResult
-                    if (r == null && scanText.isNotEmpty() && !(scanText.contains("landlordspaces.com"))) {
-                        Text("This QR code is not from Landlordspaces, so the app does not open it.", color = WD.Text)
-                        Text(scanText, color = WD.Text2, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                    } else if (r == null) CircularProgressIndicator(color = WD.Green)
+                    if (r == null) CircularProgressIndicator(color = WD.Green)
                     else if (r.str("kind") == "referral") { Text("This is a Landlordspaces referral link (code " + r.str("code") + "). New members use it when they sign up.", color = WD.Text) }
-                    else if (!r.optBoolean("ok")) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Icon(Icons.Outlined.ErrorOutline, null, tint = WD.Red); Text("Not confirmed", color = WD.Red, fontWeight = FontWeight.Bold) }
-                        Text(r.optString("message", "No Landlordspaces document matches this code. It may have been altered."), color = WD.Text)
-                    } else {
-                        val d = r.optJSONObject("receipt") ?: r.optJSONObject("statement") ?: JSONObject()
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Icon(Icons.Outlined.Verified, null, tint = WD.Green); Text("Genuine Landlordspaces " + r.str("kind"), color = WD.Green, fontWeight = FontWeight.Bold) }
-                        d.keys().asSequence().filter { d.opt(it) is String || d.opt(it) is Number }.forEach { k ->
-                            Row { Text(k.replace('_', ' ').replaceFirstChar { it.uppercase() }, color = WD.Text2, fontSize = 13.sp, modifier = Modifier.width(120.dp)); Text(d.opt(k).toString(), color = WD.Text, fontSize = 13.sp) }
-                        }
-                        Text("Checked just now against the Landlordspaces ledger.", color = WD.Text2, fontSize = 12.sp)
-                    }
                     OutlinedButton({ sheet = ""; startScan() }, border = BorderStroke(1.dp, WD.Line)) { Text("Scan another", color = WD.Text) }
                 }
             }

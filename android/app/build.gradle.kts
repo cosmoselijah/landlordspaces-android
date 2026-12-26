@@ -17,8 +17,8 @@ android {
         applicationId = "com.landlordspaces.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 93
-        versionName = "3.30.23"
+        versionCode = 94
+        versionName = "3.30.24"
         // Google Navigation SDK key: from the MAPS_API_KEY repository secret at build time, never stored in the code.
         val mapsKey = System.getenv("MAPS_API_KEY") ?: ""
         manifestPlaceholders["MAPS_API_KEY"] = mapsKey
@@ -98,5 +98,6 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.43.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("com.google.zxing:core:3.5.3") // v3.30.24: reads the QR code in a chosen photo or PDF, on the phone
     implementation("com.google.android.gms:play-services-location:21.3.0") // Fused Location Provider: readings only while the app is open, never in the background
 }
