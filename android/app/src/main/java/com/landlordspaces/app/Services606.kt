@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.animation.core.*
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -337,7 +338,7 @@ fun ServiceRequestScreen(repo: Repo, category0: String, mode0: String, onBack: (
         }
         if (scanning) ServiceScanOverlay(found = scanDone, categoryName = cats.firstOrNull { it.str("key") == cat }?.str("name") ?: "this",
             onPick = { scanning = false; scanDone = null; mode = "pick" },
-            onQuotes = { scanning = false; scanDone = null; openWeb("Get quotes", "/account/find/professional") },
+            onQuotes = { scanning = false; scanDone = null; Nav621.open(WebRoute("Get quotes", "/account/find/professional")) },
             onClose = { scanning = false; scanDone = null })
     }
 }
