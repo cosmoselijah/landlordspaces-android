@@ -406,7 +406,6 @@ fun MarketHome(
                 item { Box(Modifier.statusBarsPadding()) { HomeHeader(msgs, unread, avatar, me.ifEmpty { repo.session.name }, openMessages, openNotifications, openProfile) } }
                 item { Welcome(me.ifEmpty { repo.session.name }) }
                 item { HomeSearchBar({ openSearch("", "", "") }, speak, openFilters) }
-                item { DocCheckCard() } // v3.30.24
                 item {
                     HomeLocationCard(if (browse.explore) (browse.flag + " " + browse.label).trim() else placeNow?.label?.ifEmpty { null } ?: place,
                         if (browse.explore) "Exploring" else when (locStatus) {
@@ -451,6 +450,7 @@ fun MarketHome(
                 item { ListingRail(repo, "Property Requests", "/listings?page=1&per=10&sort=newest&market=wanted$scopeQ", "See all", openWanted, openListing) }
                 item { ServicesGrid(openConnect, openMortgage, openSavings, openWanted, { openWeb("Property valuation", "/tools/valuation") }, openDeals) }
                 feed?.optJSONArray("guides").objects().takeIf { it.isNotEmpty() }?.let { g -> item { GuidesList(g, openGuide) } }
+                item { DocCheckCard() } // v3.30.24: at the end of the page, above the footer
                 item { HomeFooter(openListProperty) }
             } }
         } else {
@@ -474,7 +474,6 @@ fun MarketHome(
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { (cats.take(6) + cats.last()).forEach { c -> CatTile(c, Modifier.weight(1f)) } }
                 }
-                item(span = { GridItemSpan(maxLineSpan) }) { DocCheckCard() }
                 item(span = { GridItemSpan(maxLineSpan) }) { Text("Quick Actions", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Glass.Text) }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -491,6 +490,7 @@ fun MarketHome(
                 item(span = { GridItemSpan(maxLineSpan) }) { connectBanner() }
                 item(span = { GridItemSpan(maxLineSpan) }) { GlassSectionHead(nearTitle, "Map", openMap) }
                 items(near, key = { "n" + it.id }) { l -> nearRow(l) }
+                item(span = { GridItemSpan(maxLineSpan) }) { DocCheckCard() }
             }
         }
     }
