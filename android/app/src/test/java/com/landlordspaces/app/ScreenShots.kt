@@ -351,4 +351,25 @@ class ScreenShots {
     @Test @Config(sdk = [34], qualifiers = "w412dp-h1250dp-xhdpi") fun docGood() = doc663("doc_good", "good")
     @Test @Config(sdk = [34], qualifiers = "w412dp-h1000dp-xhdpi") fun docFalse() = doc663("doc_false", "false")
     @Test @Config(sdk = [34], qualifiers = "w360dp-h1000dp-xhdpi") fun docAsk() = doc663("doc_ask", "ask")
+
+    // v3.30.25: the exact-location detector
+    private val spot = Spot(4.815556, 7.049812, 3.8f, 18.0, 0, true)
+    @Test @Config(sdk = [34]) fun spotMath() {
+        check(SpotMath.plus(spot.copy(lat = 47.365590, lng = 8.524997)) == "8FVC9G8F+6X") { SpotMath.plus(spot.copy(lat = 47.365590, lng = 8.524997)) }
+        check(SpotMath.dms(spot.copy(lat = 51.5007, lng = -0.1246)) == "51°30′02.52″N  0°07′28.56″W") { SpotMath.dms(spot.copy(lat = 51.5007, lng = -0.1246)) }
+        check(SpotMath.pair(spot) == "4.815556, 7.049812" && SpotMath.acc(3.84f) == "±3.8 m" && SpotMath.acc(41.6f) == "±42 m")
+        val a = spot.copy(acc = 5f, at = 1000)
+        check(SpotMath.better(null, a) && SpotMath.better(a, a.copy(acc = 4f)) && !SpotMath.better(a, a.copy(acc = 40f, at = 3000))) { "a rough reading must not replace a sharp one" }
+        check(SpotMath.better(a, a.copy(acc = 6f, at = 2000)) && SpotMath.better(a, a.copy(acc = 40f, at = 30_000)) && SpotMath.better(a, a.copy(lat = a.lat + 0.001, acc = 30f, at = 2000))) { "a moving phone must be followed" }
+        check(Math.abs(SpotMath.metres(a, a.copy(lat = a.lat + 0.001)) - 111.2) < 0.5); check(Guest.may(SpotRoute))
+        SpotFinder.spot.value = null; SpotFinder.feed(a.copy(acc = 60f)); check(SpotFinder.state.value == "searching"); SpotFinder.feed(a); check(SpotFinder.state.value == "locked" && SpotFinder.spot.value == a); SpotFinder.spot.value = null; SpotFinder.state.value = "idle"
+        val c = ApplicationProvider.getApplicationContext<android.content.Context>(); SpotKeep.hold(c, spot, "Gate"); check(SpotKeep.held(c)!!.getString("name") == "Gate" && Math.abs(SpotKeep.held(c)!!.getDouble("lat") - spot.lat) < 1e-9); SpotKeep.drop(c); check(SpotKeep.held(c) == null)
+    }
+    private fun spotShot(name: String, ui: @androidx.compose.runtime.Composable () -> Unit) { rule.mainClock.autoAdvance = false; rule.setContent { LsTheme { ui() } }; settle(1200); rule.onRoot().captureRoboImage("build/shots/$name.png") }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1250dp-xhdpi") fun spotScreen() = spotShot("spot_screen") { SpotScreen(repo().session, false, {}, {}, spot, org.json.JSONArray("[{\"name\":\"Plot 12 gate\",\"lat\":4.8156,\"lng\":7.0498}]")) }
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h740dp-xhdpi") fun spotSmall() = spotShot("spot_small") { SpotScreen(repo().session, true, {}, {}, spot) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun spotCard() = spotShot("spot_card") { SpotQuick({}, spot) {} }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun spotOffer() = spotShot("spot_offer") { Box(Modifier.fillMaxSize().background(Brand.Bg)) { SpotOffer(true, {}, {}) } }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun spotAsk() = spotShot("spot_ask") { SpotScreen(repo().session, true, {}, {}) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun spotBeacon() = spotShot("spot_beacon") { Scaffold(bottomBar = { GlassNavBar(MARKET_DESTS, "home", emptyMap()) {} }) { p -> Box(Modifier.fillMaxSize().background(Brand.Bg)) { SpotBeacon(Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(bottom = p.calculateBottomPadding()), true) {} } } }
 }

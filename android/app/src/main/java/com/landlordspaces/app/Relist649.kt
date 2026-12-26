@@ -97,6 +97,7 @@ object Guest {
     fun may(s: Screen): Boolean = when (s) {
         is PageRoute -> !PRIVATE.containsMatchIn(s.path)
         is ListingScreen, is GalleryRoute, is MapRoute, is PersonRoute, is ShowroomRoute, is MortgageRoute, is ServiceRequestRoute, is NavToRoute, is LinkGoneRoute, is AskWordsRoute, is AskAiRoute -> true
+        SpotRoute -> true // v3.30.25: finding coordinates needs no account; saving them does
         is DocCheckRoute -> true // anyone may check a document
         is PlanRoute -> s.kind == "t" || s.kind == "p"
         is PlanShowRoute -> s.kind == "t" || s.kind == "p"

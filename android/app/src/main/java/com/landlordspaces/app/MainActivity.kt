@@ -57,6 +57,7 @@ import androidx.compose.material.icons.outlined.AddBox
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Person
@@ -118,6 +119,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         super.onStart()
         val s = appSession ?: return
         lifecycleScope.launch { LocationContext.onForeground(this@MainActivity, s) }
+        SpotKeep.start(this) // v3.30.25: the live location notification, if it was switched on
         ProOnline.resume(this) // v3.30.6: a professional who left the Online switch on stays online
     }
     /** Live location stops as soon as the app is no longer on screen. */
@@ -388,6 +390,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         }
         when {
             // v3.30.11: every remaining money, saved, viewing, profile and security address has its own screen
+            q0 == "/account/coordinates" || p == "app:spot" -> push(SpotRoute) // v3.30.25
             q0 == "/account" || q0 == "/account/dashboard" -> { hub = true; go(Env.MARKET, "home") }
             q0 == "/account/property-bonus" || p == "app:property-bonus" -> push(PropertyBonusRoute) // v3.30.13
             q0 == "/account/wallet/withdraw" && t == "Bank accounts" -> push(BanksRoute)
@@ -487,6 +490,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         native603(url)?.let { push(it); return true } // v3.18.0
         native606(path, Regex("[?&]category=([a-z-]+)").find(p)?.groupValues?.get(1) ?: "", if (p.contains("mode=pick")) "pick" else "")?.let { push(it); return true } // v3.21.0: P2P service notifications open the order room
         when {
+            path == "/account/coordinates" -> push(SpotRoute) // v3.30.25
             path.startsWith("/property/") && seg.size >= 2 -> push(ListingScreen(seg[1]))
             path == "/messages" -> go(Env.WORK, "messages")
             path.startsWith("/messages/") && n(1) != null -> push(ChatRoute(n(1)!!))
@@ -623,6 +627,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         SideLink(Icons.Outlined.Calculate, "Mortgage calculator") { push(MortgageRoute(0.0, "")) },
         SideLink(Icons.Outlined.Calculate, "Investment calculator") { push(InvestCalcRoute) },
         SideLink(Icons.Outlined.Translate, "Language & currency") { push(PrefsRoute) },
+        SideLink(Icons.Outlined.MyLocation, "Exact location") { push(SpotRoute) },
         SideLink(Icons.Outlined.PinDrop, "Map pins & location") { push(MyLocationsRoute) },
         SideLink(Icons.Outlined.CardGiftcard, "Referral") { push(ReferralRoute) },
         SideLink(Icons.Outlined.Storage, "Storage and data") { push(StorageRoute) },
@@ -669,6 +674,8 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                 // The + is only on My Workspace → Properties (List Property) and Messages (New chat); nowhere else.
                 if (stack.isEmpty() && dest == "properties") TabFab("List Property", Icons.Outlined.AddHome, { push(NewListingRoute("sell")) }, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalNavPad.current))
                 if (stack.isEmpty() && dest == "messages") TabFab("New chat", Icons.Outlined.AddComment, { newChat = true }, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalNavPad.current))
+                // v3.30.25: the exact-location beacon, for visitors and members, with or without internet (the map has its own locator)
+                if (stack.isEmpty() && dest != "map") SpotBeacon(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = LocalNavPad.current + (if (dest == "properties" || dest == "messages" || compare.size >= 2) 78.dp else 2.dp))) { push(SpotRoute) }
                 // v3.28.0: no floating button on the Marketplace tabs (Ask AI is in the Home top bar)
             }
         }
@@ -707,6 +714,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                     WebPage(session, s.path, Modifier.weight(1f).navigationBarsPadding(), onTitle = { liveTitle = it })
                 }
                 is PageRoute -> key(s) { PageScreen(repo, s.title, s.path, { if (stack.lastOrNull() === s) pop() else stack.remove(s) }, { stack.remove(s) }, { nativeFor("", it) }, openWeb) { t, p -> push(WebRoute(t, p)) } }
+                SpotRoute -> SpotScreen(session, guest, { pop() }, { Guest.after = SpotRoute; Guest.tab = null; signIn("Sign in or create a free account to save this place. It is waiting for you.") }) // v3.30.25
                 WalletRoute -> Wallet610Screen(repo, openWeb, { push(RentSavingsRoute) }, { push(DealsRoute) }, { push(ReferralRoute) }, { push(NotificationsRoute) }, { ref -> push(ServiceOrderRoute(ref)) }, { push(EscrowRoute) }, { pop() })
                 SavedRoute -> SavedScreen(repo, { pop() }, openListing)
                 NotificationsRoute -> NotificationsScreen(repo, { pop() }, openNotice)
@@ -810,7 +818,11 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             }
         }
     }
-    CampaignHost(session, stack.lastOrNull() ?: if (dest == "money" || dest == "messages") AiRoute else null, openWeb) // v3.30.16: notices and banners, one queue
+    // v3.30.25: offered once after installing; location is asked for only after "Turn on"
+    var offerSpot by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(2500); if (!SpotKeep.offered(context) && stack.isEmpty() && link.value == null) offerSpot = true }
+    if (offerSpot && stack.isEmpty()) { BackHandler { SpotKeep.offerDone(context); offerSpot = false }; SpotOffer(onOpen = { push(SpotRoute) }) { offerSpot = false } }
+    CampaignHost(session, if (offerSpot) AiRoute else stack.lastOrNull() ?: if (dest == "money" || dest == "messages") AiRoute else null, openWeb) // v3.30.16: notices and banners, one queue
     if (newChat) NewChatSheet({ newChat = false }, { openWeb("Find agents", "/agents") }, { push(NewListingRoute("buy")) }, { push(ServicesRoute) })
     if (creatingHub) CreateSheet(
         onDismiss = { creatingHub = false },

@@ -52,6 +52,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <!-- v3.20.0: verified App Links. landlordspaces.com addresses open here when the app is installed and on the website when it is not.
                  Sign-in (/auth), payment returns (/account/billing, rent-savings, rent-loan, maintenance-fund, deposits), the API and files are
                  deliberately not claimed, so those flows always finish in the browser that started them. Each host has its own filter so one
@@ -195,6 +196,29 @@
             </intent-filter>
         </activity>
 
+        <!-- v3.30.25: exact location. The small card, the live notification (only while switched on) and the quick-settings tile -->
+        <activity
+            android:name=".SpotActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:label="Exact location"
+            android:theme="@style/Theme.LandlordSpaces.Card" />
+        <service
+            android:name=".SpotService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+        <service
+            android:name=".SpotTile"
+            android:exported="true"
+            android:icon="@drawable/ic_spot"
+            android:label="Exact location"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <service
             android:name=".OnlineService"
             android:exported="false"

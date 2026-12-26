@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Landlordspaces</string>
+    <string name="spot_name">Exact location</string>
 </resources>

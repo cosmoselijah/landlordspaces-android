@@ -3,4 +3,12 @@
         <item name="android:statusBarColor">#0F766E</item>
         <item name="android:windowBackground">#000000</item>
     </style>
+    <!-- v3.30.25: the exact-location card floats over whatever is on the screen -->
+    <style name="Theme.LandlordSpaces.Card" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>
