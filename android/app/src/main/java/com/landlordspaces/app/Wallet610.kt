@@ -628,9 +628,10 @@ private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -
             val sel = accounts.firstOrNull { it.optInt("id") == bankId }
             val sm = summ
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.soft).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf("Fee" to money2(sm?.optDouble("fee", 0.0) ?: 0.0, c),
+                val fee = sm?.optDouble("fee", 0.0) ?: 0.0
+                (if (fee > 0) listOf("Fee" to money2(fee, c)) else emptyList<Pair<String, String>>()).plus(listOf(
                     "You receive" to (if (sm?.optBoolean("can") == true) money2(sm.optDouble("receive", 0.0), c) else "—"),
-                    "Arrival" to (sm?.str("arrival")?.ifEmpty { null } ?: if (sel?.str("payoutSpeed") == "manual_review") "Up to 1 working day · Security check" else "Minutes · Instant")).forEach { (k, v) ->
+                    "Arrival" to (sm?.str("arrival")?.ifEmpty { null } ?: if (sel?.str("payoutSpeed") == "manual_review") "Up to 1 working day · Security check" else "Minutes · Instant"))).forEach { (k, v) ->
                     Row { Text(k, color = P.muted, fontSize = 13.sp, modifier = Modifier.weight(1f)); Text(v, color = P.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, style = Tnum) }
                 }
             }
@@ -653,7 +654,7 @@ private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
                 Icon(Icons.Outlined.Shield, null, Modifier.size(15.dp), tint = P.muted)
-                Text(sh?.str("scam")?.ifEmpty { null } ?: "Never share your PIN or OTP. Landlordspaces never charges a fee to release withdrawals.", color = P.muted, fontSize = 12.sp)
+                Text(sh?.str("scam")?.ifEmpty { null } ?: "Never share your PIN or OTP.", color = P.muted, fontSize = 12.sp)
             }
             if (msg.isNotEmpty()) Text(msg, color = P.bad, fontSize = 13.sp)
             // 5. the button says what is missing, or the exact amount
