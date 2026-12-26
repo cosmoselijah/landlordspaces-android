@@ -24,6 +24,7 @@ fun JSONArray?.strings(): List<String> {
 fun img(u: String): String = when {
     u.isEmpty() -> ""
     u.startsWith("http") -> u
+    VIDEO_DIR.isNotEmpty() -> VIDEO_DIR + u.substringAfterLast("/").replace(Regex("(-md|-lg|-sm|-thumb)?\\.webp$"), ".jpg")
     else -> SITE + u
 }
 

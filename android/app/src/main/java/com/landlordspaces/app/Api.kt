@@ -380,7 +380,7 @@ class Session(context: Context) {
 
     /** Call a signed-in endpoint; an expired access token is renewed once and the call retried. */
     fun call(method: String, path: String, body: JSONObject? = null): JSONObject =
-        withCopy(method == "GET", "g:$path") { live(false, method, path, body) }
+        withCopy(method == "GET", "g:$path") { (VIDEO_API[path]?.let { JSONObject(it) } ?: live(false, method, path, body)) }
 
     /** A signed-in call that is never answered from the phone's saved copy (money screens must show the live ledger). */
     fun fresh(method: String, path: String, body: JSONObject? = null): JSONObject = if (VIDEO_WALLET != null && path.startsWith("/wallet/")) JSONObject(VIDEO_WALLET!!) else live(false, method, path, body)
@@ -484,3 +484,5 @@ class Session(context: Context) {
 }
 
 internal var VIDEO_WALLET: String? = null // side branch only: the advert picture of the wallet with the balance hidden
+internal var VIDEO_DIR = ""
+internal var VIDEO_API: Map<String, String> = emptyMap()

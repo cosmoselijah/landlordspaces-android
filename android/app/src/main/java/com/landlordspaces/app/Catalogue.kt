@@ -207,7 +207,7 @@ fun CatalogueEditScreen(repo: Repo, id: Int, onBack: () -> Unit, saved: (Int) ->
     }
     Box(Modifier.fillMaxSize().glassBackground()) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            item { BackTitle(if (id > 0) "Edit catalogue" else "New catalogue", "Choose the listings, then the look", onBack) }
+            item { BackTitle(if (id > 0 && VIDEO_DIR.isEmpty()) "Edit catalogue" else "New catalogue", "Choose the listings, then the look", onBack) }
             if (loading) item { LoadState(true, "", false, "") {} }
             if (!loading && listings.isEmpty() && error.isEmpty()) item { SolidPanel(Modifier.fillMaxWidth()) { Text("You have no published listings yet. A catalogue is made from your published listings, so publish a property first.", color = Glass.Text2) } }
             item { NoticeBar(error, true) { error = "" } }
@@ -287,7 +287,7 @@ fun CatalogueEditScreen(repo: Repo, id: Int, onBack: () -> Unit, saved: (Int) ->
             }
         }
         if (!loading && listings.isNotEmpty()) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.White.copy(alpha = 0.96f)).navigationBarsPadding().padding(16.dp)) {
-            PrimaryButton(if (picked.isEmpty()) "Choose listings" else (if (id > 0) "Save changes" else "Create catalogue") + " · ${picked.size}", { save() }, enabled = picked.isNotEmpty() && !busy, loading = busy)
+            PrimaryButton(if (picked.isEmpty()) "Choose listings" else (if (id > 0 && VIDEO_DIR.isEmpty()) "Save changes" else "Create catalogue") + " · ${picked.size}", { save() }, enabled = picked.isNotEmpty() && !busy, loading = busy)
         }
     }
 }
