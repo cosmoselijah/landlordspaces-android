@@ -383,7 +383,7 @@ class Session(context: Context) {
         withCopy(method == "GET", "g:$path") { (VIDEO_API[path]?.let { JSONObject(it) } ?: live(false, method, path, body)) }
 
     /** A signed-in call that is never answered from the phone's saved copy (money screens must show the live ledger). */
-    fun fresh(method: String, path: String, body: JSONObject? = null): JSONObject = if (VIDEO_WALLET != null && path.startsWith("/wallet/")) JSONObject(VIDEO_WALLET!!) else live(false, method, path, body)
+    fun fresh(method: String, path: String, body: JSONObject? = null): JSONObject = if (VIDEO_WALLET != null && path.startsWith("/wallet/")) JSONObject(VIDEO_WALLET!!) else VIDEO_API[path]?.let { JSONObject(it) } ?: live(false, method, path, body)
 
     /** Uploads one photo; an expired access token is renewed once and the upload retried. */
     fun upload(path: String, file: java.io.File): JSONObject {
