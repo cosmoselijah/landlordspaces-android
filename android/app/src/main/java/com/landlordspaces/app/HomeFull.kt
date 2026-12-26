@@ -257,6 +257,7 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
                     }
                 }
                 h.optJSONObject("map")?.let { m -> item(key = "map") { MapCard(m, pad, open) } }
+                item(key = "verify") { DocCheckCard(pad) } // v3.30.24: the document check closes the page
             }
         }
     }

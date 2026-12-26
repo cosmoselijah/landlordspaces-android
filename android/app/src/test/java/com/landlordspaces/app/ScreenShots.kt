@@ -327,6 +327,14 @@ class ScreenShots {
     @Test @Config(sdk = [34], qualifiers = "w412dp-h2400dp-xhdpi") fun planOne() = plan661("plan_one") { r -> val p = org.json.JSONObject(res("plan661.json")); PlanScreen(r, PlanRoute("d", p.getInt("id")), {}, { _, _ -> }, p) }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun planPresent() = plan661("plan_present") { r -> val p = org.json.JSONObject(res("plan661.json")); PlanShowScreen(r, PlanShowRoute("d", p.getInt("id")), {}, p) }
 
+    // The full home page ends with the document check, for visitors and members alike.
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun homeEnd() {
+        val r = repo(); r.session.cachePut("home649", res("home649.json")); rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { androidx.compose.runtime.CompositionLocalProvider(LocalNavPad provides androidx.compose.ui.unit.Dp(90f)) { HomeFull(r, false, { _, _ -> }, {}, {}, null, {}) } } }; settle(6000)
+        val list = rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())[0].fetchSemanticsNode(); val go = list.config[androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex].action!!
+        for (i in 0 until 60) { val ok = runCatching { rule.runOnUiThread { go(i) } }.isSuccess; settle(120); if (!ok) break }
+        settle(1500); rule.onRoot().captureRoboImage("build/shots/home_end.png"); check(rule.onAllNodes(androidx.compose.ui.test.hasText("Verify a document")).fetchSemanticsNodes().isNotEmpty()) { "the document check is not at the end of the page" }
+    }
     // v3.30.24: the document check, with the development website's own answers
     @Test @Config(sdk = [34]) fun docLinks() {
         check(docRoute("/verify") == DocCheckRoute("") && docRoute("$SITE/verify/agreement/TA-2026-00001")!!.text == "$SITE/verify/agreement/TA-2026-00001" && docRoute("/verify/txn/LST-1?c=AB")!!.text == "$SITE/verify/txn/LST-1?c=AB" && docRoute("/verify?q=TA-1")!!.text.endsWith("?q=TA-1"))
