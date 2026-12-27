@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,20 +36,26 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
+/** v3.30.33: Max, the AI assistant, has a face. Used wherever the sparkle icon stood for "Ask AI". */
+@Composable
+internal fun MaxFace(size: androidx.compose.ui.unit.Dp, label: String? = null, modifier: Modifier = Modifier) =
+    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.max_face), label, modifier.size(size).clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+
 class AiMsg(val mine: Boolean, val text: String, val actions: List<Pair<String, String>> = emptyList(), val suggest: List<String> = emptyList())
 
-/** The Landlordspaces assistant inside the app: same brain as the website's "Ask AI", shown as a normal chat. */
+/** Max, the Landlordspaces AI assistant, inside the app: same brain as the website's "Ask Max", shown as a normal chat. */
 @Composable
 fun AiScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit, openListing: (Int) -> Unit, about: AskAiRoute? = null) {
     StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
-    val msgs = remember { mutableStateListOf(AiMsg(false, "Hello! I am your Landlordspaces assistant. Ask me about finding, renting, buying or listing a property, or about using the app.", suggest = when (about?.type) { "property" -> listOf("What is the price?", "Is this property verified?", "Which amenities does it have?"); "calculator" -> listOf("Explain my monthly payment", "How much interest will I pay?"); "wallet" -> listOf("How do I withdraw money?", "What is escrow?", "How do I add money to my wallet?"); "search" -> listOf("2 bedroom flat to rent in Lagos", "Is it safe to pay a deposit?"); else -> listOf("How do I list a property?", "How do I get verified?", "Is it safe to pay a deposit?") })) }
+    val msgs = remember { mutableStateListOf(AiMsg(false, "Hello! I am Max, your Landlordspaces AI assistant. Ask me about finding, renting, buying or listing a property, or about using the app.", suggest = when (about?.type) { "property" -> listOf("What is the price?", "Is this property verified?", "Which amenities does it have?"); "calculator" -> listOf("Explain my monthly payment", "How much interest will I pay?"); "wallet" -> listOf("How do I withdraw money?", "What is escrow?", "How do I add money to my wallet?"); "search" -> listOf("2 bedroom flat to rent in Lagos", "Is it safe to pay a deposit?"); else -> listOf("How do I list a property?", "How do I get verified?", "Is it safe to pay a deposit?") })) }
     var text by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
@@ -76,11 +84,13 @@ fun AiScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit, 
     }
 
     Column(Modifier.fillMaxSize().background(Brand.Bg).imePadding()) {
-        TopBar("Landlordspaces AI", onBack)
+        TopBar("Ask Max", onBack)
         if (!about?.label.isNullOrEmpty()) Text("About: " + about!!.label, color = Brand.PrimaryDark, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().background(Brand.MintSoft).padding(horizontal = 16.dp, vertical = 8.dp))
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(msgs) { m ->
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!m.mine) MaxFace(32.dp)
+                Column(Modifier.weight(1f), horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
                     Surface(shape = RoundedCornerShape(18.dp), color = if (m.mine) Brand.Primary else Color.White, shadowElevation = if (m.mine) 0.dp else 1.dp, modifier = Modifier.widthIn(max = 320.dp)) {
                         Text(m.text.replace("**", ""), color = if (m.mine) Color.White else Brand.Ink, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
                     }
@@ -95,13 +105,14 @@ fun AiScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit, 
                         }
                     }
                 }
+                }
             }
-            if (busy) item { Text("Thinking…", color = Brand.Muted, fontSize = 13.sp) }
+            if (busy) item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { MaxFace(32.dp); Text("Max is typing…", color = Brand.Muted, fontSize = 13.sp) } }
         }
         Surface(shadowElevation = 8.dp, color = Color.White) {
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    LsField(text, { text = it }, "Ask about property or the app", keyboard = KeyboardOptions(imeAction = ImeAction.Send))
+                    LsField(text, { text = it }, "Ask Max about property or the app", keyboard = KeyboardOptions(imeAction = ImeAction.Send))
                 }
                 IconButton({ ask(text) }, enabled = text.isNotBlank() && !busy) { Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = if (text.isNotBlank() && !busy) Brand.Primary else Brand.Muted) }
             }

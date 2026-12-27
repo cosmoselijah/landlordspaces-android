@@ -114,7 +114,7 @@ fun GlassIconButton(icon: ImageVector, label: String, onClick: () -> Unit, badge
     Box(Modifier.size(size)) { // v3.17.0: the badge is drawn outside the rounded clip, so it is never cut off
         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(if (night) Glass.Night else Glass.Fill).border(1.dp, Glass.Edge, RoundedCornerShape(12.dp))
             .clickable(onClickLabel = label) { onClick() }, contentAlignment = Alignment.Center) {
-            Icon(icon, label, Modifier.size(20.dp), tint = Glass.Text)
+            if (label == "Ask Max") MaxFace(32.dp, label) else Icon(icon, label, Modifier.size(20.dp), tint = Glass.Text)
         }
         if (badge > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).defaultMinSize(18.dp, 18.dp).clip(CircleShape).background(Color(0xFFDC2626)).border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
             Text(if (badge > 99) "99+" else "$badge", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp))

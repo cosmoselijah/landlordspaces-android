@@ -295,7 +295,7 @@ fun MarketHome(
     val header: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LsBrand(38.dp, 21.sp, Glass.Text, tagline = true, taglineColor = Glass.Text2, modifier = Modifier.weight(1f))
-            GlassIconButton(Icons.Outlined.AutoAwesome, "Ask AI", { Nav621.open(AiRoute) }) // v3.28.0: Ask AI lives in the top bar, not a floating button
+            GlassIconButton(Icons.Outlined.AutoAwesome, "Ask Max", { Nav621.open(AiRoute) }) // v3.28.0: the assistant lives in the top bar, not a floating button
             Spacer(Modifier.width(8.dp))
             GlassIconButton(Icons.Outlined.ChatBubbleOutline, "Messages", openMessages, msgs)
             Spacer(Modifier.width(8.dp))
@@ -464,7 +464,7 @@ fun MarketHome(
                         Spacer(Modifier.weight(1f))
                         GlassIconButton(Icons.Outlined.Search, "Search", { openSearch("", "", "") })
                         GlassIconButton(Icons.Outlined.Mic, "Search by voice", speak)
-                        GlassIconButton(Icons.Outlined.AutoAwesome, "Ask AI", { Nav621.open(AiRoute) })
+                        GlassIconButton(Icons.Outlined.AutoAwesome, "Ask Max", { Nav621.open(AiRoute) })
                         GlassIconButton(Icons.Outlined.ChatBubbleOutline, "Messages", openMessages, msgs)
                         GlassIconButton(Icons.Outlined.Notifications, "Notifications", openNotifications, unread)
                         GlassIconButton(Icons.Outlined.AccountCircle, "Profile", openProfile)
@@ -513,7 +513,7 @@ private fun HeaderIcon(icon: ImageVector, label: String, count: Int, dot: Boolea
     // v3.17.0: the badge sits outside the rounded button, so it is never cut off
     Box(Modifier.size(46.dp), contentAlignment = Alignment.BottomStart) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFF3F6F5)).clickable(onClickLabel = if (count > 0) "$label, $count new" else label) { onClick() }, contentAlignment = Alignment.Center) {
-            Icon(icon, label, Modifier.size(22.dp), tint = Brand.Ink)
+            if (label == "Ask Max") MaxFace(32.dp, label) else Icon(icon, label, Modifier.size(22.dp), tint = Brand.Ink)
             if (count <= 0 && dot) Box(Modifier.align(Alignment.TopEnd).padding(9.dp).size(8.dp).clip(CircleShape).background(Brand.Success))
         }
         if (count > 0) Box(Modifier.align(Alignment.TopEnd).defaultMinSize(20.dp, 20.dp).clip(CircleShape).background(Color(0xFFDC2626)).border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
@@ -532,7 +532,7 @@ private fun HomeHeader(msgs: Int, unread: Int, avatar: String, name: String, ope
                 Text("Find, list, rent and buy property you can trust.", fontSize = 9.5.sp, lineHeight = 12.sp, color = Glass.Text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        HeaderIcon(Icons.Outlined.AutoAwesome, "Ask AI", 0, false) { Nav621.open(AiRoute) }
+        HeaderIcon(Icons.Outlined.AutoAwesome, "Ask Max", 0, false) { Nav621.open(AiRoute) }
         HeaderIcon(Icons.Outlined.ChatBubbleOutline, "Messages", msgs, false, openMessages)
         HeaderIcon(Icons.Outlined.Notifications, "Notifications", unread, false, openNotifications)
         Box(Modifier.size(40.dp).clip(CircleShape).border(2.dp, Brand.MintSoft, CircleShape).clickable(onClickLabel = "Profile") { openProfile() }, contentAlignment = Alignment.Center) {

@@ -81,8 +81,8 @@ fun LsTopBar(avatar: String, name: String, unread: Int, onMenu: () -> Unit, onAi
         }
         Surface(onClick = onAi, shape = RoundedCornerShape(20.dp), color = Color.Transparent, border = BorderStroke(1.5.dp, Brand.Gold), modifier = Modifier.height(40.dp)) {
             Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.AutoAwesome, "Ask AI", Modifier.size(16.dp), tint = Brand.Gold)
-                Text(" AI", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                MaxFace(24.dp, "Ask Max, the AI assistant")
+                Text(" Max", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
         }
         Box(Modifier.padding(start = 6.dp).clickable { onBell() }.padding(6.dp)) {
@@ -245,7 +245,7 @@ fun AccountScreen(
             }
             Section(Icons.Outlined.AutoAwesome, "Communication & Intelligence") {
                 AccountRow(Icons.Outlined.Notifications, "Notifications", openNotifications, badge = unread); Divider1()
-                AccountRow(Icons.Outlined.AutoAwesome, "Ask AI", openAi)
+                AccountRow(Icons.Outlined.AutoAwesome, "Ask Max, our AI assistant", openAi)
             }
             Section(Icons.Outlined.Security, "Security & Assistance") {
                 AccountRow(Icons.Outlined.VerifiedUser, "Verify a document", { Nav621.open(DocCheckRoute()) }); Divider1()

@@ -188,15 +188,15 @@ internal fun AdCard(a: JSONObject, modifier: Modifier, onSeen: () -> Unit, onTap
     }
 }
 
-// ---------------------------------------------------------------- Ask AI, where it helps
+// ---------------------------------------------------------------- Ask Max, where it helps
 /** What the person is looking at when they ask. [type]: property, wallet, calculator, support or search. */
 data class AskAiRoute(val type: String, val id: String = "", val label: String = "", val q: String = "", val values: Map<String, String> = emptyMap()) : Screen
 
-/** A quiet "Ask AI" button that belongs to the page; nothing floats over it. */
+/** A quiet "Ask Max" button that belongs to the page; nothing floats over it. */
 @Composable
 internal fun AskAiButton(text: String, route: AskAiRoute, modifier: Modifier = Modifier) =
     Row(modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(12.dp)).background(Brand.MintSoft).clickable(role = Role.Button) { Nav621.open(route) }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(19.dp), tint = Brand.Primary); Text(text, color = Brand.PrimaryDark, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        MaxFace(26.dp); Text(text, color = Brand.PrimaryDark, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     }
 
 /** Help guides that match a problem being typed, shown before a support request is sent. */

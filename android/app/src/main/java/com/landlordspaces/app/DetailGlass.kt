@@ -180,7 +180,7 @@ fun DetailGlass(
         val actions: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 x.structured?.let { v -> UnitSwitcher9(repo, l.id, v, l.currency, x.own, { Nav621.open(PropertyFormRoute(l.id, add = true)) }) { u -> ask = u; enquiry = true } } // v3.30.21
-                AskAiButton("Ask about this property", AskAiRoute("property", l.id.toString(), l.title), Modifier.fillMaxWidth())
+                AskAiButton("Ask Max about this property", AskAiRoute("property", l.id.toString(), l.title), Modifier.fillMaxWidth())
                 if (notice.isNotEmpty()) SolidPanel(Modifier.fillMaxWidth(), 12.dp) { Text(notice, color = Brand.PrimaryDark, fontSize = 13.sp) }
                 if (x.own) PrimaryButton("Manage my properties", { openWeb("My Properties", "/account/listings") }, Modifier.fillMaxWidth())
                 else {

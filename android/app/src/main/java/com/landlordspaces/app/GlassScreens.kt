@@ -240,7 +240,7 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
     }
     val quick: @Composable () -> Unit = {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GChip("✦ Ask AI", false) { Nav621.open(AskAiRoute("search", label = "Find a home in your own words", q = query.trim())) }
+            GChip("Ask Max", false) { Nav621.open(AskAiRoute("search", label = "Find a home in your own words", q = query.trim())) }
             listOf("" to "All", "sell" to "For sale", "rent" to "To rent").forEach { (k, t) -> GChip(t, market == k) { market = k } }
             GChip("Verified", verifiedOnly) { verifiedOnly = !verifiedOnly }
             GChip("📍 " + (if (browse.explore) browse.label.substringBefore(",") else "Near me"), browse.explore) { switching = true }

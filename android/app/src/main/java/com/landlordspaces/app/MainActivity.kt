@@ -675,7 +675,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                 if (stack.isEmpty() && dest == "messages") TabFab("New chat", Icons.Outlined.AddComment, { newChat = true }, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalNavPad.current))
                 // v3.30.25: the exact-location beacon, for visitors and members, with or without internet (the map has its own locator)
                 if (stack.isEmpty() && dest != "map") SpotBeacon(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = LocalNavPad.current + (if (dest == "properties" || dest == "messages" || compare.size >= 2) 78.dp else 2.dp))) { push(SpotRoute) }
-                // v3.28.0: no floating button on the Marketplace tabs (Ask AI is in the Home top bar)
+                // v3.28.0: no floating button on the Marketplace tabs (Ask Max is in the Home top bar)
             }
         }
     }

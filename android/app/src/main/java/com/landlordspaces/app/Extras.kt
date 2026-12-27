@@ -267,7 +267,7 @@ fun HelpScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit
     Column(Modifier.fillMaxSize().background(Brand.Bg)) {
         TopBar("Help & Support", onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryButton("Ask the AI assistant", openAi, Modifier.fillMaxWidth())
+            PrimaryButton("Ask Max, our AI assistant", openAi, Modifier.fillMaxWidth())
             faq.forEachIndexed { i, (q, a) ->
                 Surface(Modifier.fillMaxWidth().clickable { open = if (open == i) -1 else i }, shape = RoundedCornerShape(14.dp), color = Color.White, shadowElevation = 1.dp) {
                     Column(Modifier.padding(16.dp)) {

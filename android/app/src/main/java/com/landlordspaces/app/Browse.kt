@@ -241,8 +241,8 @@ fun BrowseScreen(
                             LsWordmark(15.sp, Color.White)
                             Text("World Smartest Real Estate Marketplace", color = Color.White.copy(alpha = 0.75f), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Surface(shape = RoundedCornerShape(16.dp), color = Color.Transparent, border = BorderStroke(1.dp, Brand.Gold), onClick = { openWeb("AI Assistant", "/ai") }) {
-                            Text("✦ AI", color = Brand.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                        Surface(shape = RoundedCornerShape(16.dp), color = Color.Transparent, border = BorderStroke(1.dp, Brand.Gold), onClick = { openWeb("Ask Max", "/ai") }) {
+                            Text("Ask Max", color = Brand.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                         }
                         IconButton(openNotifications) { Icon(Icons.Outlined.NotificationsNone, "Notifications", tint = Color.White) }
                     }

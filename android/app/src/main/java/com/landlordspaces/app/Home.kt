@@ -316,8 +316,8 @@ fun HomeScreen(
                 }
                 Surface(onClick = openAi, shape = RoundedCornerShape(18.dp), color = Color.Transparent, border = BorderStroke(1.5.dp, Brand.Gold)) {
                     Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.AutoAwesome, "Ask AI", Modifier.size(16.dp), tint = Brand.Gold)
-                        Text(" AI", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        MaxFace(24.dp, "Ask Max, the AI assistant")
+                        Text(" Max", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
                 Box(Modifier.padding(start = 6.dp).clickable { openNotifications() }.padding(6.dp)) {

@@ -130,7 +130,7 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
     Column(Modifier.fillMaxSize().background(Brand.Bg)) {
         Row(Modifier.fillMaxWidth().background(Color.White).statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LsLogo(36.dp); LsWordmark(17.sp, Brand.Ink); Spacer(Modifier.weight(1f))
-            Box(Modifier.size(42.dp).clip(CircleShape).clickable { Nav621.open(AiRoute) }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.AutoAwesome, "Ask AI", tint = Brand.Primary) } // v3.30.16
+            Box(Modifier.size(42.dp).clip(CircleShape).clickable { Nav621.open(AiRoute) }, contentAlignment = Alignment.Center) { MaxFace(34.dp, "Ask Max, the AI assistant") } // v3.30.16
             if (dashboard == null) {
                 Text("Sign in", color = Brand.Primary, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).border(1.5.dp, Brand.Primary, RoundedCornerShape(20.dp)).clickable { signIn() }.padding(horizontal = 16.dp, vertical = 9.dp))
             } else {

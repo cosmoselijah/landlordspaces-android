@@ -295,8 +295,8 @@ fun ListScreen(
                         }
                         Surface(onClick = openAi, shape = RoundedCornerShape(20.dp), color = Color.Transparent, border = BorderStroke(1.5.dp, Brand.Gold), modifier = Modifier.height(40.dp)) {
                             Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.AutoAwesome, "Ask AI", Modifier.size(16.dp), tint = Brand.Gold)
-                                Text(" AI", color = Brand.Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                MaxFace(24.dp, "Ask Max, the AI assistant")
+                                Text(" Max", color = Brand.Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             }
                         }
                         Box(Modifier.padding(start = 6.dp).clickable { openNotifications() }.padding(6.dp)) {
