@@ -31,6 +31,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 
@@ -40,6 +43,13 @@ import androidx.lifecycle.LifecycleEventObserver
 fun WelcomeScreen(onStart: () -> Unit, onSignIn: () -> Unit, onCreate: () -> Unit = onSignIn, still: Boolean = false, member: Boolean = false, name: String = "") {
     StatusBar(darkBackground = true)
     val ctx = LocalContext.current
+    // v3.30.31: nothing but the film: the clock, the battery and the phone's own buttons are hidden here (a swipe from the edge shows them for a moment) and come back on the next page.
+    DisposableEffect(Unit) {
+        val bars = (ctx as? android.app.Activity)?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars?.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose { bars?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
     val calm = still || remember { reducedMotion(ctx) }
     var ready by remember { mutableStateOf(calm) }
     val logo by animateFloatAsState(if (ready) 0f else 1f, tween(260), label = "logo")
@@ -48,7 +58,7 @@ fun WelcomeScreen(onStart: () -> Unit, onSignIn: () -> Unit, onCreate: () -> Uni
         if (calm) Image(painterResource(R.drawable.welcome_still), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else LoopFilm(R.raw.opening, Modifier.fillMaxSize()) { ready = true }
         if (logo > 0f) Image(painterResource(R.drawable.ls_splash), "Landlordspaces", Modifier.align(Alignment.Center).size(288.dp).alpha(logo))
-        if (ready) Column(Modifier.align(Alignment.BottomCenter).alpha(act).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 24.dp).padding(bottom = 18.dp).widthIn(max = 460.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (ready) Column(Modifier.align(Alignment.BottomCenter).alpha(act).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 24.dp).padding(bottom = 26.dp).widthIn(max = 460.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val sh = RoundedCornerShape(14.dp)
             @Composable fun action(label: String, solid: Boolean, go: () -> Unit) = Box(
                 Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(sh).background(if (solid) Color.White else Color(0x33000000)).border(1.dp, if (solid) Color.White else Color(0xB3FFFFFF), sh).clickable(role = Role.Button) { go() },
