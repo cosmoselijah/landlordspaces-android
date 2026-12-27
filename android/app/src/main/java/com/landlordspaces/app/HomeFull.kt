@@ -4,6 +4,9 @@ package com.landlordspaces.app
 // listings and adverts (GET /home/full). The website footer stays on the website. Open to visitors; signing in is asked only when needed.
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -180,8 +183,9 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
                 val latest = h.optJSONArray("latest").objects(); val per = if (wide) 4 else 2
                 item(key = "lh") { Head("Latest Properties", if (latest.isEmpty()) "" else "View all", pad) { open("/search?sort=newest", "Properties") } }
                 if (latest.isEmpty()) item(key = "le") {
-                    Column(pad, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("No live listings here yet", fontWeight = FontWeight.Bold, color = Brand.Ink); Text("There are no properties on the market in your area right now. Browse a nearby region or be the first to list.", fontSize = 14.sp, color = Brand.Muted)
+                    Column(pad, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.max_full), "Agent Max, holding a tablet that says For Rent", Modifier.height(230.dp))
+                        Text("No homes here yet", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Brand.Ink); Text("Look at a nearby region, or be the first to list.", fontSize = 14.sp, color = Brand.Muted, textAlign = TextAlign.Center)
                         h.optJSONArray("near").objects().forEach { n -> Text(n.str("label"), color = Brand.Primary, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { open(n.str("url"), n.str("label")) }.padding(vertical = 6.dp)) }
                         OutlineButton("List a property", { open("/list-property", "List a property") }, Modifier.fillMaxWidth())
                     }
@@ -360,13 +364,21 @@ private fun MapCard(m: JSONObject, mod: Modifier, open: (String, String) -> Unit
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+/** v3.30.32: Agent Max stands on the search panel, on a soft light, and sways a little unless the phone has animations off. Decoration only. */
+@Composable
+private fun MaxInHero(m: Modifier, tall: androidx.compose.ui.unit.Dp) {
+    val still = reducedMotion(androidx.compose.ui.platform.LocalContext.current)
+    val turn = if (still) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "max").animateFloat(-0.5f, 0.7f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(3_000), androidx.compose.animation.core.RepeatMode.Reverse), label = "sway")
+    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.max_hero), null, m.height(tall).drawBehind { drawCircle(Brush.radialGradient(listOf(Color(0x669EE2D3), Color(0x009EE2D3)), radius = size.height * 0.6f), size.height * 0.6f) }.graphicsLayer { rotationZ = turn?.value ?: 0f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) })
+}
+
 @Composable
 private fun Hero(h: JSONObject, wide: Boolean, open: (String, String) -> Unit) {
     val slides = h.optJSONArray("slides").objects(); if (slides.isEmpty()) return
     val pager = rememberPagerState { slides.size }
     LaunchedEffect(slides.size) { while (true) { delay(20_000); pager.animateScrollToPage((pager.currentPage + 1) % slides.size) } }
     Column {
-        Box(Modifier.fillMaxWidth().height(if (wide) 400.dp else 380.dp).background(Color(0xFF062823))) {
+        Box(Modifier.fillMaxWidth().height(if (wide) 400.dp else 420.dp).background(Color(0xFF062823))) {
             HorizontalPager(pager, Modifier.fillMaxSize()) { i -> val s = slides[i]
                 Box(Modifier.fillMaxSize()) {
                     AsyncImage(img(s.str("image")), s.str("alt"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -379,6 +391,7 @@ private fun Hero(h: JSONObject, wide: Boolean, open: (String, String) -> Unit) {
                     }
                 }
             }
+            MaxInHero(Modifier.align(Alignment.BottomEnd).padding(end = if (wide) 48.dp else 14.dp, bottom = 40.dp), if (wide) 330.dp else 158.dp) // v3.30.32
             Row(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 62.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(slides.size) { i -> Box(Modifier.width(if (i == pager.currentPage) 34.dp else 18.dp).height(4.dp).clip(RoundedCornerShape(4.dp)).background(if (i == pager.currentPage) HGold else Color(0x80FFFFFF))) } }
         }
         SearchPanel(h, Modifier.padding(horizontal = if (wide) 24.dp else 12.dp).offset(y = (-42).dp), open)

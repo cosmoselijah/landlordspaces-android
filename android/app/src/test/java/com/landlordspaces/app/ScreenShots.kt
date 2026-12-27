@@ -29,8 +29,8 @@ class ScreenShots {
 
     // v3.30.12: the website homepage in the app, drawn from a saved copy of the development website's answer
     private fun res(n: String) = javaClass.classLoader!!.getResource(n)!!.readText()
-    private fun shotHome(name: String, guest: Boolean) {
-        val r = repo(); r.session.cachePut("home649", res("home649.json"))
+    private fun shotHome(name: String, guest: Boolean, empty: Boolean = false) {
+        val r = repo(); r.session.cachePut("home649", if (!empty) res("home649.json") else org.json.JSONObject(res("home649.json")).put("latest", org.json.JSONArray()).put("featured", org.json.JSONArray()).put("ads", org.json.JSONObject()).toString())
         rule.mainClock.autoAdvance = false
         rule.setContent { LsTheme { Scaffold(bottomBar = { GlassNavBar(MARKET_DESTS, "home", emptyMap()) {} }) { p -> androidx.compose.runtime.CompositionLocalProvider(LocalNavPad provides p.calculateBottomPadding()) { HomeFull(r, false, { _, _ -> }, {}, {}, if (guest) null else ({}), {}) } } } }
         settle(9000)
@@ -38,6 +38,7 @@ class ScreenShots {
     }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun home() = shotHome("home_phone", true)
     @Test @Config(sdk = [34], qualifiers = "w412dp-h5600dp-hdpi") fun homeLong() = shotHome("home_long", false)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1900dp-xhdpi") fun homeEmpty() = shotHome("home_empty", true, true) // v3.30.32: Agent Max where there are no homes
     @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi") fun homeSmall() = shotHome("home_small", false)
     // v3.30.15: welcome page, and My Workspace without the wallet card
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi") fun welcomeMember() { rule.setContent { LsTheme { WelcomeScreen({}, {}, still = true, member = true, name = "Elijah") } }; rule.waitForIdle(); rule.onRoot().captureRoboImage("build/shots/welcome_member.png") }
