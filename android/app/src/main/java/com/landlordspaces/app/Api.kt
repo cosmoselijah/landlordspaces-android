@@ -143,7 +143,7 @@ object Api {
     }
 
     /** v3.30.7: one photo or video for a listing, with where it came from ("camera" or "gallery"); videos may take a while on slow networks. */
-    fun uploadMedia(path: String, file: java.io.File, field: String, mime: String, source: String, token: String?): JSONObject {
+    fun uploadMedia(path: String, file: java.io.File, field: String, mime: String, source: String, token: String?, pos: Int = -1, onBytes: ((Long) -> Unit)? = null): JSONObject {
         val boundary = "ls" + UUID.randomUUID().toString().replace("-", "")
         val c = URL(BASE + path).openConnection() as HttpURLConnection
         try {
@@ -158,8 +158,13 @@ object Api {
             c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
             c.outputStream.use { o ->
                 o.write(("--$boundary\r\nContent-Disposition: form-data; name=\"source\"\r\n\r\n" + source + "\r\n").toByteArray())
+                if (pos >= 0) o.write(("--$boundary\r\nContent-Disposition: form-data; name=\"pos\"\r\n\r\n" + pos + "\r\n").toByteArray())
                 o.write(("--$boundary\r\nContent-Disposition: form-data; name=\"" + field + "\"; filename=\"" + file.name + "\"\r\nContent-Type: " + mime + "\r\n\r\n").toByteArray())
-                file.inputStream().use { it.copyTo(o) }
+                file.inputStream().use { inp -> // v3.30.35: counted, so the publishing screen can show real progress
+                    val buf = ByteArray(32 * 1024); var sent = 0L
+                    while (true) { val n = inp.read(buf); if (n < 0) break; o.write(buf, 0, n); sent += n; onBytes?.invoke(sent) }
+                    o.flush()
+                }
                 o.write(("\r\n--$boundary--\r\n").toByteArray())
             }
             val status = c.responseCode
@@ -399,14 +404,14 @@ class Session(context: Context) {
         }
     }
 
-    fun uploadMedia(path: String, file: java.io.File, field: String, mime: String, source: String): JSONObject {
+    fun uploadMedia(path: String, file: java.io.File, field: String, mime: String, source: String, pos: Int = -1, onBytes: ((Long) -> Unit)? = null): JSONObject {
         val used = access
         try {
-            return Api.uploadMedia(path, file, field, mime, source, used)
+            return Api.uploadMedia(path, file, field, mime, source, used, pos, onBytes)
         } catch (e: ApiError) {
             if (e.status == 401 && refresh != null) {
                 renew(used)
-                return Api.uploadMedia(path, file, field, mime, source, access)
+                return Api.uploadMedia(path, file, field, mime, source, access, pos, onBytes)
             }
             throw e
         }

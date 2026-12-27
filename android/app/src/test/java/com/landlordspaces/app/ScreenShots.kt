@@ -379,4 +379,19 @@ class ScreenShots {
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun spotOffer() = spotShot("spot_offer") { Box(Modifier.fillMaxSize().background(Brand.Bg)) { SpotOffer(true, {}, {}) } }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun spotAsk() = spotShot("spot_ask") { SpotScreen(repo().session, true, {}, {}) }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun spotBeacon() = spotShot("spot_beacon") { Scaffold(bottomBar = { GlassNavBar(MARKET_DESTS, "home", emptyMap()) {} }) { p -> Box(Modifier.fillMaxSize().background(Brand.Bg)) { SpotBeacon(Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(bottom = p.calculateBottomPadding()), true) {} } } }
+
+    // v3.30.35: publishing from 1 to 100
+    private fun board(name: String, b: Board673) = spotShot(name) { PublishBoard(b, {}, {}, {}, {}, {}) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun publishGoing() = board("publish_going", Board673(47, 1, "Publishing your property", "Uploading 5.2 MB of 11.4 MB", "3 of 7", true, ""))
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun publishLive() = board("publish_live", Board673(100, 4, "Your property is live", "It is on Landlordspaces now, and people can find it. A confirmation email is on its way.", "7 of 7", true, "live"))
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h740dp-xhdpi") fun publishFix() = board("publish_fix", Board673(96, 3, "Not published yet", "Your property is saved as a draft. Confirm the map pin.", "7 of 7", true, "fix"))
+    @Test @Config(sdk = [34]) fun publishMath() {
+        val dir = java.io.File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "m673").apply { mkdirs() }
+        val f = (1..4).map { java.io.File(dir, "gal_$it.jpg").apply { writeBytes(ByteArray(1000)) }.path }
+        val d = Draft("t", org.json.JSONObject(), f.toMutableList(), "queued", 0, 0, "", 0L); check(Up673.percent(d) == 1)
+        d.state = "sending"; check(Up673.percent(d) == 4); d.serverId = 9; check(Up673.percent(d) == 6)
+        d.fields.put("_sent", org.json.JSONArray(listOf(f[2]))); check(Up673.percent(d) == 27) { Up673.percent(d) }; Up673.flying[f[0]] = 1000; check(Up673.percent(d) in 45..47) { Up673.percent(d) }; Up673.flying.clear()
+        d.fields.put("_sent", org.json.JSONArray(f)); check(Up673.percent(d) == 90); d.note = "Publishing"; check(Up673.percent(d) == 96); check(boardOf(d, true, true).stage == 3)
+        d.state = "sent"; d.fields.put("_pub", "published"); check(boardOf(d, true, true).end == "live"); d.fields.put("_pub", "no"); check(boardOf(d, true, true).end == "fix"); check(boardOf(d, false, true).end == "ok")
+    }
 }

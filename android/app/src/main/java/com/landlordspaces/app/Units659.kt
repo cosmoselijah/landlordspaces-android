@@ -110,7 +110,7 @@ class Struct9 {
         add("Agent fee", f.agent); add("Legal fee", f.legal); if (!sell) add("Caution deposit" + (if (f.caution.t != "none" && f.caution.refundable == true) ", refundable" else ""), f.caution); add("Service charge", f.service); f.other.forEach { add(if (it.label == "other") it.name.ifBlank { "Other" } else OTHER9[it.label] ?: "Other", it) }
         val rent = if (sell || u.period !in setOf("year", "month") || f.renewSame == null) null else if (f.renewSame == true) b else f.renew; return Cost9(r, r.sumOf { it.second }, rent?.let { it + f.service.worth(b) })
     }
-    fun missing(market: String, type: String, place: Map<String, Boolean>, photos: Int, min: Int = 4): List<Miss9> {
+    fun missing(market: String, type: String, place: Map<String, Boolean>, photos: Int, min: Int = 0): List<Miss9> {
         val m = ArrayList<Miss9>(); val land = LAND9.matches(type); val sell = market == "sell"; fun need(ok: Boolean, k: String, l: String, s: Int, u: Int? = null) { if (!ok) m.add(Miss9(k, l, s, u)) }
         need(type.isNotEmpty(), "type", "Property type", 0); if (!land) need(condition != null, "condition", "Condition", 0); if (units.isEmpty()) need(false, "unit", "At least one unit", 1) else need(units.any { it.open > 0 }, "open", "How many are available", 1, 0)
         fun fees(x: Fees9, n: String, u: Int?) { need(x.agent.ok(), "agent", "Agent fee$n", 1, u); need(x.legal.ok(), "legal", "Legal fee$n", 1, u)

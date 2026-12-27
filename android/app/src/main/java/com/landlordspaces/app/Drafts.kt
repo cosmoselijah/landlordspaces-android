@@ -173,40 +173,53 @@ object Drafts {
     /** Stop sending a property: it goes back to a draft on this phone and keeps what was already sent, so Send continues from there. */
     fun stop(c: Context, id: String) { update(c, id) { if (it.state == "queued" || it.state == "sending") it.state = "draft" } }
 
+    /** Continue a property that was stopped or refused. */
+    fun resume(c: Context, id: String) { update(c, id) { if (it.state == "draft" || it.state == "failed") { it.state = "queued"; it.note = "" } } }
+
     fun sync(c: Context, session: Session): Int {
         if (!session.signedIn()) return 0
         return synchronized(SYNC_LOCK) {
             var done = 0
             for (d0 in all(c).filter { it.state == "queued" || it.state == "sending" }.reversed()) {
                 val id = d0.id
-                update(c, id) { it.state = "sending"; it.note = "" }
+                update(c, id) { if (it.state != "draft") { it.state = "sending"; it.note = "" } }
                 try {
                     var d = get(c, id) ?: continue
                     if (d.serverId == 0) {
-                        val body = JSONObject(d.fields.toString()).apply { remove("_docs"); remove("_publish") } // documents go up separately, privately
+                        val body = JSONObject(d.fields.toString()).apply { keys().asSequence().filter { it.startsWith("_") }.toList().forEach { remove(it) } } // documents go up separately, privately
                         val j = session.call("POST", "/listings", body)
                         update(c, id) { it.serverId = j.optInt("id") }
                         d = get(c, id) ?: continue
                     }
                     var stopped = false
-                    while (d.uploaded < d.photos.size) {
-                        if (d.state == "draft") { stopped = true; break } // the member tapped "Stop sending"
-                        val f = File(d.photos[d.uploaded])
-                        val video = isVideo(f.name)
-                        update(c, id) { it.note = (if (video) "Sending video " else "Sending photo ") + (it.uploaded + 1) + " of " + it.photos.size }
-                        if (f.exists()) {
+                    // v3.30.35: up to three files at a time (much faster on a slow line), each with its place in the gallery; what is sent is remembered file by file
+                    val first = d.sentFiles()
+                    update(c, id) { x -> if (x.fields.optJSONArray("_sent") == null) x.fields.put("_sent", JSONArray(first.toList())) }
+                    val todo = d.photos.withIndex().filter { it.value !in first }
+                    if (todo.isNotEmpty()) {
+                        val total = d.photos.size; val sid = d.serverId
+                        val trouble = java.util.concurrent.atomic.AtomicReference<Exception?>(null)
+                        val pool = java.util.concurrent.Executors.newFixedThreadPool(3)
+                        todo.forEach { (at, path) -> pool.execute {
+                            if (trouble.get() != null || get(c, id)?.state != "sending") return@execute // the member tapped "Stop", or the line dropped
+                            val f = File(path); val video = isVideo(f.name)
                             try {
-                                val src = sourceOf(f.absolutePath)
-                                if (src == null) session.upload("/listings/${d.serverId}/photos", f) // a photo kept by an older version of the app
-                                else session.uploadMedia("/listings/${d.serverId}/media", f, if (video) "videos" else "photos",
-                                    if (!video) "image/jpeg" else if (f.name.endsWith(".mov")) "video/quicktime" else if (f.name.endsWith(".3gp")) "video/3gpp" else if (f.name.endsWith(".webm")) "video/webm" else "video/mp4", src)
-                            } catch (e: ApiError) {
-                                // A photo the server refuses (too small or blurry) is skipped; connection trouble stops here.
-                                if (e.status == 401 || e.status == 429 || e.status >= 500) throw e
-                            }
-                        }
-                        update(c, id) { it.uploaded += 1 }
-                        d = get(c, id) ?: break
+                                if (f.exists()) try {
+                                    val src = sourceOf(f.absolutePath)
+                                    if (src == null) session.upload("/listings/$sid/photos", f) // a photo kept by an older version of the app
+                                    else session.uploadMedia("/listings/$sid/media", f, if (video) "videos" else "photos",
+                                        if (!video) "image/jpeg" else if (f.name.endsWith(".mov")) "video/quicktime" else if (f.name.endsWith(".3gp")) "video/3gpp" else if (f.name.endsWith(".webm")) "video/webm" else "video/mp4", src, at) { n -> Up673.flying[path] = n }
+                                } catch (e: ApiError) {
+                                    // A photo the server refuses (damaged or too large) is skipped; connection trouble stops here.
+                                    if (e.status == 401 || e.status == 429 || e.status >= 500) throw e
+                                }
+                                update(c, id) { x -> val s = x.fields.optJSONArray("_sent") ?: JSONArray(); s.put(path); x.fields.put("_sent", s); x.uploaded = s.length(); x.note = "Sent ${s.length()} of $total photos and videos" }
+                            } catch (e: Exception) { trouble.compareAndSet(null, e) } finally { Up673.flying.remove(path) }
+                        } }
+                        pool.shutdown(); pool.awaitTermination(3, java.util.concurrent.TimeUnit.HOURS)
+                        trouble.get()?.let { throw it }
+                        d = get(c, id) ?: continue
+                        if (d.state == "draft") stopped = true
                     }
                     // v3.27.0: ownership documents, one at a time; each one sent is taken off the draft
                     while (!stopped) {
@@ -226,24 +239,26 @@ object Drafts {
                     }
                     if (stopped || get(c, id)?.state == "draft") { update(c, id) { it.note = "Stopped. " + it.uploaded + " of " + it.photos.size + " photos sent. Tap Send to continue." }; continue }
                     // v3.30.6: "Publish now" - once the property, photos and documents are up, publish it with the website's rules.
-                    var pubNote = ""
+                    var pubNote = ""; var pubIs = ""; var slug = ""
                     val want = get(c, id)?.fields?.optBoolean("_publish") == true
                     if (want) {
                         update(c, id) { it.note = "Publishing" }
                         val sid = get(c, id)?.serverId ?: 0
                         pubNote = try {
                             val r = session.call("POST", "/listings/$sid/publish", JSONObject())
+                            pubIs = r.optString("status"); slug = r.optString("slug")
                             r.optString("message").ifBlank { "Your listing is live." }
                         } catch (e: ApiError) {
                             if (e.status == 401 || e.status == 429 || e.status >= 500) throw e
-                            "Saved as a draft but not published yet: " + (e.message ?: "please check the listing.") + " Fix it, then tap Publish now in My Properties."
+                            pubIs = "no"
+                            "Your property is saved as a draft. " + (e.message ?: "Please check the listing.")
                         }
                     }
                     update(c, id) { x ->
                         x.photos.forEach { try { File(it).delete() } catch (e: Exception) { } }
                         x.state = "sent"
                         x.note = pubNote
-                        x.fields.remove("_publish")
+                        x.fields.remove("_publish"); x.fields.remove("_sent"); x.fields.put("_pub", pubIs).put("_slug", slug)
                     }
                     done++
                 } catch (e: ApiError) {

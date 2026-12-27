@@ -654,7 +654,7 @@ private fun LocalDraftCard(
     DraftShell(
         d.title, badge, color, "Last edited " + ago(d.updated), d.photos.size,
         { if (d.photos.isNotEmpty()) AsyncImage(File(d.photos.first()), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) },
-        p, if (d.state == "draft") "Saved on this phone only." else statusText(d), if (d.state == "failed") Brand.Danger else Brand.Muted,
+        p, if (d.state == "draft") (if (d.serverId > 0) d.note.ifBlank { "Saved on this phone only." } else "Saved on this phone only.") else if (d.state == "sending") Up673.percent(d).toString() + "% · " + statusText(d) else statusText(d), if (d.state == "failed") Brand.Danger else Brand.Muted,
         if (d.state == "failed") "Fix and retry" else "Continue editing", onOpen,
     ) {
         if (d.state != "sending") MenuItem({ Text("Edit") }, { onEdit() })

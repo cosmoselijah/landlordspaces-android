@@ -179,11 +179,14 @@ fun AiScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit, 
             if (busy) item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { MaxFace(32.dp); Text("Max is typing…", color = Brand.Muted, fontSize = 13.sp) } }
         }
         Surface(shadowElevation = 8.dp, color = Color.White) {
-            Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
                     LsField(text, { text = it }, "Ask Max about property or the app", keyboard = KeyboardOptions(imeAction = ImeAction.Send))
                 }
                 IconButton({ ask(text) }, enabled = text.isNotBlank() && !busy) { Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = if (text.isNotBlank() && !busy) Brand.Primary else Brand.Muted) }
+            }
+            Text("Questions are saved with your account and approximate location to improve the answers. Never type a PIN or code.", color = Brand.Muted, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
             }
         }
     }

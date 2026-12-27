@@ -81,7 +81,8 @@ internal fun statusText(d: Draft): String = when (d.state) {
 @Composable
 internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?, ctx: android.content.Context, onClose: () -> Unit, startMarket: String = "") {
     val scope = rememberCoroutineScope()
-    val formNew = form.has("structured"); val strict9 = form.optBoolean("structured", false); val minPhotos = form.optInt("min_photos", 4)
+    val formNew = form.has("structured"); val strict9 = form.optBoolean("structured", false); val minPhotos = form.optInt("min_photos", 0); val teamCheck = form.optBoolean("media_review", false)
+    var going by remember { mutableStateOf<Pair<String, Boolean>?>(null) }; var made by remember { mutableStateOf(existing) } // v3.30.35: the publishing screen
     val markets = form.optJSONArray("markets").texts().ifEmpty { listOf("sell", "rent", "buy") }
     val types = form.optJSONArray("types").texts()
     val currencies = form.optJSONArray("currencies").texts().ifEmpty { listOf("NGN") }
@@ -247,16 +248,18 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
         if (different) { j.put("different_unit", true); if (unitLabel.isNotBlank()) j.put("unit_label", unitLabel.trim()) }
         if (send && publish) j.put("_publish", true) // v3.30.6: publish as soon as it is uploaded
         removedOld.forEach { try { File(it).delete() } catch (e: Exception) { } }
-        val d = existing ?: Draft(java.util.UUID.randomUUID().toString(), j, mutableListOf(), "draft", 0, 0, "", 0L)
-        d.fields = j
+        val d = made?.let { Drafts.get(ctx, it.id) ?: it } ?: Draft(java.util.UUID.randomUUID().toString(), j, mutableListOf(), "draft", 0, 0, "", 0L)
+        d.fields.optJSONArray("_sent")?.let { j.put("_sent", it) }
+        d.fields = j; made = d
         d.photos = photos.toMutableList()
         d.state = if (send) "queued" else "draft"
         d.note = ""
         Drafts.save(ctx, d)
-        if (send) scope.launch { withContext(Dispatchers.IO) { try { Drafts.sync(ctx, session) } catch (e: Exception) { } } }
-        onClose()
+        addedNow.clear() // these files belong to the draft now
+        if (send) going = d.id to publish else onClose()
     }
 
+    going?.let { (id, pub) -> PublishScreen(session, id, pub, onEdit = { going = null }, onClose = onClose); return }
     val steps = if (market == "buy") listOf("Listing type", "Details & budget", "Location", "Photos & videos", "Review & publish")
         else listOf("Property", "Units & price", "Location", "Photos & videos", "Ownership documents", "Check & publish")
     val last = steps.size - 1
@@ -312,7 +315,7 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
                     if (!titleAuto) LsField(title, { title = it.take(140) }, "Title")
                     LsField(description, { description = it.take(6000) }, "Anything else to say? (optional)", singleLine = false, minLines = 4)
                     if (amenityList.isNotEmpty()) { Text("Features", fontWeight = FontWeight.SemiBold, color = Brand.Ink); FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { amenityList.forEach { a -> Pill(a, amenities.contains(a), { if (amenities.contains(a)) amenities.remove(a) else amenities.add(a) }) } } }
-                    if (photos.isNotEmpty()) Text(if (photos.all { Drafts.sourceOf(it) == "camera" }) "Every photo and video was taken with the camera here, so it goes live as soon as it is published." else "Some photos or videos come from the gallery, so our team gives the listing a quick check before it goes live.", color = Brand.Muted, fontSize = 12.5.sp)
+                    if (teamCheck && photos.isNotEmpty()) Text(if (photos.all { Drafts.sourceOf(it) == "camera" }) "Every photo and video was taken with the camera here, so it goes live as soon as it is published." else "Some photos or videos come from the gallery, so our team gives the listing a quick check before it goes live.", color = Brand.Muted, fontSize = 12.5.sp)
                 }
                 "Listing type" -> {
                     Text("Saved on this phone as you go. Nothing needs a connection until you press Save and send.", color = Brand.Muted, fontSize = 13.sp)
@@ -369,7 +372,7 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
                     if (market != "buy") AccessStep9(st, type, left.map { it.key }.toSet())
                 }
                 "Photos & videos" -> {
-                    if (market != "buy") Text("At least $minPhotos clear, real photos: front, sitting room, bedroom, kitchen or bathroom.", color = if (photoCount() < minPhotos) Brand.Warn else Brand.Muted, fontSize = 13.sp)
+                    if (market != "buy") Text(if (minPhotos > 0) "At least $minPhotos clear, real photos: front, sitting room, bedroom, kitchen or bathroom." else "Optional. You can publish now and add photos later. Homes with clear, real photos get more enquiries.", color = if (photoCount() < minPhotos) Brand.Warn else Brand.Muted, fontSize = 13.sp)
                     MediaStep(photos.toList(), adding, photoCount(), videoCount(),
                         onCamera = { if (!adding && photoCount() < 20) takePhoto() },
                         onRecord = { if (!adding && videoCount() < MAX_VIDEOS) recordVideo() else if (videoCount() >= MAX_VIDEOS) error = "You can add up to $MAX_VIDEOS videos." },
@@ -412,9 +415,9 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
                     ).plus(if (market != "buy") listOf("Ownership documents" to (if (docs.isEmpty()) "none yet" else docs.size.toString() + " to send")) else emptyList()).forEach { (k, v) ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text(k, Modifier.weight(0.42f), color = Brand.Muted, fontSize = 13.5.sp); Text(v, Modifier.weight(0.58f), color = if (v == "missing") Brand.Danger else Brand.Ink, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold) }
                     }
-                    Text("Publish now uploads it and puts it live with the same checks as the website (at least one photo" + (if (market != "buy") " and a confirmed map pin, if you placed one" else "") + "). With no connection it waits and publishes by itself when you are back online. A listing flagged by our checks is held for a quick team review.", color = Brand.Muted, fontSize = 12.5.sp)
-                    if (market != "buy" && photos.none { !Drafts.isVideo(it) }) Text("Add at least one photo to publish.", color = Brand.Danger, fontSize = 13.sp)
-                    if (photos.isNotEmpty()) Text(if (photos.all { Drafts.sourceOf(it) == "camera" }) "⚡ Every photo and video was taken with the camera here, so it goes live as soon as it is published."
+                    Text("Publish now uploads it and puts it live with the same checks as the website" + (if (market != "buy") " (confirm the map pin if you placed one)" else "") + ". With no connection it waits and publishes by itself when you are back online. A listing flagged by our checks is held for a quick team review.", color = Brand.Muted, fontSize = 12.5.sp)
+                    if (market != "buy" && photos.none { !Drafts.isVideo(it) }) Text("No photos yet. You can publish without them and add them later.", color = Brand.Muted, fontSize = 13.sp)
+                    if (teamCheck && photos.isNotEmpty()) Text(if (photos.all { Drafts.sourceOf(it) == "camera" }) "⚡ Every photo and video was taken with the camera here, so it goes live as soon as it is published."
                         else "Some photos or videos come from the gallery, so our team gives the listing a quick check before it goes live.", color = Brand.Muted, fontSize = 12.5.sp)
                     if (market != "buy" && pinLat != null && !pinConfirmed) Text("Tick \"I confirm this pin is the exact property\" on the Location step, or the listing stays a draft.", color = Brand.Danger, fontSize = 13.sp)
                 }
