@@ -180,8 +180,8 @@ fun App(session: Session, link: MutableState<String?>, opened: androidx.compose.
     val cover = opened.intValue > seen && phase in listOf("main", "browse", "bio")
     if (opened.intValue > seen && !cover) seen = opened.intValue
     // v3.30.12: browsing needs no account. The homepage, search, map and property pages are open; anything personal asks for sign-in and then continues.
-    // The opening film plays once, on the first start after installing. Every later start opens straight away.
-    var film by remember { mutableStateOf(!Launch.played && !reducedMotion(context) && !context.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).getBoolean("film_seen_v2", false)) }
+    // v3.30.30: "Create new account" on the first page opens the form for a new account; every other way in opens Sign in.
+    var wantNew by remember { mutableStateOf(false) }
     // If the server ends this session for good (password changed, signed out elsewhere), return to the sign-in screen.
     LaunchedEffect(phase) {
         while (phase == "main") {
@@ -211,7 +211,7 @@ fun App(session: Session, link: MutableState<String?>, opened: androidx.compose.
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
-    // Warm the first screen's data while the opening film plays, so the app is ready the moment it ends.
+    // Warm the first screen's data while the opening film plays, so the app is ready when a button is tapped.
     LaunchedEffect(Unit) { online { Repo(session).listings("", "", "", "", "", 1) } }
     Box(Modifier.fillMaxSize()) {
         when (if (cover && phase == "bio") "covered" else phase) {
@@ -220,14 +220,15 @@ fun App(session: Session, link: MutableState<String?>, opened: androidx.compose.
                 fun leave(to: String) { Launch.welcomed = true; phase = to }
                 val member = session.signedIn()
                 LaunchedEffect(sc, link.value) { if (sc != null) leave("auth") else if (link.value != null) leave(startPhase(context, session, true)) }
-                WelcomeScreen(onStart = { leave(startPhase(context, session, false)) }, onSignIn = { leave("auth") }, member = member, name = if (member) session.name.trim().substringBefore(" ") else "") }
+                WelcomeScreen(onStart = { leave(startPhase(context, session, false)) }, onSignIn = { leave("auth") }, onCreate = { wantNew = true; leave("auth") }, member = member, name = if (member) session.name.trim().substringBefore(" ") else "") }
             "intro" -> { val sc by Social.pending.collectAsState(); if (sc != null) phase = "auth"; Onboarding { phase = "browse" } }
             "bio" -> BiometricGate(onUnlocked = { Launch.signedIn = true; phase = "main" }, onPassword = { phase = "auth" })
             "browse" -> { val sc by Social.pending.collectAsState(); if (sc != null) phase = "auth"
                 MainShell(session, link, guest = true, onSignIn = { note -> Launch.notice = note; phase = "auth" }) { phase = "browse" } }
             "auth" -> {
+                DisposableEffect(Unit) { onDispose { wantNew = false } }
                 BackHandler { Launch.notice = ""; Guest.after = null; Guest.tab = null; Guest.path = null; phase = "browse" }
-                AuthScreen(session, startRegister = false, onGuest = { Launch.notice = ""; Guest.after = null; Guest.tab = null; Guest.path = null; phase = "browse" },
+                AuthScreen(session, startRegister = wantNew, onGuest = { Launch.notice = ""; Guest.after = null; Guest.tab = null; Guest.path = null; phase = "browse" },
                     onDone = { Launch.signedIn = true; Launch.notice = ""; Guest.justIn = true; AppUpdate.justSignedIn = true; phase = "main" }, onBack = { Launch.notice = ""; Guest.after = null; Guest.tab = null; Guest.path = null; phase = "browse" }, notice = Launch.notice)
             }
             // v3.30.16: location is never required. It is asked for only when somebody taps a location button, starts navigation, books a pro or pins a property.
@@ -243,12 +244,10 @@ fun App(session: Session, link: MutableState<String?>, opened: androidx.compose.
             val member = session.signedIn()
             BackHandler { (context.findFragmentActivity())?.moveTaskToBack(true) }
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
-                WelcomeScreen(onStart = { seen = opened.intValue }, onSignIn = { seen = opened.intValue; phase = "auth" }, member = member, name = if (member) session.name.trim().substringBefore(" ") else "")
+                WelcomeScreen(onStart = { seen = opened.intValue }, onSignIn = { seen = opened.intValue; phase = "auth" }, onCreate = { seen = opened.intValue; wantNew = true; phase = "auth" }, member = member, name = if (member) session.name.trim().substringBefore(" ") else "")
             }
         }
-        if (film) IntroFilm { film = false; Launch.played = true; context.getSharedPreferences("ls_shell", android.content.Context.MODE_PRIVATE).edit().putBoolean("film_seen_v2", true).apply() }
     }
-    if (!film) Launch.played = true
 }
 
 /** Runs a network call off the main thread and gives back the result or the error message. */

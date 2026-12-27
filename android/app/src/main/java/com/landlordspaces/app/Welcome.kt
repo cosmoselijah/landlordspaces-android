@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -35,45 +34,45 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 
-/** The Christmas scene is shown from 1 December to 10 January; the rest of the year the same page stands on a photo. */
-internal fun festive(c: java.util.Calendar = java.util.Calendar.getInstance()): Boolean { val m = c.get(java.util.Calendar.MONTH); return m == 11 || (m == 0 && c.get(java.util.Calendar.DAY_OF_MONTH) <= 10) }
-
-/** v3.30.15: the first page. v3.30.17: shown every time the app is opened; members get one Continue button. A short silent scene plays full screen, over and over: a home is built, its windows
- *  light up and a tree grows beside it. It is a file inside the app, so it needs no internet. */
+/** v3.30.30: how the app opens, every time. Black with the house alone (the same picture as the system splash), then a short silent film fades in full
+ *  screen and plays over and over: homes, a garden at dusk, an agent at work. Only the buttons stand on it. The film is a file inside the app, so it needs no internet. */
 @Composable
-fun WelcomeScreen(onStart: () -> Unit, onSignIn: () -> Unit, still: Boolean = false, season: Boolean = festive(), member: Boolean = false, name: String = "") {
+fun WelcomeScreen(onStart: () -> Unit, onSignIn: () -> Unit, onCreate: () -> Unit = onSignIn, still: Boolean = false, member: Boolean = false, name: String = "") {
     StatusBar(darkBackground = true)
     val ctx = LocalContext.current
     val calm = still || remember { reducedMotion(ctx) }
-    Box(Modifier.fillMaxSize().background(Color(0xFF052B27))) {
-        if (!season) {
-            Image(painterResource(R.drawable.hero_building), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xB3042320), Color(0x33042320), Color(0xE6042320)))))
-        } else if (calm) Image(painterResource(R.drawable.welcome_still), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else LoopFilm(R.raw.welcome, Modifier.fillMaxSize())
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(26.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { LsLogo(44.dp, true); LsWordmark(27.sp, Color.White) }
-            if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 720) Text("Find, rent, buy and manage homes", color = Color(0xFFCDEDE6), fontSize = 14.5.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-            Spacer(Modifier.weight(1f))
-            Column(Modifier.widthIn(max = 460.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val sh = RoundedCornerShape(14.dp)
-                Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(sh).background(Brush.horizontalGradient(listOf(Color(0xFF0F766E), Color(0xFF14937F)))).border(1.dp, Color(0x80F5C74A), sh).clickable(role = Role.Button) { onStart() }, contentAlignment = Alignment.Center) { Text(if (member) "Continue" else "Get started", color = Color.White, fontSize = 16.5.sp, fontWeight = FontWeight.Bold) }
-                if (!member) Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(sh).background(Color.White).clickable(role = Role.Button) { onSignIn() }, contentAlignment = Alignment.Center) { Text("Sign in", color = Brand.PrimaryDark, fontSize = 16.5.sp, fontWeight = FontWeight.Bold) }
+    var ready by remember { mutableStateOf(calm) }
+    val logo by animateFloatAsState(if (ready) 0f else 1f, tween(260), label = "logo")
+    val act by animateFloatAsState(if (ready) 1f else 0f, tween(500), label = "actions")
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        if (calm) Image(painterResource(R.drawable.welcome_still), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else LoopFilm(R.raw.opening, Modifier.fillMaxSize()) { ready = true }
+        if (logo > 0f) Image(painterResource(R.drawable.ls_splash), "Landlordspaces", Modifier.align(Alignment.Center).size(288.dp).alpha(logo))
+        if (ready) Column(Modifier.align(Alignment.BottomCenter).alpha(act).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 24.dp).padding(bottom = 18.dp).widthIn(max = 460.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val sh = RoundedCornerShape(14.dp)
+            @Composable fun action(label: String, solid: Boolean, go: () -> Unit) = Box(
+                Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(sh).background(if (solid) Color.White else Color(0x33000000)).border(1.dp, if (solid) Color.White else Color(0xB3FFFFFF), sh).clickable(role = Role.Button) { go() },
+                contentAlignment = Alignment.Center,
+            ) { Text(label, color = if (solid) Color(0xFF10201D) else Color.White, fontSize = 16.5.sp, fontWeight = FontWeight.Bold) }
+            if (member) action(if (name.isEmpty()) "Continue" else "Continue as $name", true, onStart)
+            else {
+                action("Sign in", true, onSignIn)
+                action("Create new account", false, onCreate)
+                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(sh).clickable(role = Role.Button) { onStart() }, contentAlignment = Alignment.Center) { Text("Browse homes without an account", color = Color.White, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
             }
-            Text(if (!member) "No account is needed to look around" else if (name.isEmpty()) "Welcome back" else "Welcome back, $name", color = Color(0xFFB9DCD6), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp, bottom = 14.dp))
         }
     }
 }
 
 /** A silent clip from the app's own files, filling the space (cropped, never stretched) and starting again when it ends. It stops with the app. */
 @Composable
-private fun LoopFilm(raw: Int, modifier: Modifier) {
+private fun LoopFilm(raw: Int, modifier: Modifier, onShown: () -> Unit) {
     val owner = LocalLifecycleOwner.current
     val held = remember { arrayOfNulls<MediaPlayer>(1) }
     var shown by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    val a by animateFloatAsState(if (shown) 1f else 0f, tween(400), label = "film")
+    val a by animateFloatAsState(if (shown) 1f else 0f, tween(500), label = "film")
+    LaunchedEffect(shown, failed) { if (shown || failed) onShown() else { kotlinx.coroutines.delay(3000); failed = true } } // a phone that cannot start the film in 3 seconds gets the picture
     DisposableEffect(owner) {
         val o = LifecycleEventObserver { _, e -> runCatching { if (e == Lifecycle.Event.ON_PAUSE) held[0]?.pause() else if (e == Lifecycle.Event.ON_RESUME && shown) held[0]?.start() } }
         owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o); runCatching { held[0]?.release() }; held[0] = null }
@@ -87,13 +86,13 @@ private fun LoopFilm(raw: Int, modifier: Modifier) {
                     try {
                         val mp = MediaPlayer(); held[0] = mp
                         mp.setSurface(Surface(st)); mp.setDataSource(c, Uri.parse("android.resource://" + c.packageName + "/" + raw)); mp.setVolume(0f, 0f); mp.isLooping = true
-                        mp.setOnPreparedListener { fit(width, height, it.videoWidth, it.videoHeight); it.start(); shown = true }
+                        mp.setOnPreparedListener { fit(width, height, it.videoWidth, it.videoHeight); it.start() }
                         mp.setOnErrorListener { _, _, _ -> failed = true; true }
                         mp.prepareAsync()
                     } catch (e: Exception) { failed = true }
                 }
                 override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) { held[0]?.let { runCatching { fit(w, h, it.videoWidth, it.videoHeight) } } }
-                override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+                override fun onSurfaceTextureUpdated(st: SurfaceTexture) { shown = true } // the first picture is on the screen
                 override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { runCatching { held[0]?.release() }; held[0] = null; return true }
             }
         }
