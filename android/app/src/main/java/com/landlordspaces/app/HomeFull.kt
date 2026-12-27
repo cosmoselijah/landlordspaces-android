@@ -126,7 +126,7 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
     val carousel = rememberAds(repo.session, "app_carousel"); val feedAd = rememberAds(repo.session, "home_feed") // v3.30.16: sponsored places
     val h = d
     if (switching) CountrySwitcher(repo.session) { switching = false }
-    val side = if (wide) 24.dp else 16.dp
+    val side = if (wide) 24.dp else 16.dp; val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
     Column(Modifier.fillMaxSize().background(Brand.Bg)) {
         Row(Modifier.fillMaxWidth().background(Color.White).statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LsLogo(36.dp); LsWordmark(17.sp, Brand.Ink); Spacer(Modifier.weight(1f))
@@ -136,7 +136,7 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
             } else {
                 Box(Modifier.size(42.dp).clip(CircleShape).clickable { notifications() }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Notifications, "Notifications", tint = Brand.Ink) }
                 Row(Modifier.clip(RoundedCornerShape(20.dp)).background(Brand.Primary).clickable { dashboard() }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Outlined.Dashboard, null, Modifier.size(17.dp), tint = Color.White); Text("Dashboard", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Icon(Icons.Outlined.Dashboard, "Dashboard", Modifier.size(if (narrow) 20.dp else 17.dp), tint = Color.White); if (!narrow) Text("Dashboard", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, softWrap = false) // v3.30.32: small phones show the icon only
                 }
             }
         }
@@ -375,6 +375,7 @@ private fun MaxInHero(m: Modifier, tall: androidx.compose.ui.unit.Dp) {
 @Composable
 private fun Hero(h: JSONObject, wide: Boolean, open: (String, String) -> Unit) {
     val slides = h.optJSONArray("slides").objects(); if (slides.isEmpty()) return
+    val small = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
     val pager = rememberPagerState { slides.size }
     LaunchedEffect(slides.size) { while (true) { delay(20_000); pager.animateScrollToPage((pager.currentPage + 1) % slides.size) } }
     Column {
@@ -385,13 +386,13 @@ private fun Hero(h: JSONObject, wide: Boolean, open: (String, String) -> Unit) {
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x99041F1C), Color(0xE6041F1C)))))
                     Column(Modifier.fillMaxSize().widthIn(max = 620.dp).padding(horizontal = 20.dp).padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(h.str("pill"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 12.dp, vertical = 6.dp))
-                        Text(buildAnnotatedString { s.optJSONArray("head").objects().forEach { p -> if (p.optBoolean("em")) withStyle(SpanStyle(color = HGold)) { append(p.str("t")) } else append(p.str("t")) } }, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        Text(buildAnnotatedString { s.optJSONArray("head").objects().forEach { p -> if (p.optBoolean("em")) withStyle(SpanStyle(color = HGold)) { append(p.str("t")) } else append(p.str("t")) } }, fontSize = if (small) 26.sp else 30.sp, lineHeight = if (small) 31.sp else 36.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                         Text(s.str("text"), fontSize = 15.sp, lineHeight = 21.sp, color = Color(0xFFE2F3EF))
                         PrimaryButton(s.str("cta"), { open(s.str("url"), s.str("cta")) })
                     }
                 }
             }
-            MaxInHero(Modifier.align(Alignment.BottomEnd).padding(end = if (wide) 48.dp else 14.dp, bottom = 40.dp), if (wide) 330.dp else 158.dp) // v3.30.32
+            MaxInHero(Modifier.align(Alignment.BottomEnd).padding(end = if (wide) 48.dp else 14.dp, bottom = 40.dp), if (wide) 330.dp else if (small) 128.dp else 158.dp) // v3.30.32
             Row(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 62.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(slides.size) { i -> Box(Modifier.width(if (i == pager.currentPage) 34.dp else 18.dp).height(4.dp).clip(RoundedCornerShape(4.dp)).background(if (i == pager.currentPage) HGold else Color(0x80FFFFFF))) } }
         }
         SearchPanel(h, Modifier.padding(horizontal = if (wide) 24.dp else 12.dp).offset(y = (-42).dp), open)

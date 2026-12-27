@@ -39,7 +39,7 @@ class ScreenShots {
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun home() = shotHome("home_phone", true)
     @Test @Config(sdk = [34], qualifiers = "w412dp-h5600dp-hdpi") fun homeLong() = shotHome("home_long", false)
     @Test @Config(sdk = [34], qualifiers = "w412dp-h1900dp-xhdpi") fun homeEmpty() = shotHome("home_empty", true, true) // v3.30.32: Agent Max where there are no homes
-    @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi") fun homeSmall() = shotHome("home_small", false)
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h740dp-xhdpi") fun homeSmall() = shotHome("home_small", false)
     // v3.30.15: welcome page, and My Workspace without the wallet card
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi") fun welcomeMember() { rule.setContent { LsTheme { WelcomeScreen({}, {}, still = true, member = true, name = "Elijah") } }; rule.waitForIdle(); rule.onRoot().captureRoboImage("build/shots/welcome_member.png") }
     private fun welcome(name: String) { rule.setContent { LsTheme { WelcomeScreen({}, {}, still = true) } }; rule.waitForIdle(); rule.onRoot().captureRoboImage("build/shots/$name.png") }
