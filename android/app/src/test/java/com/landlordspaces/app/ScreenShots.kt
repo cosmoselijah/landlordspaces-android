@@ -93,6 +93,12 @@ class ScreenShots {
             AdCard(org.json.JSONObject().put("title", "Moving house this month?").put("body", "Verified movers in your city.").put("cta", "Book a mover").put("advertiser", "Swift Movers").put("image", ""), androidx.compose.ui.Modifier, {}) {} } } }
         settle(1500); rule.onRoot().captureRoboImage("build/shots/ask_about.png")
     }
+    /** v3.30.34: one of Max's detailed answers, on a small phone. */
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h900dp-xhdpi")
+    fun maxAnswer() {
+        rule.setContent { LsTheme { androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color.White) { MaxAnswer("Withdrawals go to a bank account in your own name.\n\n| Smallest | \u20A61,000 |\n| Automatic up to | \u20A6500,000 a day, usually within minutes |\n\n## Step by step\n1. Set your 4-digit wallet PIN in Wallet, under Security, if you have not.\n2. Add your bank account. We confirm the name with the bank.\n3. Tap Withdraw, enter the **amount** and your PIN.\n\n## Good to know\n- Every movement has a reference and a receipt.\n\n> Never tell anyone your PIN, not even our staff.", "Wallet and payments") } } }
+        settle(1000); rule.onRoot().captureRoboImage("build/shots/max_answer.png")
+    }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h700dp-xhdpi") fun glassCode() = glass("glass_code", false) { GlassCodePreview(false, "Confirm it is you", "Enter the 6-digit code from your authenticator app to continue.", "Continue", "", "You will be asked again after a period of inactivity.") }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h700dp-xhdpi") fun glassPin() = glass("glass_pin", true) { GlassCodePreview(true, "Release the payment?", "\u20A6150,000 goes to Ada Homes. This cannot be undone.", "Release payment", "Wrong PIN. 4 tries left.", "") }
     @Test @Config(sdk = [34], qualifiers = "w360dp-h560dp-xhdpi") fun glassDelete() = glass("glass_delete", false) { GlassCard(androidx.compose.material.icons.Icons.Outlined.DeleteOutline, "Delete this catalogue?", "The link stops working for anyone you sent it to. Your listings are not affected.", "Delete", {}, {}, danger = true, cancel = "Keep") }
