@@ -394,4 +394,23 @@ class ScreenShots {
         d.fields.put("_sent", org.json.JSONArray(f)); check(Up673.percent(d) == 90); d.note = "Publishing"; check(Up673.percent(d) == 96); check(boardOf(d, true, true).stage == 3)
         d.state = "sent"; d.fields.put("_pub", "published"); check(boardOf(d, true, true).end == "live"); d.fields.put("_pub", "no"); check(boardOf(d, true, true).end == "fix"); check(boardOf(d, false, true).end == "ok")
     }
+
+    // v3.30.36: Nearby infrastructure, the same circle and tap-to-open categories as the website (sample places, for this test only)
+    private fun near(exact: Boolean): org.json.JSONObject {
+        val kinds = listOf(listOf("school", "Schools", "#0f766e", "5"), listOf("health", "Hospitals and clinics", "#d97706", "3"), listOf("shop", "Shops and markets", "#f59e0b", "2"), listOf("bank", "Banks and ATMs", "#14b8a6", "2"), listOf("transit", "Transport", "#0b5953", "1"), listOf("worship", "Places of worship", "#0d9488", "3"), listOf("safety", "Police and fire", "#115e59", "1"), listOf("food", "Restaurants and cafes", "#b45309", "0"))
+        var z = 0; val gs = org.json.JSONArray()
+        kinds.forEach { k -> val it = org.json.JSONArray(); repeat(k[3].toInt()) { i -> z++; it.put(org.json.JSONObject().put("name", "SAMPLE " + k[1] + " " + (i + 1)).put("sub", "Sample").put("km", if (exact) 0.25 + (z * 0.35) % 1.2 else 0.25 * (1 + z % 5)).apply { if (exact) put("dir", (z * 75) % 360) }) }; gs.put(org.json.JSONObject().put("k", k[0]).put("label", k[1]).put("color", k[2]).put("count", k[3].toInt()).put("more", false).put("items", it)) }
+        return org.json.JSONObject().put("state", "ok").put("radius_km", 1.5).put("groups", gs).put("scanned", "2026-12-28").put("note", if (exact) "Measured from the property's map pin." else "Measured from the property's map pin. Distances are rounded because the lister shows only the general area.")
+    }
+    private fun nearShot(name: String, exact: Boolean, open: String?, pick: Int?, big: Boolean = false) { if (big) org.robolectric.RuntimeEnvironment.setFontScale(1.3f); spotShot(name) { Box(Modifier.fillMaxSize().background(Brand.Bg).padding(androidx.compose.ui.unit.Dp(12f))) { NearbyCard(near(exact), false, false, open, pick) {} } } }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1150dp-xhdpi") fun nearAll() = nearShot("near_all", true, null, null)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun nearOpen() = nearShot("near_open", true, "health", 1)
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h1300dp-xhdpi") fun nearBig() = nearShot("near_big", false, null, null, true)
+    @Test @Config(sdk = [34], qualifiers = "w840dp-h760dp-hdpi") fun nearWide() = nearShot("near_wide", false, "school", 2)
+    @Test @Config(sdk = [34]) fun nearMath() {
+        check(Near674.dist(0.35) == "350 m" && Near674.dist(1.35) == "1.35 km" && Near674.dist(1.0) == "1 km" && Near674.dist(1.5) == "1.5 km") { Near674.dist(1.35) }
+        check(Near674.way(0) == "north" && Near674.way(90) == "east" && Near674.way(355) == "north" && Near674.way(225) == "south-west")
+        val a = Near674.places(near(true)); val b = Near674.places(near(false)); check(a.size == 17 && b.size == 17)
+        check(a.all { Math.abs(Math.hypot(it.x.toDouble(), it.y.toDouble()) - (it.km / 1.5).coerceIn(0.2, 1.0)) < 1e-3 }) { "true distances" }; check(b.all { it.dir == null }) { "a hidden spot has no direction" }
+    }
 }
