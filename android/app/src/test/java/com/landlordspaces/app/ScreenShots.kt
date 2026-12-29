@@ -441,8 +441,9 @@ class ScreenShots {
         check(native606("/portfolios", "", "") == null && native603("/account/portfolio") == null)
     }
 
-    // v3.32.0: BVN and NIN before the wallet
-    @Test @Config(sdk = [34], qualifiers = "w412dp-h1150dp-xhdpi") fun walletId() = pf679("wallet_id") { r, _ -> WalletIdScreen(r, {}, org.json.JSONObject("""{"need":true,"bvn":"done","nin":"todo","last4":{"bvn":"1234","nin":""},"name":"Ada Example","hints":{"nin":"11 digits, printed on your NIMC slip."},"consent":"I agree that Landlordspaces may check this ID number with the issuing authority through its licensed verification partner, to confirm who I am."}""")) }
+    // v3.33.0: the number only, the record gives the rest
+    private val idc = "I agree that Landlordspaces may check this ID number with the issuing authority through its licensed verification partner, to confirm who I am."
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1250dp-xhdpi") fun walletId() = pf679("wallet_id") { r, _ -> WalletIdScreen(r, {}, org.json.JSONObject("""{"nigeria":true,"available":true,"bvn_after_nin":true,"account_name":"Ada Example","nin":{"state":"todo","last4":"","hint":"11 digits, printed on your NIMC slip."},"bvn":{"state":"todo","last4":"","hint":""},"cac":{"state":"todo","last4":"","hint":""},"consent":"$idc"}""")) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1350dp-xhdpi") fun walletId2() = pf679("wallet_id2") { r, _ -> WalletIdScreen(r, {}, org.json.JSONObject("""{"nigeria":true,"available":true,"show_cac":true,"company":"Example Homes Limited","account_name":"Ada Example","filled":[{"label":"First name","value":"Ada"},{"label":"Last name","value":"Example"},{"label":"Date of birth","value":"21/01/1990"}],"nin":{"state":"done","last4":"1234"},"bvn":{"state":"todo","last4":"","hint":"11 digits. Dial *565*0# to see it."},"cac":{"state":"review","last4":"4567"},"consent":"$idc"}""")) }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h260dp-xhdpi") fun walletIdCard() = pf679("wallet_id_card") { _, _ -> WalletIdCard(org.json.JSONObject("""{"need":true}""")) }
-    @Test @Config(sdk = [34]) fun dob() { check(dobTyped("21011990") == "21/01/1990" && dobTyped("210") == "21/0" && dobTyped("") == "") }
 }

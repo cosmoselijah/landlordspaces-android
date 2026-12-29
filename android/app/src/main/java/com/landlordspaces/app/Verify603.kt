@@ -106,7 +106,7 @@ fun VerificationScreen(repo: Repo, onBack: () -> Unit, apply: () -> Unit, openPr
                                 Column(Modifier.weight(1f)) { Text(r.str("title"), fontWeight = FontWeight.SemiBold, color = Brand.Ink, fontSize = 14.5.sp); Text(r.str("text"), fontSize = 12.5.sp, color = Glass.Text2, lineHeight = 16.sp) }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Pill6(l, bg, fg)
-                                    val go: (() -> Unit)? = if (r.str("status") == "verified") null else when (r.str("key")) { "phone" -> ({ sheet = "phone" }); "email" -> ({ Nav621.open(EmailVerifyRoute) }); else -> null }
+                                    val go: (() -> Unit)? = if (r.str("status") == "verified") null else when (r.str("key")) { "phone" -> ({ sheet = "phone" }); "email" -> ({ Nav621.open(EmailVerifyRoute) }); "identity" -> ({ Nav621.open(WalletIdRoute) }); else -> null }
                                     if (go != null) Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { go() }.heightIn(min = 44.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) { Text("Verify now", color = Brand.Primary, fontWeight = FontWeight.Bold, fontSize = 13.5.sp) }
                                 }
                             }
