@@ -421,7 +421,7 @@ class ScreenShots {
             val b = cl.getResourceAsStream("pf679/" + chain.request.data.toString().substringAfterLast("/"))?.use { android.graphics.BitmapFactory.decodeStream(it) }
             return if (b == null) coil.request.ErrorResult(null, chain.request, IllegalStateException("no picture")) else coil.request.SuccessResult(android.graphics.drawable.BitmapDrawable(c.resources, b), chain.request, coil.decode.DataSource.MEMORY)
         } }) }.build())
-        val r = repo(); val all = org.json.JSONObject(res("pf679.json")); rule.mainClock.autoAdvance = false; rule.setContent { LsTheme { body(r, all) } }; settle(3000); rule.onRoot().captureRoboImage("build/shots/$name.png")
+        val r = repo(); val all = org.json.JSONObject(res("pf679.json")); rule.mainClock.autoAdvance = false; rule.setContent { LsTheme { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) { body(r, all) } } }; settle(3000); rule.onRoot().captureRoboImage("build/shots/$name.png")
     }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h3400dp-xhdpi") fun pfList() = pf679("pf_list") { r, a -> PortfoliosScreen(r, PortfoliosRoute(), {}, a.getJSONObject("list")) }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h4300dp-xhdpi") fun pfShow() = pf679("pf_show") { r, a -> PortfolioScreen(r, PortfolioRoute("example-interiors"), {}, { _, _ -> }, a.getJSONObject("show")) }

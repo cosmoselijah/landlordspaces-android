@@ -178,7 +178,7 @@ internal fun PfLabel(l: JSONObject?, tap: Boolean = true) {
     if (l == null) return
     var why by remember { mutableStateOf(false) }
     val (bg, fg) = when (l.str("key")) { "platform" -> Brand.Primary to Color.White; "client" -> Brand.SuccessSoft to Brand.Success; else -> Color(0xFFEEF2F6) to Brand.Muted }
-    Row(Modifier.clip(RoundedCornerShape(99.dp)).background(bg).then(if (tap) Modifier.clickable(role = Role.Button) { why = true } else Modifier).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(Modifier.clip(RoundedCornerShape(99.dp)).background(bg).then(if (tap) Modifier.clickable(role = Role.Button) { why = true } else Modifier).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         if (l.str("key") != "uploaded") Icon(if (l.str("key") == "platform") Icons.Filled.Verified else Icons.Outlined.CheckCircle, null, Modifier.size(14.dp), tint = fg)
         Text(l.str("text"), color = fg, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
@@ -356,6 +356,7 @@ internal fun PfTile(x: JSONObject, big: Boolean, modifier: Modifier, onClick: ()
 }
 
 // ===================================================================== finding a professional
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PfCard(repo: Repo, c: JSONObject, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope(); var saved by remember(c) { mutableStateOf(c.optBoolean("saved")) }
@@ -376,7 +377,7 @@ internal fun PfCard(repo: Repo, c: JSONObject, modifier: Modifier = Modifier) {
                 }
             }
             if (c.str("note").isNotEmpty()) Text(c.str("note"), color = Brand.Ink, fontSize = 13.5.sp, lineHeight = 19.sp)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (c.str("place").isNotEmpty()) PfFact(Icons.Outlined.Place, c.str("place"))
                 if (c.optInt("reviews") > 0) PfFact(Icons.Filled.Star, c.optDouble("rating").toString() + " (" + c.optInt("reviews") + ")", Brand.Gold)
                 PfFact(Icons.Outlined.WorkOutline, many(c.optInt("projects"), "project", "projects"))
@@ -499,7 +500,7 @@ fun PortfolioScreen(repo: Repo, route: PortfolioRoute, onBack: () -> Unit, openW
     fun askFor(k: String) { if (signedInOrAsk(repo)) ask = k }
     val parts = ArrayList<Pair<String, @Composable () -> Unit>>(); fun part(k: String, c: @Composable () -> Unit) { parts.add(Pair(k, c)) }
     // the portrait, name and figures on the cover photo
-    part("top", { Box(Modifier.fillMaxWidth().background(Brand.Deep)) {
+    part("top", { Column(Modifier.fillMaxWidth()) { Box(Modifier.fillMaxWidth().background(Brand.Deep)) {
         if (x.str("cover").isNotEmpty()) AsyncImage(img(x.str("cover")), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x99041F1C), Color(0xB3041F1C), Color(0xF2041F1C)))))
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -524,11 +525,10 @@ fun PortfolioScreen(repo: Repo, route: PortfolioRoute, onBack: () -> Unit, openW
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Text(n, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold); Text(t, color = Color(0xD9FFFFFF), fontSize = 12.sp) } }
             }
         }
-    } })
-    part("tabs", { Row(Modifier.fillMaxWidth().background(Color.White).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+    }; Row(Modifier.fillMaxWidth().background(Color.White).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
         listOfNotNull("work" to "Portfolio", if (x.str("bio").isNotEmpty()) "about" to "About" else null, "services" to "Services", if (all.isNotEmpty()) "projects" to "Projects" else null, "reviews" to "Reviews (" + f.optInt("reviews") + ")").forEachIndexed { i, (k, t) ->
             Text(t, color = if (i == 0) Brand.Primary else Brand.Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.clickable(role = Role.Tab) { scope.launch { val at = parts.indexOfFirst { it.first == k }; if (at >= 0) list.animateScrollToItem(at) } }.padding(horizontal = 12.dp, vertical = 14.dp)) }
-    } })
+    } } })
     if (own && !x.optBoolean("live")) part("own", { Text("Only you can see this page now. Publish it from My Portfolio.", color = Brand.Warn, fontSize = 13.5.sp, modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Brand.WarnSoft).padding(12.dp)) })
     if (note.isNotEmpty()) part("note", { Box(Modifier.padding(horizontal = 16.dp)) { NoticeBar(note) { note = "" } } })
     if (lead == null) part("work", { Box(Modifier.padding(horizontal = 16.dp)) { StateLine(if (own) "Add your first finished project in My Portfolio." else "This professional has not published a project yet.") } })
@@ -559,7 +559,7 @@ fun PortfolioScreen(repo: Repo, route: PortfolioRoute, onBack: () -> Unit, openW
         Text("The labels are set by clients and by Landlordspaces, never by the professional.", color = Brand.Muted, fontSize = 12.5.sp, lineHeight = 17.sp)
         if (!own) PfReportLink("Report this portfolio") { askFor("report") } } })
     Column(Modifier.fillMaxSize().background(Brand.Bg)) {
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) { items(parts, key = { it.first }) { part -> Box(if (part.first == "top" || part.first == "tabs") Modifier.fillMaxWidth() else Modifier.widthIn(max = 860.dp).fillMaxWidth()) { part.second() } } }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) { items(parts, key = { it.first }) { part -> Box(if (part.first == "top") Modifier.fillMaxWidth() else Modifier.widthIn(max = 860.dp).fillMaxWidth()) { part.second() } } }
         PfHireBar(x) { askFor(it) }
     }
     if (ask.isNotEmpty()) PfHire(repo, x, 0, ask, { ask = "" }, { note = it; scope.launch { list.scrollToItem(0) } }, openWeb)
