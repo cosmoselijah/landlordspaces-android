@@ -1,7 +1,7 @@
 package com.landlordspaces.app
 
 // v3.30.5: in-app self-update for the website APK (website phase 630).
-//   * check: right after sign-in, and on cold start / return to the app (at most once every 6 hours); silent when offline or on error
+//   * check: right after sign-in, and on cold start / return to the app (at most once an hour); silent when offline or on error
 //   * integer version codes only; Force update when the server says so or this build is below the minimum supported version
 //   * download inside the app to cache/updates/ with progress, Cancel and Retry, one download at a time; old update files are removed
 //   * SHA-256 checked BEFORE the installer opens; a wrong or cut-off file is deleted
@@ -41,7 +41,7 @@ import java.net.URL
 import java.security.MessageDigest
 
 object AppUpdate {
-    data class Info(val versionCode: Int, val versionName: String, val apkUrl: String, val size: Long, val sha256: String, val notes: List<String>, val force: Boolean)
+    data class Info(val versionCode: Int, val versionName: String, val apkUrl: String, val size: Long, val sha256: String, val notes: List<String>, val force: Boolean, val outdated: String = "")
 
     var info by mutableStateOf<Info?>(null); private set
     var visible by mutableStateOf(false); private set
@@ -52,20 +52,23 @@ object AppUpdate {
     var error by mutableStateOf(""); private set
     /** set by the sign-in screen: the next check ignores the 6-hour pause */
     @Volatile var justSignedIn = false
+    /** v3.34.0: raised when the "update your app" alert is opened, so the check runs at once and shows the window even after Later */
+    var ask by mutableIntStateOf(0)
+    internal fun preview(i: Info) { info = i; visible = true; phase = "idle" }
     private var job: Job? = null
     private var pendingInstall: File? = null
     private const val PREFS = "ls_update"
-    private const val SIX_HOURS = 6 * 3600_000L
+    private const val PAUSE = 3600_000L // v3.34.0: one hour, so a version that is taken down is noticed soon
     private const val DAY = 24 * 3600_000L
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private fun dir(ctx: Context) = File(ctx.cacheDir, "updates").apply { mkdirs() }
 
     /** Checks the server. Never throws and never blocks sign-in: any problem means "no update shown". */
-    suspend fun check(ctx: Context, ignorePause: Boolean = false) {
+    suspend fun check(ctx: Context, ignorePause: Boolean = false, show: Boolean = false) {
         if (!BuildConfig.SELF_UPDATE) return
         val p = prefs(ctx); val now = System.currentTimeMillis()
-        if (!ignorePause && now - p.getLong("last_check", 0) < SIX_HOURS && info == null) return
+        if (!ignorePause && now - p.getLong("last_check", 0) < PAUSE && info == null) return
         val j = withContext(Dispatchers.IO) {
             runCatching {
                 val c = URL("$SITE/api/app/latest-version?platform=android&currentVersionCode=${BuildConfig.VERSION_CODE}").openConnection() as HttpURLConnection
@@ -85,15 +88,15 @@ object AppUpdate {
         if (!url.startsWith("https://") || sha.length != 64) return // only a secure address with a checksum is ever downloaded
         val notes = j.optJSONArray("releaseNotes")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList()
         val force = j.optBoolean("forceUpdate") || BuildConfig.VERSION_CODE < j.optInt("minSupportedVersionCode", 0)
-        info = Info(code, j.optString("versionName"), url, j.optLong("fileSizeBytes"), sha.lowercase(), notes, force)
+        info = Info(code, j.optString("versionName"), url, j.optLong("fileSizeBytes"), sha.lowercase(), notes.filter { it != j.str("message") }, force, if (j.optBoolean("outdated")) j.str("message") else "")
         // "Later" pauses one version for 24 hours; a newer version shows straight away; a forced one always shows
         val snoozed = p.getInt("snooze_code", 0) == code && now < p.getLong("snooze_until", 0)
-        visible = force || !snoozed
+        visible = force || show || !snoozed
     }
 
     fun later(ctx: Context) {
         val i = info ?: return; if (i.force) return
-        prefs(ctx).edit().putInt("snooze_code", i.versionCode).putLong("snooze_until", System.currentTimeMillis() + DAY).apply()
+        prefs(ctx).edit().putInt("snooze_code", i.versionCode).putLong("snooze_until", System.currentTimeMillis() + if (i.outdated.isNotEmpty()) 6 * PAUSE else DAY).apply() // an outdated version asks again the same day
         cancel(ctx); visible = false
     }
 
@@ -194,23 +197,29 @@ fun AppUpdateHost() {
     val i = AppUpdate.info ?: return
     if (!AppUpdate.visible) return
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
     val phase = AppUpdate.phase
     val busy = phase == "downloading" || phase == "verifying"
     Dialog(onDismissRequest = { if (!i.force && !busy) AppUpdate.later(ctx) },
-        properties = DialogProperties(dismissOnBackPress = !i.force && !busy, dismissOnClickOutside = !i.force && !busy, usePlatformDefaultWidth = !i.force)) {
+        properties = DialogProperties(dismissOnBackPress = !i.force && !busy, dismissOnClickOutside = !i.force && !busy, usePlatformDefaultWidth = !i.force)) { AppUpdateCard(i, phase, busy) }
+}
+
+@Composable
+internal fun AppUpdateCard(i: AppUpdate.Info, phase: String, busy: Boolean) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
         Surface(if (i.force) Modifier.fillMaxSize() else Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(if (i.force) 0.dp else 24.dp), color = Color.White) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp).then(if (i.force) Modifier.statusBarsPadding().navigationBarsPadding() else Modifier),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (i.force) Spacer(Modifier.height(24.dp))
                 Box(Modifier.size(52.dp).background(Brand.Primary.copy(alpha = 0.12f), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.SystemUpdate, null, tint = Brand.Primary) }
-                Text(if (i.force) "Update required" else "Update available", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = Brand.Ink)
+                Text(if (i.force) "Update required" else if (i.outdated.isNotEmpty()) "Your app is outdated" else "Update available", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = Brand.Ink)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Version ${i.versionName} available", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Brand.Primary,
                         modifier = Modifier.background(Brand.Primary.copy(alpha = 0.1f), RoundedCornerShape(99.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
                     if (i.size > 0) Text(mb(i.size), fontSize = 12.5.sp, color = Brand.Muted)
                 }
                 if (i.force) Text("This version of the app can no longer be used safely with your wallet, escrow and payments. Update to continue.", color = Brand.Ink, fontSize = 14.sp)
+                else if (i.outdated.isNotEmpty()) Text(i.outdated + " You have version ${BuildConfig.VERSION_NAME}. Your account and data stay as they are.", color = Brand.Ink, fontSize = 14.sp, lineHeight = 20.sp)
                 if (i.notes.isNotEmpty()) {
                     Text("What's new", fontWeight = FontWeight.Bold, color = Brand.Ink)
                     i.notes.take(6).forEach { n -> Row { Text("•  ", color = Brand.Primary); Text(n, color = Brand.Ink, fontSize = 13.5.sp) } }
@@ -237,5 +246,4 @@ fun AppUpdateHost() {
                 TextButton({ openInBrowser(ctx, "$SITE/downloads") }, Modifier.align(Alignment.CenterHorizontally)) { Text("Open download page", fontSize = 12.5.sp, color = Brand.Muted) }
             }
         }
-    }
 }

@@ -1,7 +1,7 @@
 package com.landlordspaces.app
 
-// v3.32.0 (website phase 680): BVN and NIN before a naira wallet is used. The website decides who is asked, runs the check and never keeps the full
-// numbers. The app does not keep them either: they live only in this screen until they are sent.
+// v3.32.0 (website phase 680), v3.34.0 (phase 682): the BVN activates a naira wallet; the NIN is for KYC. The website decides who is asked and runs the
+// check. The app does not keep the numbers: they live only in this screen until they are sent.
 
 import android.app.Activity
 import android.view.WindowManager
@@ -37,9 +37,9 @@ internal fun WalletIdCard(rule: JSONObject?) {
     if (rule?.optBoolean("need") != true) return
     val wait = rule.optBoolean("waiting")
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFFFFFBEB)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (wait) "We are checking your identity" else "Confirm your BVN and NIN to use your wallet", color = Color(0xFF78350F), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        Text("Your balance is safe and money can still come in.", color = Color(0xFF92400E), fontSize = 13.5.sp, lineHeight = 19.sp)
-        PrimaryButton(if (wait) "See the status" else "Confirm my identity", { Nav621.open(WalletIdRoute) }, Modifier.fillMaxWidth())
+        Text(if (wait) "We are checking your BVN" else "Activate your wallet with your BVN", color = Color(0xFF78350F), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text("Your wallet opens as soon as your BVN is confirmed. Your money is safe and can still come in.", color = Color(0xFF92400E), fontSize = 13.5.sp, lineHeight = 19.sp)
+        PrimaryButton(if (wait) "See the status" else "Activate my wallet", { Nav621.open(WalletIdRoute) }, Modifier.fillMaxWidth())
     }
 }
 
@@ -55,13 +55,15 @@ fun WalletIdScreen(repo: Repo, onBack: () -> Unit, d0: JSONObject? = null) {
             .onSuccess { bad = false; note = it.str("message"); d = it.optJSONObject("identity"); Refresh6.tick += 1 }.onFailure { bad = true; note = friendly(it); load() }
         busy = "" } }
     LaunchedEffect(Unit) { load() }
-    ScreenTemplate("My identity", onBack, false, { load() }) {
+    ScreenTemplate(if (d?.optBoolean("wallet_need") == true) "Activate your wallet" else "My identity", onBack, false, { load() }) {
         val v = d; if (v == null) { if (error.isEmpty()) StateLine("Loading…") else StateLine(error, true) { load() }; return@ScreenTemplate }
         if (note.isNotEmpty()) NoticeBar(note, bad) { note = "" }
         if (!v.optBoolean("nigeria") || !v.optBoolean("available")) { StateLine((if (v.optBoolean("nigeria")) "Instant checks are not switched on yet." else "NIN, BVN and CAC are Nigerian records.") + " You can still get verified by uploading your ID."); PrimaryButton("Upload my ID", { Nav621.open(VerifyApplyRoute) }, Modifier.fillMaxWidth()); return@ScreenTemplate }
+        val need = v.optBoolean("wallet_need")
+        if (need) Text("Your wallet opens as soon as your BVN is confirmed." + (if (v.str("balance").isNotEmpty()) " You have ${v.str("balance")} waiting in it." else "") + " Your money is safe and can still come in.", color = Brand.Ink, fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
         Text("Type the number only. We get your details from the official record, so there is nothing else to fill in.", color = Brand.Ink, fontSize = 15.sp, lineHeight = 22.sp)
-        listOf("nin", "bvn", "cac").forEach { k -> if (k != "cac" || v.optBoolean("show_cac")) key(k) { IdCard681(k, v, busy) { n, kind -> send(k, n, kind) } } }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Icon(Icons.Outlined.Lock, null, Modifier.size(17.dp), tint = Brand.Muted); Text("We never keep the full number. A BVN alone does not give anyone access to your bank account. Landlordspaces never asks for these numbers by phone, email or chat.", color = Brand.Muted, fontSize = 13.sp, lineHeight = 18.sp) }
+        (if (need) listOf("bvn", "nin", "cac") else listOf("nin", "bvn", "cac")).forEach { k -> if (k != "cac" || v.optBoolean("show_cac")) key(k) { IdCard681(k, v, busy) { n, kind -> send(k, n, kind) } } }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Icon(Icons.Outlined.Lock, null, Modifier.size(17.dp), tint = Brand.Muted); Text("Your numbers are kept encrypted, and every opening by our staff is recorded. A BVN alone does not give anyone access to your bank account. Landlordspaces never asks for these numbers by phone, email or chat.", color = Brand.Muted, fontSize = 13.sp, lineHeight = 18.sp) }
     }
 }
 
@@ -83,11 +85,11 @@ private fun IdCard681(k: String, v: JSONObject, busy: String, send: (String, Str
         }
         return@Card621
     }
-    Text(when (k) { "nin" -> "Fills in your name, date of birth and gender on your profile."; "bvn" -> "Opens your wallet and withdrawals. It must be the same person as your NIN."; else -> "Fills in your company name and number. Our team confirms that you act for the company." }, color = Brand.Muted, fontSize = 14.sp, lineHeight = 20.sp)
+    Text(when (k) { "nin" -> "For identity checks (KYC). It fills in your name, date of birth and gender on your profile."; "bvn" -> "Activates your wallet. If your NIN is confirmed too, both must be the same person."; else -> "Fills in your company name and number. Our team confirms that you act for the company." }, color = Brand.Muted, fontSize = 14.sp, lineHeight = 20.sp)
     if (k == "bvn" && v.optBoolean("bvn_after_nin")) { Text("Confirm your NIN first.", color = Brand.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold); return@Card621 }
     if (k == "cac") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("RC" to "Company", "BN" to "Business name", "IT" to "Trustees").forEach { (x, l) -> FilterChip(kind == x, { kind = x }, { Text(l, fontSize = 13.sp) }) } }
     PfField(if (k == "cac") "Registration number" else "Your " + k.uppercase(), number, { t -> number = t.filter { it.isDigit() } }, if (k == "cac") 9 else 11, hint = if (k == "cac") "The number on your CAC certificate." else c.str("hint"), kind = KeyboardType.Number)
-    if (k == "nin") Text("The name on your NIN must be the name on your account: " + v.str("account_name") + ".", color = Brand.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+    if (k != "cac") Text("The name on your ${k.uppercase()} must be the name on your account: " + v.str("account_name") + ".", color = Brand.Muted, fontSize = 13.sp, lineHeight = 18.sp)
     PfTick(v.str("consent"), agree) { agree = it }
     PrimaryButton(if (busy == k) "Checking…" else when (k) { "nin" -> "Check my NIN"; "bvn" -> "Check my BVN"; else -> "Check my company" }, { send(number, kind) }, Modifier.fillMaxWidth(), enabled = busy.isEmpty() && agree && (if (k == "cac") number.length >= 4 else number.length == 11), loading = busy == k)
 }

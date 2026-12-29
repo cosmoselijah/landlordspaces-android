@@ -135,7 +135,7 @@ fun Wallet610Screen(repo: Repo, openWeb: (String, String) -> Unit, openSavings: 
     fun load() { scope.launch { online { repo.session.fresh("GET", "/wallet/summary" + (if (cur.isNotEmpty()) "?currency=$cur" else "")) }
         .onSuccess { s = it; error = ""; if (cur.isEmpty()) cur = it.str("currency") }
         .onFailure { e -> error = if (e is ApiError && e.status == 404) "The new wallet needs the latest website update. Please try again later." else friendly(e) } } }
-    fun loadRows(more: Boolean) { scope.launch {
+    fun loadRows(more: Boolean) { if (s?.optJSONObject("id_rule")?.optBoolean("need") == true) return; scope.launch {
         val pg = if (more) page + 1 else 1
         online { repo.session.fresh("GET", "/wallet/ledger?filter=$filter&page=$pg&q=" + java.net.URLEncoder.encode(query, "UTF-8") + (if (cur.isNotEmpty()) "&currency=$cur" else "")) }.onSuccess { r ->
             val list = r.optJSONArray("rows").objects(); rows = if (more) rows + list else list; page = r.optInt("page", pg); pages = r.optInt("pages", 1) } } }
@@ -148,6 +148,7 @@ fun Wallet610Screen(repo: Repo, openWeb: (String, String) -> Unit, openSavings: 
     val c = sum?.str("currency")?.ifEmpty { "NGN" } ?: "NGN"
     val frozen = sum?.optBoolean("frozen") == true; val idNeed = sum?.optJSONObject("id_rule")?.optBoolean("need") == true
     LaunchedEffect(Refresh6.tick) { if (s != null) load() }
+    LaunchedEffect(idNeed) { if (s != null && !idNeed) loadRows(false) }
     fun m(v: Double) = if (hidden) "••••••" else money2(v, c)
 
     Column(Modifier.fillMaxSize().background(P.bg).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 96.dp),
@@ -160,7 +161,8 @@ fun Wallet610Screen(repo: Repo, openWeb: (String, String) -> Unit, openSavings: 
         }
         if (error.isNotEmpty() && sum == null) { W10Card(P) { Text(error, color = P.bad, fontSize = 14.sp); TextButton({ load() }) { Text("Try again", color = P.teal) } } }
         if (sum == null && error.isEmpty()) Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = P.teal) }
-        if (sum != null) {
+        if (idNeed) WalletIdCard(sum?.optJSONObject("id_rule")) // v3.34.0: the wallet opens after the BVN
+        else if (sum != null) {
             // ---------------------------------------------------------------- hero
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF063B34), Color(0xFF0B5953), Color(0xFF0F766E)))).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -186,7 +188,6 @@ fun Wallet610Screen(repo: Repo, openWeb: (String, String) -> Unit, openSavings: 
                 val ch = pay?.optJSONArray("choices")?.let { a -> (0 until a.length()).map { a.optString(it).replaceFirstChar { x -> x.uppercase() } } } ?: emptyList()
                 Text(if (pay?.optBoolean("on") == true) "Add money by card, bank transfer or USSD" + (if (ch.isNotEmpty()) " through " + ch.joinToString(", ") else "") + "." else "Online payments are being set up.", color = Color(0xFFCDEEE6), fontSize = 11.5.sp)
             }
-            WalletIdCard(sum.optJSONObject("id_rule")) // v3.32.0
             if (notice.isNotEmpty()) W10Card(P) { Text(notice, color = P.teal, fontSize = 13.5.sp) }
             // ---------------------------------------------------------------- four balances
             val escCount = sum.optJSONObject("escrow")?.optInt("count") ?: 0

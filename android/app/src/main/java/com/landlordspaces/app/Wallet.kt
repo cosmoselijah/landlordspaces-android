@@ -284,7 +284,8 @@ fun WalletScreen(repo: Repo, wide: Boolean, openWeb: (String, String) -> Unit, h
         if (loading && data == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Glass.Mint) }
         else if (data == null) Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             GlassPanel(Modifier.fillMaxWidth()) { Text(error.ifEmpty { "The wallet could not be loaded." }, color = Glass.Text); PrimaryButton("Try again", { load() }) }
-        } else if (!wide) {
+        } else if (idNeed) Column(Modifier.fillMaxSize().statusBarsPadding().padding(24.dp).widthIn(max = 640.dp)) { Text("Wallet & Finance", fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, color = Glass.Text, modifier = Modifier.padding(bottom = 16.dp)); WalletIdCard(data?.optJSONObject("id_rule")) } // v3.34.0: the wallet opens after the BVN
+        else if (!wide) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     Row(Modifier.statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {

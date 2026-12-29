@@ -240,6 +240,7 @@ fun App(session: Session, link: MutableState<String?>, opened: androidx.compose.
         // v3.30.5: update check right after sign-in (ignores the 6-hour pause) and on cold start; the prompt sits above everything
         if (phase == "main") {
             LaunchedEffect(Unit) { val first = AppUpdate.justSignedIn; AppUpdate.justSignedIn = false; AppUpdate.check(context, ignorePause = first) }
+            LaunchedEffect(AppUpdate.ask) { if (AppUpdate.ask > 0) AppUpdate.check(context, ignorePause = true, show = true) } // v3.34.0
             AppUpdateHost()
         }
         if (cover) {
@@ -494,6 +495,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         native603(url)?.let { push(it); return true } // v3.18.0
         native606(path, Regex("[?&]category=([a-z-]+)").find(p)?.groupValues?.get(1) ?: "", if (p.contains("mode=pick")) "pick" else "")?.let { push(it); return true } // v3.21.0: P2P service notifications open the order room
         when {
+            path == "/downloads" && BuildConfig.SELF_UPDATE -> AppUpdate.ask += 1 // v3.34.0: the "update your app" alert
             path == "/account/coordinates" -> push(SpotRoute) // v3.30.25
             path.startsWith("/property/") && seg.size >= 2 -> push(ListingScreen(seg[1]))
             path == "/messages" -> go(Env.WORK, "messages")
