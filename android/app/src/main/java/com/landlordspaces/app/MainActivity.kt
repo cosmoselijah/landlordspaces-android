@@ -396,7 +396,10 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             q0 == "/account/coordinates" || p == "app:spot" -> push(SpotRoute) // v3.30.25
             q0 == "/account" || q0 == "/account/dashboard" -> { hub = true; go(Env.MARKET, "home") }
             q0 == "/account/property-bonus" || p == "app:property-bonus" -> push(PropertyBonusRoute) // v3.30.13
-            q0 == "/account/wallet/identity" || q0 == "/account/identity" -> push(WalletIdRoute) // v3.32.0
+            q0 == "/account/wallet/identity" || q0 == "/account/wallet/activate" || (q0 == "/account/identity" && p.contains("for=wallet")) -> push(WalletIdRoute) // v3.35.0
+            q0 == "/account/identity" -> push(IdCentreRoute)
+            q0 == "/account/identity/nin" -> push(IdNinRoute)
+            q0 == "/account/identity/company" -> push(IdCompanyRoute)
             q0 == "/account/wallet/withdraw" && t == "Bank accounts" -> push(BanksRoute)
             q0 == "/account/wallet" || q0 == "/wallet" || q0 == "/account/payments" || q0.startsWith("/account/wallet/add") || q0 == "/account/wallet/transactions" || q0 == "/account/wallet/withdraw" -> push(WalletRoute)
             q0 == "/account/rent-vault" || q0 == "/account/rent-finance" || q0 == "/account/maintenance-fund" -> push(RentSavingsRoute)
@@ -504,7 +507,10 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             path.startsWith("/account/reports/RPT-") -> push(ReportDetailRoute(seg[2]))
             path.startsWith("/account/inspections") || path.startsWith("/account/field-visits") -> push(ViewingsRoute)
             // v3.29.0: every notification opens its own native screen
-            path == "/account/wallet/identity" || path == "/account/identity" -> push(WalletIdRoute)
+            path == "/account/wallet/identity" || path == "/account/wallet/activate" -> push(WalletIdRoute) // v3.35.0
+            path == "/account/identity" -> push(IdCentreRoute)
+            path == "/account/identity/nin" -> push(IdNinRoute)
+            path == "/account/identity/company" -> push(IdCompanyRoute)
             path == "/account/wallet/banks" -> push(BanksRoute)
             path == "/account/wallet/statements" -> push(StatementsRoute)
             path.startsWith("/account/earnings") -> push(EarningsRoute)
@@ -799,6 +805,9 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                 MyReportsRoute -> MyReportsScreen(repo, { pop() }) { push(ReportDetailRoute(it)) }
                 is ReportDetailRoute -> ReportDetailScreen(repo, s.ticket, { pop() })
                 WalletIdRoute -> WalletIdScreen(repo, { pop() })
+                IdCentreRoute -> IdCentreScreen(repo, { pop() })
+                IdNinRoute -> IdNinScreen(repo, { pop() })
+                IdCompanyRoute -> IdCompanyScreen(repo, { pop() })
                 BanksRoute -> BankAccountsScreen(repo, { pop() })
                 // v3.29.0: Phase 4 screens
                 is RentGoalRoute -> RentSavingsPlanScreen(repo, s.id, { pop() }, openWeb)

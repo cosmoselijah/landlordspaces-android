@@ -66,7 +66,10 @@ fun native603(url: String): Screen? {
         path == "app:catalogues" || path == "/account/catalogues" -> CataloguesRoute
         path == "app:showroom:me" -> ShowroomRoute(0)
         path.startsWith("app:showroom:") -> path.removePrefix("app:showroom:").toIntOrNull()?.let { ShowroomRoute(it) }
-        path == "/account/identity" -> WalletIdRoute // v3.33.0
+        path == "/account/identity" -> if (Regex("[?&]for=wallet(&|$)").containsMatchIn(p)) WalletIdRoute else IdCentreRoute // v3.35.0
+        path == "/account/identity/nin" -> IdNinRoute
+        path == "/account/identity/company" -> IdCompanyRoute
+        path == "/account/wallet/activate" -> WalletIdRoute
         path == "app:verification" || path == "/account/badge" || path.startsWith("/account/badge/") || path == "/account/verification" || path == "/account/verify-profile" -> VerificationRoute
         path == "app:community" || path == "/community" || path == "/community/discussions" || path == "/community/feed" -> CommunityRoute
         path.startsWith("/community/t/") && n(2) != null -> TopicRoute(n(2)!!)
