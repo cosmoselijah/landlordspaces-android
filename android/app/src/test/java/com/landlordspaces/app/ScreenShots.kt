@@ -440,4 +440,9 @@ class ScreenShots {
         check(listOf("/", "/services", "/property/portfolio", "/account/listings", "https://example.com/portfolio/x", "/admin/portfolios").all { native679(it) == null }); check(Guest.may(PortfolioRoute("a")) && Guest.may(PfConfirmRoute(t)) && !Guest.may(MyPortfolioRoute) && !Guest.may(PortfoliosRoute(true)) && !Guest.may(PfChatRoute(1)))
         check(native606("/portfolios", "", "") == null && native603("/account/portfolio") == null)
     }
+
+    // v3.32.0: BVN and NIN before the wallet
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1150dp-xhdpi") fun walletId() = pf679("wallet_id") { r, _ -> WalletIdScreen(r, {}, org.json.JSONObject("""{"need":true,"bvn":"done","nin":"todo","last4":{"bvn":"1234","nin":""},"name":"Ada Example","hints":{"nin":"11 digits, printed on your NIMC slip."},"consent":"I agree that Landlordspaces may check this ID number with the issuing authority through its licensed verification partner, to confirm who I am."}""")) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h260dp-xhdpi") fun walletIdCard() = pf679("wallet_id_card") { _, _ -> WalletIdCard(org.json.JSONObject("""{"need":true}""")) }
+    @Test @Config(sdk = [34]) fun dob() { check(dobTyped("21011990") == "21/01/1990" && dobTyped("210") == "21/0" && dobTyped("") == "") }
 }

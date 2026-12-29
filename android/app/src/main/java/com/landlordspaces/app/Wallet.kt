@@ -145,7 +145,8 @@ fun WalletScreen(repo: Repo, wide: Boolean, openWeb: (String, String) -> Unit, h
 
     val bal = data?.optJSONArray("balances").objects().let { l -> l.firstOrNull { it.str("currency") == "NGN" } ?: l.firstOrNull() }
     val cur = bal?.str("currency")?.ifEmpty { "NGN" } ?: "NGN"
-    val frozen = data?.optBoolean("frozen") == true
+    val frozen = data?.optBoolean("frozen") == true; val idNeed = data?.optJSONObject("id_rule")?.optBoolean("need") == true
+    LaunchedEffect(Refresh6.tick) { if (data != null) load() }
     val banks = data?.optJSONArray("banks").objects()
     val open = data?.optJSONArray("open_withdrawals").objects()
     // A withdrawal on its way: look again every 5 seconds (for up to 5 minutes) so "Paid" shows as soon as the bank confirms.
@@ -170,8 +171,8 @@ fun WalletScreen(repo: Repo, wide: Boolean, openWeb: (String, String) -> Unit, h
                 IconButton({ hidden = !hidden }) { Icon(if (hidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, if (hidden) "Show balance" else "Hide balance", tint = Color.White) }
             }
             Row {
-                WalletAction(Icons.Outlined.Add, "Add money", Modifier.weight(1f), enabled = !frozen) { adding = true }
-                WalletAction(Icons.Outlined.ArrowUpward, "Withdraw", Modifier.weight(1f), enabled = !frozen) { if (banks.isEmpty()) openWeb("Bank accounts", "/account/wallet/withdraw") else withdrawing = true }
+                WalletAction(Icons.Outlined.Add, "Add money", Modifier.weight(1f), enabled = !frozen) { if (idNeed) Nav621.open(WalletIdRoute) else adding = true }
+                WalletAction(Icons.Outlined.ArrowUpward, "Withdraw", Modifier.weight(1f), enabled = !frozen) { if (idNeed) Nav621.open(WalletIdRoute) else if (banks.isEmpty()) openWeb("Bank accounts", "/account/wallet/withdraw") else withdrawing = true }
                 WalletAction(Icons.Outlined.Description, "Statement", Modifier.weight(1f)) { openWeb("Statements", "/account/wallet/statements") }
                 WalletAction(Icons.Outlined.AccountBalance, "Banks", Modifier.weight(1f)) { openWeb("Bank accounts", "/account/wallet/withdraw") }
             }
@@ -194,6 +195,7 @@ fun WalletScreen(repo: Repo, wide: Boolean, openWeb: (String, String) -> Unit, h
         }
     }
     val notes: @Composable () -> Unit = {
+        WalletIdCard(data?.optJSONObject("id_rule")) // v3.32.0
         if (notice.isNotEmpty()) SolidPanel(Modifier.fillMaxWidth(), 12.dp) { Text(notice, color = Brand.PrimaryDark, fontSize = 13.sp) }
         open.forEach { p ->
             SolidPanel(Modifier.fillMaxWidth(), 12.dp) {

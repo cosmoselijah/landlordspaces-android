@@ -61,7 +61,7 @@ internal object Comms {
     fun quiet(s: Screen?): Boolean = when (s) {
         null -> false
         is NewListingRoute, is DraftRoute, is ServiceRequestRoute, is ServiceOrderRoute, is EscrowRoomRoute, is DealRoute, is ReportSubmitRoute, is ReportDoneRoute, is ReportDetailRoute, is RentLoanRoute, is RentGoalRoute,
-        is DocsRoute, is LocationRoute, is WebRoute, is PageRoute, is ChatRoute, is MapRoute, is NavToRoute, is InspectJobRoute, is SupportTicketRoute, is NewValuationRoute, is CatalogueEditRoute, is BoostRoute, is AskAiRoute, is PfEditRoute, is PfConfirmRoute, is PfChatRoute, PfProfileRoute -> true
+        is DocsRoute, is LocationRoute, is WebRoute, is PageRoute, is ChatRoute, is MapRoute, is NavToRoute, is InspectJobRoute, is SupportTicketRoute, is NewValuationRoute, is CatalogueEditRoute, is BoostRoute, is AskAiRoute, is PfEditRoute, is PfConfirmRoute, is PfChatRoute, PfProfileRoute, WalletIdRoute -> true
         else -> s in listOf(WalletRoute, EscrowRoute, BanksRoute, SecurityRoute, RentLoanApplyRoute, VerifyApplyRoute, VerificationRoute, EmailVerifyRoute, ProConsoleRoute, SupportTicketsRoute, DisputesRoute, AiRoute, ProfileRoute, IntroRoute)
     }
 }

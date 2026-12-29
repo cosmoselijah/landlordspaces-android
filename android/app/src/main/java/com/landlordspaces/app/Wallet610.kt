@@ -146,7 +146,8 @@ fun Wallet610Screen(repo: Repo, openWeb: (String, String) -> Unit, openSavings: 
     val sum = s
     val B = sum?.optJSONObject("balances")
     val c = sum?.str("currency")?.ifEmpty { "NGN" } ?: "NGN"
-    val frozen = sum?.optBoolean("frozen") == true
+    val frozen = sum?.optBoolean("frozen") == true; val idNeed = sum?.optJSONObject("id_rule")?.optBoolean("need") == true
+    LaunchedEffect(Refresh6.tick) { if (s != null) load() }
     fun m(v: Double) = if (hidden) "••••••" else money2(v, c)
 
     Column(Modifier.fillMaxSize().background(P.bg).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 96.dp),
@@ -177,14 +178,15 @@ fun Wallet610Screen(repo: Repo, openWeb: (String, String) -> Unit, openSavings: 
                     Text(if (frozen) "Wallet paused while our team checks your account" else "Live from the Landlordspaces ledger", color = if (frozen) Color(0xFFFDE68A) else Color(0xFFCDEEE6), fontSize = 11.5.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    W10Act(Icons.Outlined.Add, "Add Money", true, Modifier.weight(1f), !frozen) { adding = true }
-                    W10Act(Icons.Outlined.ArrowUpward, "Withdraw", false, Modifier.weight(1f), !frozen) { withdrawing = true }
+                    W10Act(Icons.Outlined.Add, "Add Money", true, Modifier.weight(1f), !frozen) { if (idNeed) Nav621.open(WalletIdRoute) else adding = true }
+                    W10Act(Icons.Outlined.ArrowUpward, "Withdraw", false, Modifier.weight(1f), !frozen) { if (idNeed) Nav621.open(WalletIdRoute) else withdrawing = true }
                     W10Act(Icons.Outlined.Shield, "Escrow", false, Modifier.weight(1f), true) { openEscrow() } // v3.25.0: Split-Pay now happens by itself at checkout when the order is more than Available
                 }
                 val pay = sum.optJSONObject("pay")
                 val ch = pay?.optJSONArray("choices")?.let { a -> (0 until a.length()).map { a.optString(it).replaceFirstChar { x -> x.uppercase() } } } ?: emptyList()
                 Text(if (pay?.optBoolean("on") == true) "Add money by card, bank transfer or USSD" + (if (ch.isNotEmpty()) " through " + ch.joinToString(", ") else "") + "." else "Online payments are being set up.", color = Color(0xFFCDEEE6), fontSize = 11.5.sp)
             }
+            WalletIdCard(sum.optJSONObject("id_rule")) // v3.32.0
             if (notice.isNotEmpty()) W10Card(P) { Text(notice, color = P.teal, fontSize = 13.5.sp) }
             // ---------------------------------------------------------------- four balances
             val escCount = sum.optJSONObject("escrow")?.optInt("count") ?: 0
