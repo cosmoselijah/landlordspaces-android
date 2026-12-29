@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -249,7 +250,7 @@ fun IdCompanyScreen(repo: Repo, onBack: () -> Unit, d0: JSONObject? = null) {
                 "review" -> { Text(x.str("name"), color = Brand.Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp); Text("We will tell you when our team has confirmed that you act for this company.", color = Brand.Muted, fontSize = 14.sp, lineHeight = 20.sp) }
                 else -> {
                     Text("It fills in your company name and number. Our team confirms that you act for the company.", color = Brand.Muted, fontSize = 14.sp, lineHeight = 20.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("RC" to "Company", "BN" to "Business name", "IT" to "Trustees").forEach { (k, l) -> FilterChip(kind == k, { kind = k }, { Text(l, fontSize = 13.sp) }) } }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("RC" to "Company", "BN" to "Business name", "IT" to "Trustees").forEach { (k, l) -> FilterChip(kind == k, { kind = k }, { Text(l, fontSize = 13.sp) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand.MintSoft, selectedLabelColor = Brand.PrimaryDark)) } }
                     PfField("Registration number", number, { t -> number = t.filter { it.isDigit() } }, 9, hint = "The number on your CAC certificate.", kind = KeyboardType.Number)
                     PfTick(x.str("consent"), agree) { agree = it }
                     PrimaryButton("Check my company", { if (!busy) { busy = true; note = ""; scope.launch { online { repo.session.fresh("POST", "/identity", JSONObject().put("type", "cac").put("number", number).put("kind", kind).put("consent", true)) }.onSuccess { bad = false; note = it.str("message"); c.load() }.onFailure { bad = true; note = friendly(it) }; busy = false } } }, Modifier.fillMaxWidth(), enabled = agree && number.length >= 4, loading = busy)
