@@ -84,7 +84,7 @@ object Api {
     }
 
     /** v3.30.2: a form with text fields and several files in one request (inspector application: ID and selfie). */
-    fun siteForm(path: String, fields: List<Pair<String, String>>, files: List<Triple<String, java.io.File, String>>, token: String?): JSONObject {
+    fun siteForm(path: String, fields: List<Pair<String, String>>, files: List<Triple<String, java.io.File, String>>, token: String?, onBytes: ((Long) -> Unit)? = null): JSONObject {
         val boundary = "ls" + UUID.randomUUID().toString().replace("-", "")
         val c = URL(SITE + path).openConnection() as HttpURLConnection
         try {
@@ -97,7 +97,7 @@ object Api {
                 fields.forEach { (k, v) -> o.write(("--$boundary\r\nContent-Disposition: form-data; name=\"" + k + "\"\r\n\r\n" + v + "\r\n").toByteArray()) }
                 files.forEach { (k, f, mime) ->
                     o.write(("--$boundary\r\nContent-Disposition: form-data; name=\"" + k + "\"; filename=\"" + f.name + "\"\r\nContent-Type: " + mime + "\r\n\r\n").toByteArray())
-                    f.inputStream().use { it.copyTo(o) }; o.write("\r\n".toByteArray())
+                    f.inputStream().use { inp -> val buf = ByteArray(32 * 1024); var sent = 0L; while (true) { val n = inp.read(buf); if (n < 0) break; o.write(buf, 0, n); sent += n; onBytes?.invoke(sent) } }; o.write("\r\n".toByteArray())
                 }
                 o.write(("--$boundary--\r\n").toByteArray())
             }
@@ -430,10 +430,10 @@ class Session(context: Context) {
         }
     }
 
-    fun siteForm(path: String, fields: List<Pair<String, String>>, files: List<Triple<String, java.io.File, String>>): JSONObject {
+    fun siteForm(path: String, fields: List<Pair<String, String>>, files: List<Triple<String, java.io.File, String>>, onBytes: ((Long) -> Unit)? = null): JSONObject {
         val used = access
-        try { return Api.siteForm(path, fields, files, used) }
-        catch (e: ApiError) { if (e.status == 401 && refresh != null) { renew(used); return Api.siteForm(path, fields, files, access) }; throw e }
+        try { return Api.siteForm(path, fields, files, used, onBytes) }
+        catch (e: ApiError) { if (e.status == 401 && refresh != null) { renew(used); return Api.siteForm(path, fields, files, access, onBytes) }; throw e }
     }
 
     /** Same as [call] but for the website's own JSON endpoints (favourites, enquiries, chat). */

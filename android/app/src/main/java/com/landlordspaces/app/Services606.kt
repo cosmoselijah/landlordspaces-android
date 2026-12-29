@@ -99,6 +99,8 @@ fun ServicesScreen(repo: Repo, onBack: () -> Unit, openRequest: (String, String)
         online { repo.session.callSite("GET", "/api/services/orders") }.onSuccess { mine = it }
     } }
     LaunchedEffect(Refresh6.tick) { load() }
+    var work by remember { mutableStateOf<List<JSONObject>>(emptyList()) } // v3.31.0: portfolios
+    LaunchedEffect(Unit) { online { repo.session.open("GET", "/portfolios?strip=1") }.onSuccess { work = it.optJSONArray("rows").objects().take(6) } }
     val stripAd = rememberAds(repo.session, "services_strip")
     val online = mine?.optJSONObject("stats")?.optInt("online") ?: 0
     val orders = mine?.optJSONArray("client").objects() + mine?.optJSONArray("pro").objects()
@@ -137,6 +139,10 @@ fun ServicesScreen(repo: Repo, onBack: () -> Unit, openRequest: (String, String)
                             }
                         }
                     }
+                }
+                if (work.isNotEmpty()) {
+                    item { SectionHead("See their work first", "View all") { Nav621.open(PortfoliosRoute()) } }
+                    item { androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(work, key = { it.optInt("id") }) { PfCard(repo, it, Modifier.width(290.dp)) } } }
                 }
                 item { SectionHead("What do you need?") }
                 item { LoadState(cats.isEmpty() && error.isEmpty(), error, false, "") { load() } }
@@ -381,6 +387,7 @@ private fun ProRow(p: JSONObject, c: String, label: String, busy: Boolean, onTap
             Column(Modifier.weight(1f).clickable(onClickLabel = "View profile") { Nav621.open(ProProfileRoute(p.optInt("id"))) }, verticalArrangement = Arrangement.spacedBy(2.dp)) { // v3.28.0: tap for the Pro profile
                 Row(verticalAlignment = Alignment.CenterVertically) { Text(p.str("name"), fontWeight = FontWeight.Bold, color = Glass.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false)); if (p.optBoolean("verified")) Icon(Icons.Filled.Verified, "Verified", Modifier.padding(start = 4.dp).size(15.dp), tint = Brand.Primary) }
                 Text(p.optInt("jobs").toString() + (if (p.optInt("jobs") == 1) " job" else " jobs") + " · " + (if (p.isNull("completion")) "New" else p.optDouble("completion").toString() + "% completion") + " · " + p.str("response") + " response", fontSize = 11.5.sp, color = Glass.Text2)
+                native679(p.str("portfolio"))?.let { r -> Text("See their work", color = Brand.Primary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { Nav621.open(r) }.padding(vertical = 4.dp)) } // v3.31.0
                 Text((if (p.isNull("rating")) "No ratings yet" else "★ " + p.optDouble("rating") + " (" + p.optInt("ratings") + ")") + (if (p.isNull("km")) "" else " · " + p.optDouble("km") + " km · ~" + p.optInt("eta_min") + " min"), fontSize = 11.5.sp, color = Glass.Text2)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {

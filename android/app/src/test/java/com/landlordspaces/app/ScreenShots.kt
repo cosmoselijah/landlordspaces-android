@@ -413,4 +413,31 @@ class ScreenShots {
         val a = Near674.places(near(true)); val b = Near674.places(near(false)); check(a.size == 17 && b.size == 17)
         check(a.all { Math.abs(Math.hypot(it.x.toDouble(), it.y.toDouble()) - (it.km / 1.5).coerceIn(0.2, 1.0)) < 1e-3 }) { "true distances" }; check(b.all { it.dir == null }) { "a hidden spot has no direction" }
     }
+
+    // v3.31.0: professional portfolios, from the development website's answers with example pictures
+    private fun pf679(name: String, body: @androidx.compose.runtime.Composable (Repo, org.json.JSONObject) -> Unit) {
+        val c = ApplicationProvider.getApplicationContext<android.content.Context>(); val cl = javaClass.classLoader!!
+        coil.Coil.setImageLoader(coil.ImageLoader.Builder(c).components { add(object : coil.intercept.Interceptor { override suspend fun intercept(chain: coil.intercept.Interceptor.Chain): coil.request.ImageResult {
+            val b = cl.getResourceAsStream("pf679/" + chain.request.data.toString().substringAfterLast("/"))?.use { android.graphics.BitmapFactory.decodeStream(it) }
+            return if (b == null) coil.request.ErrorResult(null, chain.request, IllegalStateException("no picture")) else coil.request.SuccessResult(android.graphics.drawable.BitmapDrawable(c.resources, b), chain.request, coil.decode.DataSource.MEMORY)
+        } }) }.build())
+        val r = repo(); val all = org.json.JSONObject(res("pf679.json")); rule.mainClock.autoAdvance = false; rule.setContent { LsTheme { body(r, all) } }; settle(3000); rule.onRoot().captureRoboImage("build/shots/$name.png")
+    }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h3400dp-xhdpi") fun pfList() = pf679("pf_list") { r, a -> PortfoliosScreen(r, PortfoliosRoute(), {}, a.getJSONObject("list")) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h4300dp-xhdpi") fun pfShow() = pf679("pf_show") { r, a -> PortfolioScreen(r, PortfolioRoute("example-interiors"), {}, { _, _ -> }, a.getJSONObject("show")) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun pfShowPhone() = pf679("pf_show_phone") { r, a -> PortfolioScreen(r, PortfolioRoute("example-interiors"), {}, { _, _ -> }, a.getJSONObject("show")) }
+    @Test @Config(sdk = [34], qualifiers = "w900dp-h1300dp-hdpi") fun pfShowWide() = pf679("pf_show_wide") { r, a -> PortfolioScreen(r, PortfolioRoute("example-interiors"), {}, { _, _ -> }, a.getJSONObject("show")) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h4200dp-xhdpi") fun pfProject() = pf679("pf_project") { r, a -> PfProjectScreen(r, PfProjectRoute("example-interiors", "x"), {}, { _, _ -> }, a.getJSONObject("project")) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h2900dp-xhdpi") fun pfMine() = pf679("pf_mine") { r, a -> MyPortfolioScreen(r, {}, a.getJSONObject("mine")) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h900dp-xhdpi") fun pfStart() = pf679("pf_start") { r, _ -> MyPortfolioScreen(r, {}, org.json.JSONObject("{\"state\":\"none\"}")) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h3300dp-xhdpi") fun pfEdit() = pf679("pf_edit") { r, a -> PfEditScreen(r, a.getJSONObject("edit").getJSONObject("project").getInt("id"), {}, a.getJSONObject("edit")) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1900dp-xhdpi") fun pfProfile() = pf679("pf_profile") { r, a -> PfProfileScreen(r, {}, a.getJSONObject("profile")) }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h3200dp-xhdpi") fun pfConfirm() = pf679("pf_confirm") { r, a -> PfConfirmScreen(r, "a".repeat(48), {}, a.getJSONObject("confirm")) }
+    @Test @Config(sdk = [34]) fun pfLinks() {
+        val t = "a1".repeat(24)
+        check(native679("$SITE/portfolio/ada-studio?spot=4") == PortfolioRoute("ada-studio", 4) && native679("/portfolio/ada-studio/kitchen") == PfProjectRoute("ada-studio", "kitchen") && native679("/portfolio/confirm/$t") == PfConfirmRoute(t) && native679("/portfolio/confirm/short") == null)
+        check(native679("/portfolios?cat=interior&place=Port+Harcourt") == PortfoliosRoute(false, "interior", "Port Harcourt") && native679("/portfolios/saved") == PortfoliosRoute(true) && native679("/account/portfolio") == MyPortfolioRoute && native679("/account/portfolio/projects/new") == PfEditRoute(0) && native679("/account/portfolio/projects/7") == PfEditRoute(7) && native679("/account/portfolio/messages/3") == PfChatRoute(3))
+        check(listOf("/", "/services", "/property/portfolio", "/account/listings", "https://example.com/portfolio/x", "/admin/portfolios").all { native679(it) == null }); check(Guest.may(PortfolioRoute("a")) && Guest.may(PfConfirmRoute(t)) && !Guest.may(MyPortfolioRoute) && !Guest.may(PortfoliosRoute(true)) && !Guest.may(PfChatRoute(1)))
+        check(native606("/portfolios", "", "") == null && native603("/account/portfolio") == null)
+    }
 }

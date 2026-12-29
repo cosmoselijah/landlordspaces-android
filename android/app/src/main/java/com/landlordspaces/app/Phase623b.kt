@@ -459,6 +459,7 @@ fun ProProfileScreen(repo: Repo, id: Int, onBack: () -> Unit) {
                 Text((if (p.optBoolean("verified")) "Verified · " else "Not verified yet · ") + p.str("city") + " · " + when (p.str("presence")) { "online" -> "Online now"; "busy" -> "On a job"; else -> "Offline" }, color = Brand.Muted, fontSize = 12.5.sp)
             }
         }
+        native679(p.str("portfolio"))?.let { r -> PrimaryButton("See their work", { Nav621.open(r) }, Modifier.fillMaxWidth()) } // v3.31.0
         val f = p.optJSONObject("figures") ?: JSONObject()
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(f.optInt("jobs").toString() to "jobs done", (if (f.isNull("completion")) "New" else f.optDouble("completion").toString() + "%") to "completion",

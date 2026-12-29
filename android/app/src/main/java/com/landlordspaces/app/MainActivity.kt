@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Translate
@@ -367,6 +369,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         val p = when (p0) { "/wanted", "/requests" -> "/buy"; "/pro/tenants" -> "/tenant-management"; // v3.23.1: website phase 612 names
             "/account/verify" -> "/account/verification"; "/ai" -> "/ask"; else -> p0 }.let { if (it.startsWith(SITE)) it.removePrefix(SITE).ifEmpty { "/" } else it }
         val q0 = p.substringBefore("#").substringBefore("?")
+        native679(p)?.let { push(it); return true } // v3.31.0: professional portfolios
         // v3.30.12: homepage links. Search addresses open the app's own search with the same place, type, price and order.
         if (guest && (q0 == "/login" || q0 == "/register")) { val nx = Uri.parse("https://x$p").getQueryParameter("next"); if (nx != null && nx.startsWith("/") && !nx.startsWith("//")) Guest.path = nx; signIn(); return true }
         if (p.startsWith("person:")) { p.removePrefix("person:").toIntOrNull()?.let { push(PersonRoute(it)) }; return true }
@@ -486,6 +489,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         val p = url.substringBefore("#").let { if (it.startsWith(SITE)) it.removePrefix(SITE) else it }
         val path = p.substringBefore("?"); val seg = path.trim('/').split("/")
         fun n(i: Int) = seg.getOrNull(i)?.toIntOrNull()
+        native679(url)?.let { push(it); return true } // v3.31.0
         native603(url)?.let { push(it); return true } // v3.18.0
         native606(path, Regex("[?&]category=([a-z-]+)").find(p)?.groupValues?.get(1) ?: "", if (p.contains("mode=pick")) "pick" else "")?.let { push(it); return true } // v3.21.0: P2P service notifications open the order room
         when {
@@ -587,6 +591,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             }
             path.startsWith("/property/") -> { val slug = path.removePrefix("/property/").substringBefore("/"); resolve { push(ListingScreen(slug)) } }
             Regex("^/(agents|lister)/[^/]+(/catalog)?$").matches(path) -> resolve { openWeb("Landlordspaces", full) }
+            native679(full) != null -> push(native679(full)!!) // v3.31.0
             docRoute(full) != null -> push(docRoute(full)!!) // v3.30.24: the QR code of a document, opened with the phone's own camera
             path == "/studio" || path == "/account/studio" -> push(FloorPlansRoute) // v3.30.1: Plan Studio home → native Floor plans list
             Regex("^/account/studio/\\d+(/view)?$").matches(path) -> push(PlanRoute("d", path.split("/")[3].toInt())) // v3.30.23: one plan opens on its own screen
@@ -619,6 +624,8 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         SideLink(Icons.Outlined.Home, "Landlordspaces homepage") { hub = false; go(Env.MARKET, "home") },
         SideLink(Icons.Outlined.Groups, "Tenants") { push(TenantsRoute) },
         SideLink(Icons.Outlined.Handshake, "Connect (Services)") { openWeb("Landlordspaces Connect", "/connect") },
+        SideLink(Icons.Outlined.PhotoLibrary, "Professional portfolios") { push(PortfoliosRoute()) },
+        SideLink(Icons.Outlined.AddPhotoAlternate, "My portfolio") { push(MyPortfolioRoute) },
         SideLink(Icons.Outlined.Shield, "Deals & Deposits") { push(DealsRoute) },
         SideLink(Icons.Outlined.AddCircleOutline, "Create") { creatingHub = true },
         SideLink(Icons.Outlined.PersonSearch, "Property Requests") { push(WantedRoute) },
@@ -726,6 +733,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                 InspectJobsRoute -> InspectorJobsScreen(repo, { pop() }, { push(InspectJobRoute(it)) }, openWeb)
                 is InspectJobRoute -> InspectorJobChecklistScreen(repo, s.id, { pop() }) { la, lo, t -> push(NavToRoute(la, lo, t)) }
                 is InspectReportRoute -> InspectionReportScreen(repo, s.id, { pop() })
+                is PortfoliosRoute, is PortfolioRoute, is PfProjectRoute, is PfConfirmRoute, MyPortfolioRoute, PfProfileRoute, is PfEditRoute, PfReviewsRoute, PfThreadsRoute, is PfChatRoute -> key(s) { PortfolioScreens(repo, s, { pop() }, openWeb) } // v3.31.0
                 is ProProfileRoute -> ProProfileScreen(repo, s.id, { pop() })
                 AgencyRoute -> AgencyHubScreen(repo, { pop() }, openWeb, { push(BusinessRoute) }) { push(CataloguesRoute) }
                 ProfileRoute -> ProfileScreen(repo, { pop() }, openWeb)

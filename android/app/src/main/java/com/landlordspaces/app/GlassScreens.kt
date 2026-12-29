@@ -367,6 +367,7 @@ fun SavedGlass(repo: Repo, wide: Boolean, openListing: (Int) -> Unit, openSearch
         RefreshBox(loading, { load() }) { LazyVerticalGrid(GridCells.Adaptive(if (wide) 230.dp else 300.dp), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = navSpace()),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) { GlassTitle("Saved properties", if (loading) "Loading…" else "${rows.size} saved") }
+            item(span = { GridItemSpan(maxLineSpan) }) { ProfileRow(Icons.Outlined.PhotoLibrary, "Saved professionals", { Nav621.open(PortfoliosRoute(saved = true)) }) } // v3.31.0
             if (offlineCopy && rows.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                 GlassPanel(Modifier.fillMaxWidth()) { Text("You are offline. These are the copies kept on this phone" + OfflineSaved.lastKept(ctx).let { if (it > 0) ", last updated " + android.text.format.DateUtils.getRelativeTimeSpanString(it) else "" } + ". Prices and availability may have changed.", color = Glass.Text, fontSize = 13.sp) }
             }
@@ -521,6 +522,7 @@ fun ProfileGlass(
     }
     val support: @Composable () -> Unit = {
         SolidPanel(Modifier.fillMaxWidth(), 10.dp) {
+            ProfileRow(Icons.Outlined.PhotoLibrary, "My Portfolio", { Nav621.open(MyPortfolioRoute) }) // v3.31.0
             ProfileRow(Icons.Outlined.Flag, "My Reports", { openWeb("My Reports", "app:reports") })
             ProfileRow(Icons.Outlined.HelpOutline, "Help & Support", openHelp)
             ProfileRow(Icons.Outlined.SmartToy, "Assistant", openAi)

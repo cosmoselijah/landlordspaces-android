@@ -278,6 +278,8 @@ fun MarketHome(
     val moreItems = listOf(
         HomeCat(Icons.Outlined.TrackChanges, "Property Requests", Brand.Primary) { openWanted() },
         HomeCat(Icons.Outlined.Groups, "Connect services", Brand.Primary) { openConnect() },
+        HomeCat(Icons.Outlined.PhotoLibrary, "Portfolios", Brand.Primary) { Nav621.open(PortfoliosRoute()) },
+        HomeCat(Icons.Outlined.AddPhotoAlternate, "My portfolio", Brand.Primary) { Nav621.open(MyPortfolioRoute) },
         HomeCat(Icons.Outlined.Savings, "Rent Finance", Brand.Primary) { openSavings() },
         HomeCat(Icons.Outlined.Calculate, "Mortgage calculator", Brand.Primary) { openMortgage() },
         HomeCat(Icons.Outlined.Landscape, "Land", Brand.Primary) { openSearch("", "land", "") },

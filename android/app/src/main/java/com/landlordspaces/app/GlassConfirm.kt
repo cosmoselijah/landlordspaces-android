@@ -154,7 +154,7 @@ internal fun GlassCard(
                 if (arrow && !busy) { Spacer(Modifier.width(8.dp)); Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp), tint = Color.White) }
             }
             Spacer(Modifier.height(4.dp))
-            Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = !busy, role = Role.Button) { onCancel() }, contentAlignment = Alignment.Center) {
+            if (cancel.isNotEmpty()) Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = !busy, role = Role.Button) { onCancel() }, contentAlignment = Alignment.Center) {
                 Text(cancel, color = g.muted, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             }
             if (note.isNotEmpty()) Text(note, color = g.muted, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))

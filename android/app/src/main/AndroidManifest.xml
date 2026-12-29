@@ -64,6 +64,8 @@
                 <data android:scheme="https" android:host="landlordspaces.com" android:path="/" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:path="/account" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/property/" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/portfolio" />
+                <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/account/portfolio" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/r/" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/search" />
                 <data android:scheme="https" android:host="landlordspaces.com" android:pathPrefix="/rent" />
@@ -129,6 +131,8 @@
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:path="/" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:path="/account" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/property/" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/portfolio" />
+                <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/account/portfolio" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/r/" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/search" />
                 <data android:scheme="https" android:host="www.landlordspaces.com" android:pathPrefix="/rent" />

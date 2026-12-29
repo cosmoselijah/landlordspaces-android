@@ -67,9 +67,9 @@ internal fun onScreen(): Boolean {
 
 /** A property video from the website. The picture behind it stays until the first frame is ready, and comes back if the video cannot play. */
 @Composable
-internal fun NetFilm(url: String, playing: Boolean, sound: Boolean, loop: Boolean, modifier: Modifier = Modifier, fit: Boolean = false, onEnd: () -> Unit = {}, onFail: () -> Unit = {}) {
+internal fun NetFilm(url: String, playing: Boolean, sound: Boolean, loop: Boolean, modifier: Modifier = Modifier, fit: Boolean = false, onEnd: () -> Unit = {}, onFail: () -> Unit = {}, startMs: Int = 0, hold: (MediaPlayer) -> Unit = {}) {
     val held = remember(url) { arrayOfNulls<MediaPlayer>(1) }; var ready by remember(url) { mutableStateOf(false) }; var bad by remember(url) { mutableStateOf(false) }
-    val go by rememberUpdatedState(playing); val loud by rememberUpdatedState(sound); val ended by rememberUpdatedState(onEnd); val failed by rememberUpdatedState(onFail)
+    val go by rememberUpdatedState(playing); val loud by rememberUpdatedState(sound); val ended by rememberUpdatedState(onEnd); val failed by rememberUpdatedState(onFail); val from by rememberUpdatedState(startMs); val given by rememberUpdatedState(hold)
     val a by animateFloatAsState(if (ready) 1f else 0f, tween(400), label = "film660")
     LaunchedEffect(playing, sound, ready) { if (ready) runCatching { held[0]?.let { p -> val v = if (sound) 1f else 0f; p.setVolume(v, v); if (playing) p.start() else if (p.isPlaying) p.pause() } } }
     DisposableEffect(url) { onDispose { runCatching { held[0]?.release() }; held[0] = null } }
@@ -83,7 +83,7 @@ internal fun NetFilm(url: String, playing: Boolean, sound: Boolean, loop: Boolea
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
                         try {
                             val mp = MediaPlayer(); held[0] = mp; mp.setSurface(Surface(st)); mp.setDataSource(c, Uri.parse(url)); mp.setVolume(0f, 0f); mp.isLooping = loop
-                            mp.setOnPreparedListener { size(width, height, it.videoWidth, it.videoHeight); val v = if (loud) 1f else 0f; it.setVolume(v, v); if (go) it.start(); ready = true }
+                            mp.setOnPreparedListener { size(width, height, it.videoWidth, it.videoHeight); val v = if (loud) 1f else 0f; it.setVolume(v, v); if (from > 0) it.seekTo(from); if (go) it.start(); ready = true; given(it) }
                             mp.setOnVideoSizeChangedListener { _, vw, vh -> size(width, height, vw, vh) }
                             mp.setOnCompletionListener { ended() }
                             mp.setOnErrorListener { _, _, _ -> bad = true; failed(); true }
