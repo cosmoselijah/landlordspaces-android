@@ -104,7 +104,7 @@ private fun Line85(label: String, value: String) = Row(Modifier.fillMaxWidth().p
 
 /** Loads the two statuses. Every screen here reads the same answer, so they always agree. */
 private class Centre85(val repo: Repo, d0: JSONObject?) { var d by mutableStateOf(d0); var error by mutableStateOf("")
-    suspend fun load() { online { repo.session.fresh("GET", "/verification") }.onSuccess { d = it.optJSONObject("centre"); error = "" }.onFailure { if (d == null) error = friendly(it) } } }
+    suspend fun load() { online { repo.session.fresh("GET", "/verification/centre") }.onSuccess { d = it.optJSONObject("centre") ?: d; error = if (d == null) "This page is not available right now. Please try again." else "" }.onFailure { if (d == null) error = friendly(it) } } }
 
 // ---------------------------------------------------------------- the Verification Centre: two cards, no numbers
 @Composable
