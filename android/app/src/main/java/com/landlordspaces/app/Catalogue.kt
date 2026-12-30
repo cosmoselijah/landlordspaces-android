@@ -97,13 +97,13 @@ fun CataloguesScreen(repo: Repo, onBack: () -> Unit, open: (Int) -> Unit, create
     Box(Modifier.fillMaxSize().glassBackground()) {
         RefreshBox(false, { load() }) {
             LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                item { BackTitle("Catalogues", "Share your listings as one beautiful catalogue", onBack) }
+                item { BackTitle("Catalogues", "Share your properties as one beautiful catalogue", onBack) }
                 item {
                     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Brand.Deep, Brand.Forest, Color(0xFF0F766E)))).padding(20.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("PROPERTY CATALOGUES", color = Brand.Mint, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-                            Text("Pick listings, share one link", color = Color.White, fontFamily = Serif, fontWeight = FontWeight(SERIF_W), fontSize = 26.sp, lineHeight = 30.sp)
-                            Text("Your clients get a magazine-style page and a branded PDF. Prices and availability always come live from your listings.", color = Color.White.copy(alpha = 0.88f), fontSize = 14.sp, lineHeight = 20.sp)
+                            Text("Pick properties, share one link", color = Color.White, fontFamily = Serif, fontWeight = FontWeight(SERIF_W), fontSize = 26.sp, lineHeight = 30.sp)
+                            Text("Your clients get a magazine-style page and a branded PDF. Prices and availability always come live from your properties.", color = Color.White.copy(alpha = 0.88f), fontSize = 14.sp, lineHeight = 20.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(create, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.Deep), shape = RoundedCornerShape(22.dp)) { Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Text(" New catalogue", fontWeight = FontWeight.Bold) }
                                 OutlinedButton(showroom, border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.7f)), shape = RoundedCornerShape(22.dp)) { Text("My showroom", color = Color.White) }
@@ -112,7 +112,7 @@ fun CataloguesScreen(repo: Repo, onBack: () -> Unit, open: (Int) -> Unit, create
                     }
                 }
                 item { NoticeBar(note) { note = "" } }
-                if (rows.isEmpty()) item { LoadState(loading, error, true, "No catalogues yet. Tap New catalogue, pick the listings you want to send, and share the link on WhatsApp or as a PDF.") { loading = true; load() } }
+                if (rows.isEmpty()) item { LoadState(loading, error, true, "No catalogues yet. Tap New catalogue, pick the properties you want to send, and share the link on WhatsApp or as a PDF.") { loading = true; load() } }
                 items(rows, key = { it.optInt("id") }) { c ->
                     val a = acc(c.str("accent"))
                     SolidPanel(Modifier.fillMaxWidth().clickable { open(c.optInt("id")) }, 0.dp) {
@@ -195,7 +195,7 @@ fun CatalogueEditScreen(repo: Repo, id: Int, onBack: () -> Unit, saved: (Int) ->
     fun save() {
         if (busy) return
         if (title.trim().length < 3) { error = "Give the catalogue a title (at least 3 characters)."; return }
-        if (picked.isEmpty()) { error = "Choose at least one listing."; return }
+        if (picked.isEmpty()) { error = "Choose at least one property."; return }
         busy = true; error = ""
         val body = JSONObject().put("title", title.trim()).put("client", client.trim()).put("intro", intro.trim()).put("layout", layout).put("accent", accent).put("show_prices", prices).put("ids", JSONArray(picked.toList()))
         scope.launch {
@@ -207,9 +207,9 @@ fun CatalogueEditScreen(repo: Repo, id: Int, onBack: () -> Unit, saved: (Int) ->
     }
     Box(Modifier.fillMaxSize().glassBackground()) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            item { BackTitle(if (id > 0) "Edit catalogue" else "New catalogue", "Choose the listings, then the look", onBack) }
+            item { BackTitle(if (id > 0) "Edit catalogue" else "New catalogue", "Choose the properties, then the look", onBack) }
             if (loading) item { LoadState(true, "", false, "") {} }
-            if (!loading && listings.isEmpty() && error.isEmpty()) item { SolidPanel(Modifier.fillMaxWidth()) { Text("You have no published listings yet. A catalogue is made from your published listings, so publish a property first.", color = Glass.Text2) } }
+            if (!loading && listings.isEmpty() && error.isEmpty()) item { SolidPanel(Modifier.fillMaxWidth()) { Text("You have no published properties yet. A catalogue is made from your published properties, so publish a property first.", color = Glass.Text2) } }
             item { NoticeBar(error, true) { error = "" } }
             if (!loading && listings.isNotEmpty()) {
                 item {
@@ -258,10 +258,10 @@ fun CatalogueEditScreen(repo: Repo, id: Int, onBack: () -> Unit, saved: (Int) ->
                 }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SectionHead("Your published listings", if (picked.size < listings.size) "Select all" else "Clear") {
+                        SectionHead("Your published properties", if (picked.size < listings.size) "Select all" else "Clear") {
                             if (picked.size < listings.size) listings.take(max).forEach { if (!picked.contains(it.optInt("id"))) picked.add(it.optInt("id")) } else picked.clear()
                         }
-                        LsField(search, { search = it }, "Search your listings", icon = Icons.Outlined.Search)
+                        LsField(search, { search = it }, "Search your properties", icon = Icons.Outlined.Search)
                         ChoiceRow(listOf("all" to "All", "rent" to "For rent", "sell" to "For sale"), filter, { filter = it })
                     }
                 }
@@ -269,7 +269,7 @@ fun CatalogueEditScreen(repo: Repo, id: Int, onBack: () -> Unit, saved: (Int) ->
                 items(shown, key = { it.optInt("id") }) { l ->
                     val pid = l.optInt("id"); val on = picked.contains(pid); val at = picked.indexOf(pid)
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).border(if (on) 2.dp else 1.dp, if (on) a.first else Brand.Line, RoundedCornerShape(18.dp))
-                        .clickable { if (on) picked.remove(pid) else if (picked.size < max) picked.add(pid) else error = "A catalogue can hold up to $max listings." }.padding(10.dp),
+                        .clickable { if (on) picked.remove(pid) else if (picked.size < max) picked.add(pid) else error = "A catalogue can hold up to $max properties." }.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box {
                             AsyncImage(img(l.str("cover")), null, Modifier.size(86.dp).clip(RoundedCornerShape(14.dp)).background(a.third), contentScale = ContentScale.Crop)
@@ -287,7 +287,7 @@ fun CatalogueEditScreen(repo: Repo, id: Int, onBack: () -> Unit, saved: (Int) ->
             }
         }
         if (!loading && listings.isNotEmpty()) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.White.copy(alpha = 0.96f)).navigationBarsPadding().padding(16.dp)) {
-            PrimaryButton(if (picked.isEmpty()) "Choose listings" else (if (id > 0) "Save changes" else "Create catalogue") + " · ${picked.size}", { save() }, enabled = picked.isNotEmpty() && !busy, loading = busy)
+            PrimaryButton(if (picked.isEmpty()) "Choose properties" else (if (id > 0) "Save changes" else "Create catalogue") + " · ${picked.size}", { save() }, enabled = picked.isNotEmpty() && !busy, loading = busy)
         }
     }
 }
@@ -371,11 +371,11 @@ fun CatalogueScreen(repo: Repo, id: Int, onBack: () -> Unit, edit: () -> Unit, o
                 }
             }
             item { Box(Modifier.padding(horizontal = 16.dp)) { NoticeBar(note) { note = "" } } }
-            if (cat.optInt("gone") > 0) item { Text("${cat.optInt("gone")} of your listings in this catalogue are no longer published, so clients do not see them.", Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Brand.WarnSoft).padding(12.dp), color = Brand.Warn, fontSize = 13.5.sp) }
+            if (cat.optInt("gone") > 0) item { Text("${cat.optInt("gone")} of your properties in this catalogue are no longer published, so clients do not see them.", Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Brand.WarnSoft).padding(12.dp), color = Brand.Warn, fontSize = 13.5.sp) }
             item {
                 Text(cat.str("intro").ifEmpty { "A hand-picked selection of ${items.size} " + (if (items.size == 1) "property" else "properties") + " from $agentName." }, Modifier.padding(horizontal = 20.dp, vertical = 10.dp), fontFamily = Serif, fontSize = 19.sp, lineHeight = 28.sp, color = Color(0xFF24332F))
             }
-            if (items.isEmpty()) item { Text("None of the listings in this catalogue are published right now. Edit it to choose others.", Modifier.padding(20.dp), color = Glass.Text2) }
+            if (items.isEmpty()) item { Text("None of the properties in this catalogue are published right now. Edit it to choose others.", Modifier.padding(20.dp), color = Glass.Text2) }
             if (layout == "magazine" && items.size > 2) item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     itemsIndexed(items) { i, l -> Column(Modifier.width(120.dp).clickable { openListing(l.optInt("id")) }) {
@@ -415,7 +415,7 @@ fun CatalogueScreen(repo: Repo, id: Int, onBack: () -> Unit, edit: () -> Unit, o
             }
         }
     }
-    if (deleting) GlassAction("Delete this catalogue?", "The link stops working for anyone you sent it to. Your listings are not affected.", "Delete", { deleting = false; scope.launch { online { repo.session.fresh("DELETE", "/catalogues/$id") }.onSuccess { Refresh6.tick++; onBack() }.onFailure { note = friendly(it) } } }, { deleting = false }, danger = true, cancel = "Keep")
+    if (deleting) GlassAction("Delete this catalogue?", "The link stops working for anyone you sent it to. Your properties are not affected.", "Delete", { deleting = false; scope.launch { online { repo.session.fresh("DELETE", "/catalogues/$id") }.onSuccess { Refresh6.tick++; onBack() }.onFailure { note = friendly(it) } } }, { deleting = false }, danger = true, cancel = "Keep")
 }
 
 @Composable
@@ -618,7 +618,7 @@ fun ShowroomScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -
     page("back") {
         Column(Modifier.padding(top = 40.dp).fillMaxWidth().background(Brush.verticalGradient(listOf(Brand.Forest, Brand.Deep))).padding(horizontal = 20.dp, vertical = 34.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (self) (if (sections.isEmpty()) "Your first page is waiting" else "Share your showroom") else if (sections.isEmpty()) "Nothing listed today" else "Like what you see?", fontFamily = Serif, fontWeight = FontWeight(SERIF_W), fontSize = 28.sp, lineHeight = 33.sp, color = Color.White)
-            Text(if (self) (if (sections.isEmpty()) "Publish a property and it appears here by itself, with its photos and price." else "New listings appear by themselves. Closed ones move to the back.") else if (sections.isEmpty()) "New properties from " + ag.str("name") + " will appear here." else "Talk to " + ag.str("name") + " about any of these properties.", fontSize = 15.sp, lineHeight = 22.sp, color = Color(0xFFD9EFE9))
+            Text(if (self) (if (sections.isEmpty()) "Publish a property and it appears here by itself, with its photos and price." else "New properties appear by themselves. Closed ones move to the back.") else if (sections.isEmpty()) "New properties from " + ag.str("name") + " will appear here." else "Talk to " + ag.str("name") + " about any of these properties.", fontSize = 15.sp, lineHeight = 22.sp, color = Color(0xFFD9EFE9))
             val light = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.Deep); val wide = Modifier.fillMaxWidth().height(52.dp)
             if (self) {
                 Button(addProperty, wide, colors = light, shape = RoundedCornerShape(26.dp)) { Text("Add a property", fontWeight = FontWeight.Bold) }

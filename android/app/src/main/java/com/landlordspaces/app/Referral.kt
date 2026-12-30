@@ -131,7 +131,7 @@ fun ReferralScreen(repo: Repo, onBack: () -> Unit) {
                     SolidPanel(Modifier.fillMaxWidth()) {
                         Text("Where your rewards came from", fontWeight = FontWeight.Bold, color = Brand.Ink)
                         val b = x.optJSONObject("breakdown")
-                        listOf("verified" to "Verified listings", "unverified" to "Other listings", "visits" to "Visits from your link").forEach { (k, l) ->
+                        listOf("verified" to "Verified properties", "unverified" to "Other properties", "visits" to "Visits from your link").forEach { (k, l) ->
                             val o = b?.optJSONObject(k)
                             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) { Text(l + " (" + (o?.optInt("count") ?: 0) + ")", fontSize = 13.5.sp, color = Brand.Ink, modifier = Modifier.weight(1f)); Text(money2(o?.optDouble("amount", 0.0) ?: 0.0, cur), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Brand.Ink) }
                         }
@@ -156,7 +156,7 @@ fun ReferralScreen(repo: Repo, onBack: () -> Unit) {
                             Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Avatar("", p.str("name"), 38.dp)
                                 Column(Modifier.weight(1f)) { Text(p.str("name"), fontWeight = FontWeight.SemiBold, color = Brand.Ink); Text("Joined " + shortTime(p.str("joined")), fontSize = 12.sp, color = Glass.Text2) }
-                                Text(p.optInt("live_listings").let { if (it == 1) "1 listing" else "$it listings" }, fontSize = 12.5.sp, color = Brand.Primary, fontWeight = FontWeight.SemiBold)
+                                Text(p.optInt("live_listings").let { if (it == 1) "1 property" else "$it properties" }, fontSize = 12.5.sp, color = Brand.Primary, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }

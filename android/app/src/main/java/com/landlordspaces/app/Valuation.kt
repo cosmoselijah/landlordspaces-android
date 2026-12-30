@@ -57,7 +57,7 @@ fun ValuationsScreen(repo: Repo, onBack: () -> Unit, open: (Int) -> Unit, create
                         Button(create, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF1D3A6B)), shape = RoundedCornerShape(22.dp)) { Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Text(" Value a property", fontWeight = FontWeight.Bold) }
                     }
                 }
-                item { LoadState(d == null && error.isEmpty(), error, d != null && rows.isEmpty(), "No valuations yet. Value one of your listings, or any property by its type and location.") { load() } }
+                item { LoadState(d == null && error.isEmpty(), error, d != null && rows.isEmpty(), "No valuations yet. Value one of your properties, or any property by its type and location.") { load() } }
                 items(rows, key = { it.optInt("id") }) { v ->
                     val (cb, cf) = confLook(v.str("confidence"))
                     SolidPanel(Modifier.fillMaxWidth().clickable { open(v.optInt("id")) }) {
@@ -221,13 +221,13 @@ fun NewValuationScreen(repo: Repo, propertyId: Int, onBack: () -> Unit, made: (I
     val opts = { k: String -> d?.optJSONArray(k).objects().map { it.str("key") to it.str("label") } }
     Box(Modifier.fillMaxSize().glassBackground()) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { BackTitle("Value a property", "Pick one of your listings, or describe any property", onBack) }
+            item { BackTitle("Value a property", "Pick one of your properties, or describe any property", onBack) }
             item { NoticeBar(error, true) { error = "" } }
             if (props.isNotEmpty()) item {
                 SolidPanel(Modifier.fillMaxWidth()) {
-                    Text("From my listings", fontWeight = FontWeight.Bold, color = Brand.Ink)
+                    Text("From my properties", fontWeight = FontWeight.Bold, color = Brand.Ink)
                     ChoiceRow(listOf("0" to "Describe by hand") + props.map { it.optInt("id").toString() to it.str("title").take(34) }, prop.toString(), { prop = it.toInt() })
-                    if (prop > 0) Text("Its type, size, location and condition come from the listing. Fill anything below to correct it for this valuation.", fontSize = 12.5.sp, color = Glass.Text2)
+                    if (prop > 0) Text("Its type, size, location and condition come from the property. Fill anything below to correct it for this valuation.", fontSize = 12.5.sp, color = Glass.Text2)
                 }
             }
             item {

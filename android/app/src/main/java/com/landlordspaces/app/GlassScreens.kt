@@ -263,10 +263,10 @@ fun SearchGlass(repo: Repo, wide: Boolean, hinge: Hinge?, startMarket: String, s
             } else {
                 val props = sg.optJSONArray("properties").objects(); val places = sg.optJSONArray("places").objects()
                 val people = sg.optJSONArray("people").objects(); val svc = sg.optJSONArray("services").objects()
-                if (props.isEmpty() && places.isEmpty() && people.isEmpty() && svc.isEmpty()) Text("No suggestions. Press search to look through every listing.", color = Glass.Text2, fontSize = 13.sp, modifier = Modifier.padding(14.dp))
-                if (places.isNotEmpty()) { SuggestHead("Locations"); places.forEach { x -> SuggestRow(Icons.Outlined.LocationOn, x.str("label"), "${x.optInt("listings")} listings") { query = ""; city = x.str("city"); RecentSearches.add(ctx, x.str("label")); focus.clearFocus(); focused = false } } }
+                if (props.isEmpty() && places.isEmpty() && people.isEmpty() && svc.isEmpty()) Text("No suggestions. Press search to look through every property.", color = Glass.Text2, fontSize = 13.sp, modifier = Modifier.padding(14.dp))
+                if (places.isNotEmpty()) { SuggestHead("Locations"); places.forEach { x -> SuggestRow(Icons.Outlined.LocationOn, x.str("label"), "${x.optInt("listings")} properties") { query = ""; city = x.str("city"); RecentSearches.add(ctx, x.str("label")); focus.clearFocus(); focused = false } } }
                 if (props.isNotEmpty()) { SuggestHead("Properties"); props.forEach { x -> SuggestRow(Icons.Outlined.HomeWork, x.str("title"), listOf(if (x.str("market") == "rent") "To rent" else if (x.str("market") == "buy") "Property Request" else "For sale", x.str("area")).filter { it.isNotEmpty() }.joinToString(" · ")) { RecentSearches.add(ctx, query); openListing(x.optInt("id")) } } }
-                if (people.isNotEmpty()) { SuggestHead("Agents and landlords"); people.forEach { x -> SuggestRow(if (x.optBoolean("verified")) Icons.Outlined.Verified else Icons.Outlined.Person, x.str("name"), listOf(x.str("type_label"), x.str("area"), "${x.optInt("listings")} listings").filter { it.isNotEmpty() }.joinToString(" · ")) { openPerson(x.optInt("id")) } } }
+                if (people.isNotEmpty()) { SuggestHead("Agents and landlords"); people.forEach { x -> SuggestRow(if (x.optBoolean("verified")) Icons.Outlined.Verified else Icons.Outlined.Person, x.str("name"), listOf(x.str("type_label"), x.str("area"), "${x.optInt("listings")} properties").filter { it.isNotEmpty() }.joinToString(" · ")) { openPerson(x.optInt("id")) } } }
                 if (svc.isNotEmpty()) { SuggestHead("Services"); svc.forEach { x -> SuggestRow(Icons.Outlined.HomeRepairService, x.str("title"), "") { service(x.str("screen")) } } }
             }
         }
@@ -556,7 +556,7 @@ private fun DeleteAccountDialog(repo: Repo, onClose: () -> Unit, onDeleted: () -
     LaunchedEffect(Unit) { online { repo.session.fresh("GET", "/account/delete/check") }.onSuccess { checks = it }.onFailure { error = friendly(it) } }
     val blockers = checks?.optJSONArray("blockers").objects()
     val open = checks != null && blockers.isEmpty()
-    GlassAction("Delete my account?", if (open) "This removes your profile, properties, saved items and messages you wrote. Payment records are kept, without your name, as the law requires. This cannot be undone." else if (blockers.isNotEmpty()) "Your account cannot be deleted yet:" else "",
+    GlassAction("Delete my account?", if (open) "This removes your profile, portfolio, properties, saved items, saved cards and messages you wrote. We keep payment, withdrawal and identity-check records for accounting, fraud prevention and disputes. This cannot be undone." else if (blockers.isNotEmpty()) "Your account cannot be deleted yet:" else "",
         "Delete for good", {
             busy = true; error = ""
             scope.launch {

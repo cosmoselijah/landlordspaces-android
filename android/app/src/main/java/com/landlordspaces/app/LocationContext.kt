@@ -378,7 +378,7 @@ fun CountrySwitcher(session: Session, onClose: () -> Unit) {
                     IconButton({ if (state.isNotEmpty()) state = "" else country = null }) { Icon(Icons.Outlined.ArrowBack, "Back", tint = Brand.Ink) }
                     Text(c.str("flag") + " " + (if (state.isNotEmpty()) "$state, " else "") + c.str("name"), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text(c.optInt("listings").let { "$it live listings" } + " · " + c.optInt("providers").let { if (it > 0) "$it service providers" else "no service providers yet" } + (if (c.str("currency").isNotEmpty()) " · prices in " + c.str("currency") else ""), fontSize = 12.5.sp, color = Glass.Text2)
+                Text(c.optInt("listings").let { "$it live properties" } + " · " + c.optInt("providers").let { if (it > 0) "$it service providers" else "no service providers yet" } + (if (c.str("currency").isNotEmpty()) " · prices in " + c.str("currency") else ""), fontSize = 12.5.sp, color = Glass.Text2)
                 PrimaryButton("Explore all of " + (state.ifEmpty { c.str("name") }), { apply("") }, Modifier.fillMaxWidth(), enabled = !busy)
                 Text(if (state.isEmpty()) "Or choose a state or region" else "Or choose a city or town", fontWeight = FontWeight.Bold, color = Brand.Ink)
                 val pl = places
@@ -406,7 +406,7 @@ private fun CountryRow(x: JSONObject, onClick: () -> Unit) {
         Text(x.str("flag").ifEmpty { "🏳" }, fontSize = 22.sp)
         Column(Modifier.weight(1f)) {
             Text(x.str("name"), color = Brand.Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Text(listOfNotNull("${x.optInt("listings")} listings", if (x.optInt("providers") > 0) "${x.optInt("providers")} service providers" else null).joinToString(" · "), color = Glass.Text2, fontSize = 12.sp)
+            Text(listOfNotNull("${x.optInt("listings")} properties", if (x.optInt("providers") > 0) "${x.optInt("providers")} service providers" else null).joinToString(" · "), color = Glass.Text2, fontSize = 12.sp)
         }
         Icon(Icons.Outlined.ChevronRight, null, tint = Glass.Text2)
     }

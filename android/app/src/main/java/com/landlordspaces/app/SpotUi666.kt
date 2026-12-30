@@ -310,7 +310,7 @@ fun SpotOffer(still: Boolean = false, onOpen: () -> Unit, onDone: () -> Unit) {
             Text("Turn on your exact location", fontFamily = LsHead, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, lineHeight = 27.sp, color = Brand.Ink, textAlign = TextAlign.Center)
             Text("One tap makes everything about a property\u2019s place easier on Landlordspaces.", fontSize = 14.5.sp, lineHeight = 21.sp, color = Brand.Muted, textAlign = TextAlign.Center)
             Column(Modifier.fillMaxWidth().padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                SpotBenefit(Icons.Outlined.PinDrop, "Pin your listings to the exact spot", "Drop the map pin on the right roof in seconds, so buyers and tenants can find the place.")
+                SpotBenefit(Icons.Outlined.PinDrop, "Pin your properties to the exact spot", "Drop the map pin on the right roof in seconds, so buyers and tenants can find the place.")
                 SpotBenefit(Icons.Outlined.Search, "Find homes right around you", "See what is for rent or sale near where you are standing.")
                 SpotBenefit(Icons.Outlined.NotificationsActive, "Your coordinates, one swipe away", "Copy or share your live position for inspections and directions, with or without network.")
             }

@@ -315,7 +315,7 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
                     if (!titleAuto) LsField(title, { title = it.take(140) }, "Title")
                     LsField(description, { description = it.take(6000) }, "Anything else to say? (optional)", singleLine = false, minLines = 4)
                     if (amenityList.isNotEmpty()) { Text("Features", fontWeight = FontWeight.SemiBold, color = Brand.Ink); FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { amenityList.forEach { a -> Pill(a, amenities.contains(a), { if (amenities.contains(a)) amenities.remove(a) else amenities.add(a) }) } } }
-                    if (teamCheck && photos.isNotEmpty()) Text(if (photos.all { Drafts.sourceOf(it) == "camera" }) "Every photo and video was taken with the camera here, so it goes live as soon as it is published." else "Some photos or videos come from the gallery, so our team gives the listing a quick check before it goes live.", color = Brand.Muted, fontSize = 12.5.sp)
+                    if (teamCheck && photos.isNotEmpty()) Text(if (photos.all { Drafts.sourceOf(it) == "camera" }) "Every photo and video was taken with the camera here, so it goes live as soon as it is published." else "Some photos or videos come from the gallery, so our team gives the property a quick check before it goes live.", color = Brand.Muted, fontSize = 12.5.sp)
                 }
                 "Listing type" -> {
                     Text("Saved on this phone as you go. Nothing needs a connection until you press Save and send.", color = Brand.Muted, fontSize = 13.sp)
@@ -386,7 +386,7 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
                     LsField(ownership, { ownership = it.take(400) }, "For example: Owned by me, Certificate of Occupancy", singleLine = false, minLines = 2)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Outlined.Lock, null, tint = Brand.Primary, modifier = Modifier.size(18.dp))
-                        Text("Documents are optional and private: only our verification team sees them. A listing gets the Verified badge after they are reviewed; it is not a legal guarantee.", color = Brand.Muted, fontSize = 12.5.sp)
+                        Text("Documents are optional and private: only our verification team sees them. A property gets the Verified badge after they are reviewed; it is not a legal guarantee.", color = Brand.Muted, fontSize = 12.5.sp)
                     }
                     Text("Document type", fontWeight = FontWeight.SemiBold, color = Brand.Ink)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -400,7 +400,7 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
                         }
                     }
                     if (docs.size < 5) OutlineButton("Add " + docType + " (photo or PDF)", { docPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp", "application/pdf")) }, Modifier.fillMaxWidth())
-                    Text("You can also add documents later from My Listings.", color = Brand.Muted, fontSize = 12.5.sp)
+                    Text("You can also add documents later from My Properties.", color = Brand.Muted, fontSize = 12.5.sp)
                 }
                 else -> {
                     Text("Check before you send", fontWeight = FontWeight.ExtraBold, color = Brand.Ink, fontSize = 17.sp)
@@ -415,11 +415,11 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
                     ).plus(if (market != "buy") listOf("Ownership documents" to (if (docs.isEmpty()) "none yet" else docs.size.toString() + " to send")) else emptyList()).forEach { (k, v) ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text(k, Modifier.weight(0.42f), color = Brand.Muted, fontSize = 13.5.sp); Text(v, Modifier.weight(0.58f), color = if (v == "missing") Brand.Danger else Brand.Ink, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold) }
                     }
-                    Text("Publish now uploads it and puts it live with the same checks as the website" + (if (market != "buy") " (confirm the map pin if you placed one)" else "") + ". With no connection it waits and publishes by itself when you are back online. A listing flagged by our checks is held for a quick team review.", color = Brand.Muted, fontSize = 12.5.sp)
+                    Text("Publish now uploads it and puts it live with the same checks as the website" + (if (market != "buy") " (confirm the map pin if you placed one)" else "") + ". With no connection it waits and publishes by itself when you are back online. A property flagged by our checks is held for a quick team review.", color = Brand.Muted, fontSize = 12.5.sp)
                     if (market != "buy" && photos.none { !Drafts.isVideo(it) }) Text("No photos yet. You can publish without them and add them later.", color = Brand.Muted, fontSize = 13.sp)
                     if (teamCheck && photos.isNotEmpty()) Text(if (photos.all { Drafts.sourceOf(it) == "camera" }) "⚡ Every photo and video was taken with the camera here, so it goes live as soon as it is published."
-                        else "Some photos or videos come from the gallery, so our team gives the listing a quick check before it goes live.", color = Brand.Muted, fontSize = 12.5.sp)
-                    if (market != "buy" && pinLat != null && !pinConfirmed) Text("Tick \"I confirm this pin is the exact property\" on the Location step, or the listing stays a draft.", color = Brand.Danger, fontSize = 13.sp)
+                        else "Some photos or videos come from the gallery, so our team gives the property a quick check before it goes live.", color = Brand.Muted, fontSize = 12.5.sp)
+                    if (market != "buy" && pinLat != null && !pinConfirmed) Text("Tick \"I confirm this pin is the exact property\" on the Location step, or the property stays a draft.", color = Brand.Danger, fontSize = 13.sp)
                 }
             }
             if (error.isNotEmpty()) Text(error, color = Brand.Danger, fontSize = 14.sp)

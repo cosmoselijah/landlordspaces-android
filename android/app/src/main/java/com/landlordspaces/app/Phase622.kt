@@ -143,7 +143,7 @@ fun DiscoverScreen(repo: Repo, onBack: () -> Unit, openListing: (Int) -> Unit, o
     fun load() { busy = true; scope.launch { online { repo.session.callSite("GET", "/api/discover") }.onSuccess { rails = it.optJSONArray("rails").objects(); error = "" }.onFailure { error = friendly(it) }; busy = false } }
     LaunchedEffect(Unit) { load() }
     ScreenTemplate("Smart Finder", onBack, busy, { load() }) {
-        Text("Homes picked for you, trending properties, new listings and trusted Listers.", color = Brand.Muted, fontSize = 13.sp)
+        Text("Homes picked for you, trending and new properties, and trusted Listers.", color = Brand.Muted, fontSize = 13.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(Triple(Icons.Outlined.AutoAwesome, "Ask in plain words", openAsk), Triple(Icons.Outlined.LocalShipping, "Relocation", openReloc)).forEach { (ic, t, go) ->
                 Row(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Brand.MintSoft).clickable(onClick = go).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -193,7 +193,7 @@ fun AskPlainWordsScreen(repo: Repo, q0: String, onBack: () -> Unit, openListing:
     }
     LaunchedEffect(Unit) { if (q0.isNotBlank()) run(q0) }
     ScreenTemplate("Ask in plain words", onBack) {
-        Text(if (d == null) "Describe the property you want in your own words. Landlordspaces searches real, available listings and explains each match." else "Add more, or remove a tag to widen the search.", color = Brand.Muted, fontSize = 13.sp)
+        Text(if (d == null) "Describe the property you want in your own words. Landlordspaces searches real, available properties and explains each match." else "Add more, or remove a tag to widen the search.", color = Brand.Muted, fontSize = 13.sp)
         OutlinedTextField(text, { text = it.take(400) }, Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text(if (d == null) "e.g. 2 bedroom flat in Lekki under ₦3m, with parking" else "e.g. furnished, near a school") },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { if (text.isNotBlank()) run(text.trim()) }))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -220,7 +220,7 @@ fun AskPlainWordsScreen(repo: Repo, q0: String, onBack: () -> Unit, openListing:
             r.str("empty").isNotEmpty() -> r.str("empty")
             res.isEmpty() -> "Nothing available matches that right now. Try removing a tag above, or widening your budget."
             r.optBoolean("overBudget") -> "Nothing is available within that budget. These are the closest, and each card shows how far above your budget it is."
-            relaxed.isNotEmpty() -> "No listing matched everything, so I set aside " + relaxed.joinToString(", ") + ". Each card shows exactly what it does match."
+            relaxed.isNotEmpty() -> "No property matched everything, so I set aside " + relaxed.joinToString(", ") + ". Each card shows exactly what it does match."
             else -> ""
         }
         if (msg.isNotEmpty()) Card621 { Text(msg, color = Brand.Ink, fontSize = 13.5.sp) }
@@ -274,7 +274,7 @@ fun ListingPerformanceScreen(repo: Repo, id: Int, onBack: () -> Unit, openBoost:
     var busy by remember { mutableStateOf(false) }
     fun load() { busy = true; scope.launch { online { repo.session.fresh("GET", "/listings/$id/performance?days=$days") }.onSuccess { d = it.optJSONObject("performance"); error = "" }.onFailure { error = friendly(it) }; busy = false } }
     LaunchedEffect(days) { load() }
-    ScreenTemplate("Listing performance", onBack, busy, { load() }) {
+    ScreenTemplate("Property performance", onBack, busy, { load() }) {
         val x = d
         if (x == null) { if (error.isNotEmpty()) StateLine(error, true) { load() } else StateLine("Loading…"); return@ScreenTemplate }
         Text(x.str("title"), fontWeight = FontWeight.Bold, color = Brand.Ink, maxLines = 2)
@@ -301,7 +301,7 @@ fun ListingPerformanceScreen(repo: Repo, id: Int, onBack: () -> Unit, openBoost:
         }
         x.optJSONArray("tips")?.let { a -> if (a.length() > 0) Card621 { Text("Suggestions", fontWeight = FontWeight.Bold, color = Brand.Ink); for (i in 0 until a.length()) Text("• " + a.optString(i), color = Brand.Ink, fontSize = 13.sp) } }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlineButton(if (x.optBoolean("featured")) "Featured · extend" else "Feature this listing", openBoost, Modifier.weight(1f))
+            OutlineButton(if (x.optBoolean("featured")) "Featured · extend" else "Feature this property", openBoost, Modifier.weight(1f))
             OutlineButton("Ownership documents", openDocs, Modifier.weight(1f))
         }
     }
@@ -327,7 +327,7 @@ fun BoostPromoteScreen(repo: Repo, id: Int, onBack: () -> Unit) {
         if (!waiting) return@LaunchedEffect
         val before = d?.str("featured_until") ?: ""
         repeat(40) { delay(3000); online { repo.session.fresh("GET", "/listings/$id/boost") }.onSuccess { r -> val b = r.optJSONObject("boost"); if (b != null && b.optBoolean("featured") && b.str("featured_until") != before) { d = b; msg = "Payment confirmed. Featured until " + b.str("featured_until").take(16) + "."; waiting = false; return@LaunchedEffect } } }
-        msg = "We are still waiting for the payment. The listing shows Featured as soon as it is confirmed."; waiting = false
+        msg = "We are still waiting for the payment. The property shows Featured as soon as it is confirmed."; waiting = false
     }
     val x = d
     val opt = x?.optJSONArray("options").objects().firstOrNull { it.optInt("days") == days }
@@ -341,7 +341,7 @@ fun BoostPromoteScreen(repo: Repo, id: Int, onBack: () -> Unit) {
         if (opt != null && x?.optBoolean("card_ok") == true) add("card" to "Card, bank or USSD · " + money2(amount, cur))
     }
     LaunchedEffect(ways.map { it.first }) { if (how !in ways.map { it.first }) how = ways.firstOrNull()?.first ?: "" }
-    ScreenTemplate("Feature this listing", onBack, sticky = if (x != null && x.optBoolean("published")) ({
+    ScreenTemplate("Feature this property", onBack, sticky = if (x != null && x.optBoolean("published")) ({
         PrimaryButton(if (waiting) "Waiting for the payment…" else if (busy) "Starting…" else if (how == "credit") "Use 1 credit for $days days" else "Pay " + money2(amount, cur), {
             busy = true; msg = ""
             scope.launch {
@@ -356,7 +356,7 @@ fun BoostPromoteScreen(repo: Repo, id: Int, onBack: () -> Unit) {
         Text(x.str("title"), fontWeight = FontWeight.Bold, color = Brand.Ink, maxLines = 2)
         Text(x.str("what"), color = Brand.Muted, fontSize = 13.sp)
         if (x.optBoolean("featured")) Card621 { Text("Featured until " + x.str("featured_until").take(16), color = Brand.PrimaryDark, fontWeight = FontWeight.Bold); Text("Featuring again adds the new days after this date.", color = Brand.Muted, fontSize = 12.5.sp) }
-        if (!x.optBoolean("published")) { StateLine("Only published listings can be featured. Publish it first."); return@ScreenTemplate }
+        if (!x.optBoolean("published")) { StateLine("Only published properties can be featured. Publish it first."); return@ScreenTemplate }
         Text("How long", fontWeight = FontWeight.Bold, color = Brand.Ink)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             x.optJSONArray("options").objects().forEach { o -> val on = o.optInt("days") == days
@@ -399,7 +399,7 @@ fun OwnershipDocsScreen(repo: Repo, id: Int, onBack: () -> Unit) {
                     .onSuccess { sent++ }.onFailure { msg = friendly(it) }
                 f.delete()
             }
-            if (sent > 0) msg = if (sent == 1) "Document received. Our team reviews it and updates the listing." else "$sent documents received. Our team reviews them and updates the listing."
+            if (sent > 0) msg = if (sent == 1) "Document received. Our team reviews it and updates the property." else "$sent documents received. Our team reviews them and updates the property."
             busy = false; load()
         }
     }
@@ -408,7 +408,7 @@ fun OwnershipDocsScreen(repo: Repo, id: Int, onBack: () -> Unit) {
         if (x == null) { if (error.isNotEmpty()) StateLine(error, true) { load() } else StateLine("Loading…"); return@ScreenTemplate }
         val st = x.str("status")
         Card621 {
-            Text(when (st) { "verified" -> "Verified listing"; "pending" -> "Documents under review"; "rejected" -> "Documents not accepted"; else -> "Not verified yet" }, fontWeight = FontWeight.Bold, color = if (st == "verified") Brand.Success else Brand.Ink)
+            Text(when (st) { "verified" -> "Verified property"; "pending" -> "Documents under review"; "rejected" -> "Documents not accepted"; else -> "Not verified yet" }, fontWeight = FontWeight.Bold, color = if (st == "verified") Brand.Success else Brand.Ink)
             Text("Documents are private: only our verification team sees them. Verification confirms the documents were reviewed; it is not a legal guarantee, so visitors should still inspect in person.", color = Brand.Muted, fontSize = 12.5.sp)
         }
         Text("Document type", fontWeight = FontWeight.Bold, color = Brand.Ink)

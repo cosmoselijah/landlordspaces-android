@@ -261,7 +261,7 @@ fun ListScreen(
         message = "Publishing…"
         scope.launch {
             online { repo.session.call("POST", "/listings/$id/publish", JSONObject()) }
-                .onSuccess { message = it.optString("message").ifBlank { "Your listing is live." }; loadServer() }
+                .onSuccess { message = it.optString("message").ifBlank { "Your property is live." }; loadServer() }
                 .onFailure { e -> message = friendly(e); if (e is ApiError && e.code == "pin") openWeb("Map pin", "app:loc:$id") else if (e is ApiError && e.code in setOf("photos", "details")) editProperty9(id, "") }
         }
     }
@@ -376,7 +376,7 @@ fun ListScreen(
                         Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(Brand.Deep, Brand.Primary))), contentAlignment = Alignment.Center) { Icon(androidx.compose.material.icons.Icons.Outlined.AutoStories, null, Modifier.size(26.dp), tint = Color.White) }
                         Column(Modifier.weight(1f)) {
                             Text("Catalogues", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Brand.Ink)
-                            Text("Pick listings and send clients one beautiful link or PDF.", fontSize = 12.5.sp, color = Brand.Ink.copy(alpha = 0.7f), lineHeight = 16.sp)
+                            Text("Pick properties and send clients one beautiful link or PDF.", fontSize = 12.5.sp, color = Brand.Ink.copy(alpha = 0.7f), lineHeight = 16.sp)
                         }
                         Surface(onClick = { openWeb("Showroom", "app:showroom:me") }, shape = RoundedCornerShape(18.dp), color = Brand.MintSoft) { Text("Showroom", color = Brand.PrimaryDark, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) }
                     }
@@ -458,7 +458,7 @@ fun ListScreen(
                         }
                         if (tab == "closed" && server.isNotEmpty() && reminder != null) item(key = "reminder") {
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Remind me now and then: \"If any past listing is available again, relist it in one tap.\"", Modifier.weight(1f).padding(end = 10.dp), fontSize = 13.sp, color = Brand.Ink)
+                                Text("Remind me now and then: \"If any past property is available again, relist it in one tap.\"", Modifier.weight(1f).padding(end = 10.dp), fontSize = 13.sp, color = Brand.Ink)
                                 androidx.compose.material3.Switch(reminder == true, { on -> reminder = on; scope.launch { online { repo.session.fresh("POST", "/my-properties/reminder", JSONObject().put("on", on)) }.onFailure { reminder = !on; message = friendly(it) } } })
                             }
                         }
@@ -703,8 +703,8 @@ private fun ServerCard(s: JSONObject, tab: String, onEdit: () -> Unit, openWeb: 
                 val url = "https://landlordspaces.com/property/$slug"
                 ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, s.optString("title") + "\n" + url), "Share property"))
             })
-            MenuItem({ Text("View performance") }, { openWeb("Listing performance", "app:perf:" + s.optInt("id")) }) // v3.27.0: per listing, native
-            MenuItem({ Text(if (s.optBoolean("featured")) "Featured · extend" else "Feature (boost)") }, { openWeb("Feature this listing", "app:boost:" + s.optInt("id")) })
+            MenuItem({ Text("View performance") }, { openWeb("Property performance", "app:perf:" + s.optInt("id")) }) // v3.27.0: per listing, native
+            MenuItem({ Text(if (s.optBoolean("featured")) "Featured · extend" else "Feature (boost)") }, { openWeb("Feature this property", "app:boost:" + s.optInt("id")) })
             MenuItem({ Text(if (s.optString("market") == "rent") "Mark as rented" else "Mark as sold") }, { change(if (s.optString("market") == "rent") "rented" else "sold", "Marked as " + (if (s.optString("market") == "rent") "rented." else "sold.")) })
             MenuItem({ Text("Pause") }, { change("paused", "Property paused. Relist it in one tap from Paused / Expired.") })
         }

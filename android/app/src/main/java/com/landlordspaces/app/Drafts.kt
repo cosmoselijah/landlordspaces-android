@@ -247,11 +247,11 @@ object Drafts {
                         pubNote = try {
                             val r = session.call("POST", "/listings/$sid/publish", JSONObject())
                             pubIs = r.optString("status"); slug = r.optString("slug")
-                            r.optString("message").ifBlank { "Your listing is live." }
+                            r.optString("message").ifBlank { "Your property is live." }
                         } catch (e: ApiError) {
                             if (e.status == 401 || e.status == 429 || e.status >= 500) throw e
                             pubIs = "no"
-                            "Your property is saved as a draft. " + (e.message ?: "Please check the listing.")
+                            "Your property is saved as a draft. " + (e.message ?: "Please check the property.")
                         }
                     }
                     update(c, id) { x ->

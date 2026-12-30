@@ -85,7 +85,7 @@ fun BusinessScreen(repo: Repo, onBack: () -> Unit, leads: (String) -> Unit, lead
                             board.forEach { b ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Face(b.str("avatar"), b.str("name"), 34.dp)
-                                    Column(Modifier.weight(1f)) { Text(b.str("name"), fontWeight = FontWeight.SemiBold, color = Brand.Ink, fontSize = 14.sp); Text("${b.optInt("leads")} leads · ${b.optInt("won")} won · ${b.optInt("listings")} listings", fontSize = 12.sp, color = Glass.Text2) }
+                                    Column(Modifier.weight(1f)) { Text(b.str("name"), fontWeight = FontWeight.SemiBold, color = Brand.Ink, fontSize = 14.sp); Text("${b.optInt("leads")} leads · ${b.optInt("won")} won · ${b.optInt("listings")} properties", fontSize = 12.sp, color = Glass.Text2) }
                                     Text(b.str("value_text"), fontWeight = FontWeight.Bold, color = Brand.PrimaryDark, fontSize = 13.sp)
                                 }
                             }

@@ -760,7 +760,7 @@ private fun ActivityStrip(msgs: Int, unread: Int, saved: Int, mine: Int, openMes
         Text("Your activity", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(Triple(Icons.Outlined.ChatBubbleOutline, "$msgs", "Unread messages") to openMessages, Triple(Icons.Outlined.Notifications, "$unread", "New alerts") to openNotifications,
-                Triple(Icons.Outlined.FavoriteBorder, "$saved", "Saved") to openSaved, Triple(Icons.Outlined.HomeWork, "$mine", "My listings") to openList).forEach { (t, go) ->
+                Triple(Icons.Outlined.FavoriteBorder, "$saved", "Saved") to openSaved, Triple(Icons.Outlined.HomeWork, "$mine", "My properties") to openList).forEach { (t, go) ->
                 Column(Modifier.weight(1f).glass(RoundedCornerShape(16.dp)).clickable(onClickLabel = t.third) { go() }.padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Icon(t.first, null, Modifier.size(20.dp), tint = Brand.Primary)
                     Text(t.second, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
@@ -780,7 +780,7 @@ private fun MarketSnapshot(m: JSONObject, all: () -> Unit, rent: () -> Unit, sal
             Text("Live count", color = Color(0xCCFFFFFF), fontSize = 11.5.sp)
         }
         Row(Modifier.fillMaxWidth()) {
-            listOf(Triple(n("live"), "Live listings", all), Triple(n("new_week"), "New this week", all), Triple(n("verified"), "Verified", all)).forEach { (v, l, go) ->
+            listOf(Triple(n("live"), "Live properties", all), Triple(n("new_week"), "New this week", all), Triple(n("verified"), "Verified", all)).forEach { (v, l, go) ->
                 Column(Modifier.weight(1f).clickable { go() }) { Text(v, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold); Text(l, color = Color(0xD9FFFFFF), fontSize = 12.sp) }
             }
         }
@@ -805,7 +805,7 @@ private fun AreasRail(areas: List<JSONObject>, open: (String) -> Unit) {
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0xD9000000))))
                     Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
                         Text(a.str("city"), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${a.optInt("listings")} listings", color = Color(0xD9FFFFFF), fontSize = 12.sp)
+                        Text("${a.optInt("listings")} properties", color = Color(0xD9FFFFFF), fontSize = 12.sp)
                     }
                 }
             }
@@ -826,7 +826,7 @@ private fun ListersRail(people: List<JSONObject>, open: (Int) -> Unit) {
                         if (p.optBoolean("verified")) Icon(Icons.Outlined.Verified, "Verified", Modifier.padding(start = 3.dp).size(15.dp), tint = Brand.Primary)
                     }
                     Text(p.str("type_label"), fontSize = 11.5.sp, color = Glass.Text2, maxLines = 1)
-                    Text("${p.optInt("listings")} listings", fontSize = 12.sp, color = Brand.Primary, fontWeight = FontWeight.SemiBold)
+                    Text("${p.optInt("listings")} properties", fontSize = 12.sp, color = Brand.Primary, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -935,7 +935,7 @@ private fun PeopleIn(repo: Repo, browse: Browse, place: PlaceInfo?, version: Int
                     Avatar(img(p.str("avatar")), p.str("name"), 52.dp)
                     Text(p.str("name"), fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(p.str("type_label") + (if (p.optBoolean("verified")) " · verified" else ""), fontSize = 11.5.sp, color = Glass.Text2, maxLines = 1)
-                    Text("${p.optInt("listings")} listings", fontSize = 12.sp, color = Brand.Primary, fontWeight = FontWeight.SemiBold)
+                    Text("${p.optInt("listings")} properties", fontSize = 12.sp, color = Brand.Primary, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

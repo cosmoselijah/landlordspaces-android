@@ -246,7 +246,7 @@ fun LinkGoneScreen(message: String, onBack: () -> Unit, home: () -> Unit, search
                 androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.LinkOff, null, Modifier.size(42.dp), tint = Brand.Primary)
             }
             Text(message.ifEmpty { "This page is no longer available." }, color = Brand.Ink, fontWeight = FontWeight.Bold, fontSize = 19.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            Text("The link may be old, or the listing may have been let, sold or removed by its owner.", color = Glass.Text2, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Text("The link may be old, or the property may have been let, sold or removed by its owner.", color = Glass.Text2, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
             PrimaryButton("Search similar properties", search)
             OutlinedButton(home, Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) { Text("Go to home") }
         }

@@ -171,7 +171,7 @@ fun SubmitReportScreen(repo: Repo, type: String, id: String, ref: String, onBack
         }
         OutlinedTextField(details, { details = it.take(2000) }, Modifier.fillMaxWidth(), minLines = 4, label = { Text(if (reason == "Something else") "Details (needed)" else "Details") },
             placeholder = { Text("What happened, when, and anything we should check") })
-        OutlinedTextField(order, { order = it.filter { c -> c.isLetterOrDigit() || c == '-' }.take(40) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Order or listing ID (optional)") })
+        OutlinedTextField(order, { order = it.filter { c -> c.isLetterOrDigit() || c == '-' }.take(40) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Order or property ID (optional)") })
         Card621 {
             Text("Evidence (optional)", fontWeight = FontWeight.Bold, color = Brand.Ink)
             Text("Up to 5 photos or PDFs, 12 MB each. Only our trust & safety team and you can see them.", color = Brand.Muted, fontSize = 12.5.sp)
@@ -228,11 +228,11 @@ fun MyReportsScreen(repo: Repo, onBack: () -> Unit, open: (String) -> Unit) {
     LaunchedEffect(Unit) { load() }
     ScreenTemplate("My Reports", onBack, busy, { load() }) {
         val l = rows
-        Text("Reports you made about listings, profiles, service jobs and orders. Each one moves Received → Under Review → Resolved.", color = Brand.Muted, fontSize = 13.sp)
+        Text("Reports you made about properties, profiles, service jobs and orders. Each one moves Received → Under Review → Resolved.", color = Brand.Muted, fontSize = 13.sp)
         when {
             l == null && error.isNotEmpty() -> StateLine(error, true) { load() }
             l == null -> StateLine("Loading…")
-            l.isEmpty() -> StateLine("No reports yet. If something looks wrong, use Report on the listing, profile, service job or order.")
+            l.isEmpty() -> StateLine("No reports yet. If something looks wrong, use Report on the property, profile, service job or order.")
             else -> l.forEach { o ->
                 val (bg, fg) = stageColors(o.optInt("step", 1)); val tg = o.optJSONObject("target")
                 Card621(Modifier.clickable { open(o.str("ticket")) }) {
@@ -273,7 +273,7 @@ fun ReportDetailScreen(repo: Repo, ticket: String, onBack: () -> Unit) {
         Card621 {
             Text(x.str("reason"), fontWeight = FontWeight.Bold, color = Brand.Ink)
             if (x.str("details").isNotEmpty()) Text(x.str("details"), color = Brand.Ink, fontSize = 14.sp)
-            if (x.str("order_ref").isNotEmpty()) Text("Order / listing ID: " + x.str("order_ref"), color = Brand.Muted, fontSize = 12.5.sp)
+            if (x.str("order_ref").isNotEmpty()) Text("Order / property ID: " + x.str("order_ref"), color = Brand.Muted, fontSize = 12.5.sp)
             Text((if (x.optBoolean("anonymous")) "Sent anonymously" else "Sent with your name (never shown to the person you reported)") + " · " + x.str("created_at").take(16), color = Brand.Muted, fontSize = 12.5.sp)
             val ev = x.optJSONArray("evidence").objects()
             if (ev.isNotEmpty()) Text("Evidence: " + ev.size + (if (ev.size == 1) " file" else " files") + " (private to you and our team)", color = Brand.Muted, fontSize = 12.5.sp)

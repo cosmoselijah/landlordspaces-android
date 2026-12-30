@@ -130,13 +130,13 @@ fun NotificationsScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String
                         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Routine updates · ${rou.size}" + (if (un > 0) " ($un unread)" else ""), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Brand.Ink)
-                                Text("Payments made, listings published, tips and news. They do not count on the bell.", color = Brand.Muted, fontSize = 12.sp)
+                                Text("Payments made, properties published, tips and news. They do not count on the bell.", color = Brand.Muted, fontSize = 12.sp)
                             }
                             Text(if (routineOpen) "Hide" else "Show", color = Brand.Primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
                 }
-                // v3.29.0: routine updates come as one digest per day ("Today · 6 updates: 3 payments, 2 listings…"), each opens to its notices
+                // v3.29.0: routine updates come as one digest per day ("Today · 6 updates: 3 payments, 2 properties…"), each opens to its notices
                 if (routineOpen || pri.isEmpty()) rou.groupBy { it.createdAt.take(10) }.forEach { (day, list) ->
                     item(key = "d:$day") {
                         val label = digestDay(day)

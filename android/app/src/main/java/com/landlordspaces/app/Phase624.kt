@@ -327,7 +327,7 @@ fun QuickEarnScreen(repo: Repo, onBack: () -> Unit) {
         Card621 {
             Text("What you earn", fontWeight = FontWeight.Bold, color = Brand.Ink)
             Text("• ₦" + r.optInt("join") + " when someone joins with your link", fontSize = 13.sp, color = Brand.Ink)
-            Text("• ₦" + r.optInt("listing") + " when their first listing goes live", fontSize = 13.sp, color = Brand.Ink)
+            Text("• ₦" + r.optInt("listing") + " when their first property goes live", fontSize = 13.sp, color = Brand.Ink)
             Text("• " + r.optInt("dealPct") + "% of the platform fee on their first " + r.optInt("dealMax") + " deals", fontSize = 13.sp, color = Brand.Ink)
             Text("Up to " + r.optInt("daily") + " introductions count per day.", fontSize = 12.sp, color = Brand.Muted)
         }
@@ -353,13 +353,13 @@ fun ClickBonusScreen(repo: Repo, onBack: () -> Unit, openListing: (Int) -> Unit)
     ScreenTemplate("Click bonuses", onBack, false, { load() }) {
         val x = d
         if (x == null) { if (error.isNotEmpty()) StateLine(error, true) { load() } else StateLine("Loading…"); return@ScreenTemplate }
-        Text(x.str("per_1000").let { "Earn " + x.str("currency") + " " + it + " for every " + x.optInt("block_size") + " real visits to your listings." }, color = Brand.Muted, fontSize = 13.sp)
+        Text(x.str("per_1000").let { "Earn " + x.str("currency") + " " + it + " for every " + x.optInt("block_size") + " real visits to your properties." }, color = Brand.Muted, fontSize = 13.sp)
         if (!x.optBoolean("programme_on")) StateLine("Click bonuses are paused for now. Clicks are not counted until the programme reopens.")
         else if (!x.optBoolean("active")) StateLine("Click bonuses are not switched on for your account. Our team turns them on for eligible Listers.")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Kpi(x.optInt("clicks").toString(), "counted clicks", Modifier.weight(1f)); Kpi(x.optInt("to_next").toString(), "to the next bonus", Modifier.weight(1f)) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Kpi(x.str("earned"), "earned", Modifier.weight(1f)); Kpi(x.str("paid"), "paid", Modifier.weight(1f)); Kpi(x.str("balance"), "to be paid", Modifier.weight(1f)) }
         val ls = x.optJSONArray("listings").objects()
-        if (ls.isNotEmpty()) { Text("Top listings", fontWeight = FontWeight.ExtraBold, color = Brand.Ink); ls.forEach { p -> Row(Modifier.fillMaxWidth().clickable { openListing(p.optInt("id")) }.padding(vertical = 4.dp)) { Text(p.str("title"), Modifier.weight(1f), fontSize = 13.5.sp, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(p.optInt("clicks").toString() + " clicks", fontSize = 13.sp, color = Brand.Muted) } } }
+        if (ls.isNotEmpty()) { Text("Top properties", fontWeight = FontWeight.ExtraBold, color = Brand.Ink); ls.forEach { p -> Row(Modifier.fillMaxWidth().clickable { openListing(p.optInt("id")) }.padding(vertical = 4.dp)) { Text(p.str("title"), Modifier.weight(1f), fontSize = 13.5.sp, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(p.optInt("clicks").toString() + " clicks", fontSize = 13.sp, color = Brand.Muted) } } }
         val pays = x.optJSONArray("payouts").objects()
         if (pays.isNotEmpty()) { Text("Paid", fontWeight = FontWeight.ExtraBold, color = Brand.Ink); pays.forEach { p -> Text(p.str("at").take(10) + " · " + p.str("amount") + (if (p.str("note").isNotEmpty()) " · " + p.str("note") else ""), fontSize = 13.sp, color = Brand.Ink) } }
     }

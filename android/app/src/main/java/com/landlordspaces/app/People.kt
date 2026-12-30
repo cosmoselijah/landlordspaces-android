@@ -73,7 +73,7 @@ fun PersonScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -> 
                         if (x.str("badge").isNotEmpty()) Text(x.str("badge"), fontSize = 12.5.sp, color = Brand.Primary, fontWeight = FontWeight.SemiBold)
                         val st = x.optJSONObject("stats")
                         if (st != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            listOf(st.optInt("active") to "Live listings", st.optInt("verified_listings") to "Verified", st.optInt("closed") to "Let or sold").forEach { (n, l) ->
+                            listOf(st.optInt("active") to "Live properties", st.optInt("verified_listings") to "Verified", st.optInt("closed") to "Let or sold").forEach { (n, l) ->
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("$n", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Brand.Ink); Text(l, fontSize = 11.5.sp, color = Glass.Text2) }
                             }
                         }
@@ -99,8 +99,8 @@ fun PersonScreen(repo: Repo, id: Int, onBack: () -> Unit, openListing: (Int) -> 
                         if ((x.optJSONObject("stats")?.optInt("active") ?: rows.size) > 0) Button(openShowroom, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Brand.Deep), shape = RoundedCornerShape(22.dp)) { Icon(Icons.Outlined.AutoStories, null, Modifier.size(18.dp)); Text("  Browse as a catalogue", fontWeight = FontWeight.Bold) } // v3.18.0
                     }
                 }
-                item { GlassSectionHead("Listings (${rows.size})") }
-                if (rows.isEmpty()) item { Text("No live listings right now.", color = Glass.Text2, fontSize = 13.sp) }
+                item { GlassSectionHead("Properties (${rows.size})") }
+                if (rows.isEmpty()) item { Text("No live properties right now.", color = Glass.Text2, fontSize = 13.sp) }
                 items(rows, key = { it.id }) { l -> RowCard(l, { openListing(l.id) }, { toggle(l) }) }
                 // v3.27.0: a quiet report link at the bottom
                 item { Text("Report this profile", color = Glass.Text2, fontSize = 12.5.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,

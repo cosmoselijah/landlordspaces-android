@@ -80,7 +80,7 @@ class LocalStore private constructor(c: Context) : SQLiteOpenHelper(c.applicatio
 
         /** What the Storage and data page calls each kind of saved data. */
         val KINDS = linkedMapOf("messages" to "Messages", "properties" to "Properties and search", "saved" to "Saved properties",
-            "notifications" to "Notifications", "account" to "Your account and listings", "other" to "Other")
+            "notifications" to "Notifications", "account" to "Your account and properties", "other" to "Other")
         fun kindOf(k: String): String {
             val p = k.removePrefix("g:")
             return when {

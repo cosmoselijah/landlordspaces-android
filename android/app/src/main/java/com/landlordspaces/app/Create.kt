@@ -247,7 +247,7 @@ fun PrefsScreen(repo: Repo, onBack: () -> Unit) {
                     Text(d.str("note"), fontSize = 12.sp, color = Brand.Muted)
                     HorizontalDivider(color = Brand.Line)
                     row(Icons.Outlined.Translate, "Language", langs.firstOrNull { it.first == d.str("language") }?.second ?: "Automatic (from your country)") { picking = "language" }
-                    row(Icons.Outlined.CurrencyExchange, "Display currency", d.str("currency").ifEmpty { "Each listing's own currency" }) { picking = "currency" }
+                    row(Icons.Outlined.CurrencyExchange, "Display currency", d.str("currency").ifEmpty { "Each property's own currency" }) { picking = "currency" }
                     if (saving) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Brand.Primary)
                     if (notice.isNotEmpty()) Text(notice, color = Brand.PrimaryDark, fontSize = 13.sp)
                 }
@@ -256,13 +256,13 @@ fun PrefsScreen(repo: Repo, onBack: () -> Unit) {
                 GlassPanel(Modifier.fillMaxWidth()) {
                     Text("How these work", fontWeight = FontWeight.Bold, color = Glass.Text)
                     Text("Language changes the website and the website pages opened in the app. The app's own screens are in English for now.", color = Glass.Text2, fontSize = 13.sp)
-                    Text("With a display currency, prices show an approximate amount in that currency next to the real price, from the exchange rates the website stores. You always pay in the listing's own currency.", color = Glass.Text2, fontSize = 13.sp)
+                    Text("With a display currency, prices show an approximate amount in that currency next to the real price, from the exchange rates the website stores. You always pay in the property's own currency.", color = Glass.Text2, fontSize = 13.sp)
                 }
             }
         }
     }
     if (d != null && picking == "language") PickDialog("Language", listOf("" to "Automatic (from your country)") + langs, d.str("language"), { picking = ""; save("language", it) }) { picking = "" }
-    if (d != null && picking == "currency") PickDialog("Display currency", listOf("" to "Each listing's own currency") + curs, d.str("currency"), { picking = ""; save("currency", it) }) { picking = "" }
+    if (d != null && picking == "currency") PickDialog("Display currency", listOf("" to "Each property's own currency") + curs, d.str("currency"), { picking = ""; save("currency", it) }) { picking = "" }
 }
 
 /** Display currency kept on the phone, with the website's stored exchange rates, for "≈" amounts beside real prices. */

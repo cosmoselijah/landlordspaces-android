@@ -289,7 +289,7 @@ fun PinSection(session: Session, lat: Double?, lng: Double?, address: String, pr
             Icon(Icons.Outlined.PinDrop, null, tint = if (lat != null) Brand.Primary else Brand.Warn)
             Column(Modifier.weight(1f)) {
                 Text(if (lat != null && lng != null) coord(lat) + ", " + coord(lng) else "No pin yet", fontWeight = FontWeight.Bold, color = Brand.Ink, fontSize = 14.sp)
-                Text(if (lat != null) "Tap to move it" else "Listings with an exact pin rank higher and can be verified. Best placed while standing at the property.", fontSize = 12.sp, color = Brand.Muted)
+                Text(if (lat != null) "Tap to move it" else "Properties with an exact pin rank higher and can be verified. Best placed while standing at the property.", fontSize = 12.sp, color = Brand.Muted)
             }
             Icon(Icons.Outlined.ChevronRight, null, tint = Brand.Muted)
         }
@@ -321,8 +321,8 @@ fun MyLocationsGlass(repo: Repo, onBack: () -> Unit, open: (Int) -> Unit) {
             if (data == null && error.isEmpty()) item { Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Glass.Mint) } }
             if (error.isNotEmpty()) item { GlassPanel(Modifier.fillMaxWidth()) { Text(error, color = Glass.Text); PrimaryButton("Try again", { load() }) } }
             val needs = data?.optInt("needs_pin") ?: 0
-            if (needs > 0) item { SolidPanel(Modifier.fillMaxWidth(), 12.dp) { Text("$needs " + (if (needs == 1) "listing has" else "listings have") + " no map pin. Open each one and place it, ideally while standing at the property.", color = Brand.Warn, fontSize = 13.sp) } }
-            if (data != null && rows.isEmpty()) item { GlassPanel(Modifier.fillMaxWidth()) { Text("You have no listings yet.", color = Glass.Text) } }
+            if (needs > 0) item { SolidPanel(Modifier.fillMaxWidth(), 12.dp) { Text("$needs " + (if (needs == 1) "property has" else "properties have") + " no map pin. Open each one and place it, ideally while standing at the property.", color = Brand.Warn, fontSize = 13.sp) } }
+            if (data != null && rows.isEmpty()) item { GlassPanel(Modifier.fillMaxWidth()) { Text("You have no properties yet.", color = Glass.Text) } }
             items(rows, key = { it.optInt("id") }) { x ->
                 Row(Modifier.fillMaxWidth().solid(RoundedCornerShape(14.dp)).clickable { open(x.optInt("id")) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(if (x.optBoolean("has_pin")) Icons.Outlined.PinDrop else Icons.Outlined.WrongLocation, null, tint = if (x.optBoolean("has_pin")) Brand.Primary else Brand.Warn)

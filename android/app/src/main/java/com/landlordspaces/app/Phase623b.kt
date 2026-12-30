@@ -518,7 +518,7 @@ fun AgencyHubScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) ->
                 Avatar(m.str("avatar"), m.str("name"), 40.dp)
                 Column(Modifier.weight(1f)) {
                     Text(m.str("name"), fontWeight = FontWeight.Bold, color = Brand.Ink, maxLines = 1)
-                    Text(m.str("role").replaceFirstChar { it.uppercase() } + (if (m.str("title").isNotEmpty()) " · " + m.str("title") else "") + " · " + m.optInt("listings") + " live listings", color = Brand.Muted, fontSize = 12.5.sp)
+                    Text(m.str("role").replaceFirstChar { it.uppercase() } + (if (m.str("title").isNotEmpty()) " · " + m.str("title") else "") + " · " + m.optInt("listings") + " live properties", color = Brand.Muted, fontSize = 12.5.sp)
                 }
                 if (x.optBoolean("can_manage") && m.str("role") != "owner") TextButton({ removing = m }, enabled = !busy) { Text("Remove", color = Brand.Danger) }
             }
@@ -537,5 +537,5 @@ fun AgencyHubScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) ->
         } }, confirmButton = { TextButton({ act("/agency/team", JSONObject().put("email", email).put("title", title).put("team_role", role)) }, enabled = email.contains("@") && !busy) { Text("Add", fontWeight = FontWeight.Bold) } },
             dismissButton = { TextButton({ adding = false }) { Text("Cancel") } })
     }
-    removing?.let { m -> GlassAction("Remove " + m.str("name") + "?", "Their open leads go back to the company. Listings stay with the person who owns them.", "Remove", { removing = null; act("/agency/team/" + m.optInt("id") + "/remove") }, { removing = null }, danger = true, cancel = "Keep") }
+    removing?.let { m -> GlassAction("Remove " + m.str("name") + "?", "Their open leads go back to the company. Properties stay with the person who owns them.", "Remove", { removing = null; act("/agency/team/" + m.optInt("id") + "/remove") }, { removing = null }, danger = true, cancel = "Keep") }
 }

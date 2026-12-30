@@ -83,7 +83,7 @@ fun boardOf(d: Draft, publish: Boolean, online: Boolean): Board673 {
             val (s, t) = Up673.sizes(d)
             val stage = if (d.serverId == 0) 0 else if (d.note.startsWith("Publishing")) 3 else if (done < d.photos.size) 1 else 2
             Board673(Up673.percent(d), stage, if (publish) "Publishing your property" else "Saving your property",
-                when (stage) { 0 -> "Saving the details…"; 1 -> "Uploading ${mb(s)} of ${mb(t)}"; 2 -> "Checking the listing…"; else -> "Publishing…" }, files, publish, "")
+                when (stage) { 0 -> "Saving the details…"; 1 -> "Uploading ${mb(s)} of ${mb(t)}"; 2 -> "Checking the property…"; else -> "Publishing…" }, files, publish, "")
         }
     }
 }
@@ -109,7 +109,7 @@ fun PublishBoard(b: Board673, onStop: () -> Unit, onContinue: () -> Unit, onFix:
             Text(b.text, fontSize = 15.sp, lineHeight = 22.sp, color = Brand.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
             if (!good) {
                 Spacer(Modifier.height(22.dp))
-                val rows = listOf("Save the details", "Upload photos and videos", if (b.publish) "Check the listing" else "Finish") + (if (b.publish) listOf("Publish") else emptyList())
+                val rows = listOf("Save the details", "Upload photos and videos", if (b.publish) "Check the property" else "Finish") + (if (b.publish) listOf("Publish") else emptyList())
                 rows.forEachIndexed { i, t ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (i < b.stage) Box(Modifier.size(24.dp).clip(CircleShape).background(Brand.Primary), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(16.dp)) }

@@ -174,7 +174,7 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Head("Featured Properties", "View more", pad) { open("/search", "Properties") }
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = side), horizontalArrangement = Arrangement.spacedBy(8.dp)) { feat.forEachIndexed { i, t -> Pill(t.str("label"), i == featured, { featured = i }) } }
-                        if (rows.isEmpty()) Text("No " + f.str("label").lowercase() + " listings in your country yet.", fontSize = 14.sp, color = Brand.Muted, modifier = pad)
+                        if (rows.isEmpty()) Text("No " + f.str("label").lowercase() + " properties in your country yet.", fontSize = 14.sp, color = Brand.Muted, modifier = pad)
                         else Rail(rows, cards, side, openListing, ::save) { if (featured == 0 && h.optBoolean("reloc")) RelocCard(open) }
                     }
                 }
@@ -219,7 +219,7 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
                                 Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Brand.Bg).clickable { open("person:" + a.optInt("id"), a.str("name")) }.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Avatar(img(a.str("avatar")), a.str("name"), 58.dp)
                                     Row(verticalAlignment = Alignment.CenterVertically) { Text(a.str("name"), fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false)); if (a.optBoolean("verified")) Icon(Icons.Filled.Verified, "Verified", Modifier.padding(start = 4.dp).size(14.dp), tint = Brand.Primary) }
-                                    Text(a.str("type").replaceFirstChar { it.uppercase() } + " · " + a.optInt("listings") + (if (a.optInt("listings") == 1) " listing" else " listings"), fontSize = 12.sp, color = Brand.Muted)
+                                    Text(a.str("type").replaceFirstChar { it.uppercase() } + " · " + a.optInt("listings") + (if (a.optInt("listings") == 1) " property" else " properties"), fontSize = 12.sp, color = Brand.Muted)
                                     if (a.optInt("reviews") > 0) Text("★ " + a.optDouble("rating") + " (" + a.optInt("reviews") + ")", fontSize = 12.sp, color = Color(0xFF92400E))
                                 }
                             }
@@ -246,7 +246,7 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
                         LazyRow(contentPadding = PaddingValues(horizontal = side), horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(places) { l ->
                             Column(Modifier.width(130.dp).clip(RoundedCornerShape(14.dp)).clickable { open("/search?city=" + android.net.Uri.encode(l.str("name")), l.str("name")) }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Box(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(14.dp)).background(Brand.MintSoft)) { if (l.str("image").isNotEmpty()) AsyncImage(img(l.str("image")), l.str("name"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                                Text(l.str("name"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Brand.Ink); Text(l.optInt("listings").toString() + (if (l.optInt("listings") == 1) " listing" else " listings"), fontSize = 12.sp, color = Brand.Muted)
+                                Text(l.str("name"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Brand.Ink); Text(l.optInt("listings").toString() + (if (l.optInt("listings") == 1) " property" else " properties"), fontSize = 12.sp, color = Brand.Muted)
                             } } }
                         if (places.any { it.str("credit").isNotEmpty() }) Text("City photos from Wikimedia Commons · Photo credits", fontSize = 11.5.sp, color = Brand.Muted, modifier = pad.clickable { open("/photo-credits", "Photo credits") })
                     }
@@ -323,7 +323,7 @@ private fun Rail(rows: List<JSONObject>, tick: Int, side: androidx.compose.ui.un
 private fun RelocCard(open: (String, String) -> Unit) {
     Column(Modifier.width(210.dp).heightIn(min = 200.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF063B34), Color(0xFF0F766E)))).clickable { open("/relocate", "Relocation") }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Outlined.LocalShipping, null, Modifier.size(30.dp), tint = HGold); Text("Relocation service", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-        Text("We match homes in your area, prepare the one you choose and move you in.", fontSize = 13.sp, lineHeight = 18.sp, color = Color(0xFFBFF0E2)); Text("Start here", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = HGold)
+        Text("We match homes in Port Harcourt, Lagos and Abuja, prepare the one you choose and move you in.", fontSize = 13.sp, lineHeight = 18.sp, color = Color(0xFFBFF0E2)); Text("Start here", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = HGold)
     }
 }
 
