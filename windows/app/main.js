@@ -1,14 +1,14 @@
 'use strict';
 const { app, BrowserWindow, Menu, Tray, Notification, dialog, ipcMain, nativeImage, screen, session, shell } = require('electron');
 const fs = require('fs'), path = require('path');
-const rules = require('./rules'), social = require('./social'), update = require('./update'), locate = require('./locate');
+const rules = require('./rules'), social = require('./social'), update = require('./update'), locate = require('./locate'), store = require('./store');
 
 const ORIGIN = (!app.isPackaged && process.env.LS_ORIGIN) || 'https://landlordspaces.com';
-const R = rules.make(ORIGIN), ID = 'com.landlordspaces.desktop', SMOKE = process.env.LS_SMOKE || '';
+const R = rules.make(ORIGIN), ID = 'com.landlordspaces.desktop', SMOKE = process.env.LS_SMOKE || (process.argv.find(a => a.startsWith('--ls-smoke=')) || '').slice(11);
 const asset = f => path.join(__dirname, 'assets', f);
 let win = null, splash = null, tray = null, quitting = false, retry = null, wanted = ORIGIN + '/';
 
-app.setAppUserModelId(ID);
+if (!store.on) app.setAppUserModelId(ID); // the Store gives its copy a name of its own
 if (SMOKE) app.setPath('userData', path.join(SMOKE, 'profile'));
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 app.on('second-instance', () => show());
@@ -147,13 +147,13 @@ function trayMenu() {
     { label: 'Marketplace', click: () => { show(); home(); } }, { label: 'My dashboard', click: () => { show(); go(ORIGIN + '/account/dashboard'); } },
     { label: 'Messages', click: () => { show(); go(ORIGIN + '/messages'); } }, { type: 'separator' },
     { label: 'Keep running when I close the window', type: 'checkbox', checked: S.background !== false, click: i => save({ background: i.checked }) },
-    { label: 'Open when Windows starts', type: 'checkbox', checked: login, click: i => app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--hidden'] }) },
+    ...(store.on ? [] : [{ label: 'Open when Windows starts', type: 'checkbox', checked: login, click: i => app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--hidden'] }) }]),
     ...perm('media', 'Allow camera and microphone'), { label: 'Allow location', type: 'checkbox', checked: S.allow_geolocation === true, click: i => { setLocation(i.checked); if (i.checked) where.get(0).then(r => { if (r.off) switchedOff(); }); } }, { type: 'separator' },
     { label: 'Check for updates', click: () => { show(); checkUpdate(true); } }, { label: 'Version ' + app.getVersion(), enabled: false }, { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]));
 }
-const checkUpdate = manual => win && update.check({ origin: ORIGIN, win, manual, beforeQuit: () => { quitting = true; } });
+const checkUpdate = manual => win && (store.on ? (manual ? store.openUpdates() : null) : update.check({ origin: ORIGIN, win, manual, beforeQuit: () => { quitting = true; } }));
 function appMenu() {
   const nav = f => () => { const w = BrowserWindow.getFocusedWindow(); if (w) f(w.webContents); };
   Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -167,6 +167,7 @@ app.on('before-quit', () => { quitting = true; social.stop(); });
 app.whenReady().then(() => {
   try { S = JSON.parse(fs.readFileSync(SF(), 'utf8')) || {}; } catch (e) { S = {}; }
   const ses = session.fromPartition('persist:landlordspaces'); ses.setUserAgent(app.userAgentFallback); permissions(ses);
+  if (store.on) ses.on('will-download', (e, item) => { if (/^Landlordspaces?-Setup.*\.exe$/i.test(item.getFilename())) { e.preventDefault(); store.openUpdates(); } }); // the Store copy is updated by the Store only
   appMenu();
   if (!process.argv.includes('--hidden')) { splash = new BrowserWindow({ width: 420, height: 300, frame: false, resizable: false, skipTaskbar: true, backgroundColor: '#04211d', icon: asset('icon.png'), webPreferences: { sandbox: true } }); splash.loadFile(path.join(__dirname, 'splash.html')).catch(() => {}); }
   createWindow();

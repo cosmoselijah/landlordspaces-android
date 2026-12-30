@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     defaults:
       run:
         working-directory: windows
@@ -71,6 +71,51 @@ jobs:
       - name: File details
         shell: pwsh
         run: Get-FileHash dist\Landlordspaces-Setup.exe | Format-List; (Get-Item dist\Landlordspaces-Setup.exe).Length; (Get-Item dist\Landlordspaces-Setup.exe).VersionInfo | Format-List FileVersion,ProductVersion,ProductName
+      - name: Build the Microsoft Store package
+        run: npm run store
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Install a signed test copy of the Store package, open it on the live site, then remove it
+        shell: pwsh
+        run: |
+          $pk = Get-ChildItem dist\Landlordspaces-Store*.appx | Select-Object -First 1; if (-not $pk) { throw 'No Store package was made' }
+          $t = "$env:RUNNER_TEMP\storetest"; New-Item -ItemType Directory -Force $t, "$t\x" | Out-Null; Copy-Item $pk "$t\test.appx"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory("$t\test.appx", "$t\x")
+          [xml]$m = Get-Content "$t\x\AppxManifest.xml"; $m.OuterXml
+          if ($m.Package.Identity.Version -notlike '*.0') { throw 'The version must end in .0' }
+          # only this test copy is signed, with a certificate that lives on this machine; Microsoft signs the real one
+          $c = New-SelfSignedCertificate -Type Custom -Subject $m.Package.Identity.Publisher -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3','2.5.29.19={text}')
+          Export-Certificate -Cert $c -FilePath "$t\c.cer" | Out-Null; Import-Certificate -FilePath "$t\c.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null; Import-Certificate -FilePath "$t\c.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          $st = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Where-Object FullName -like '*\x64\*' | Sort-Object FullName | Select-Object -Last 1
+          & $st.FullName sign /fd SHA256 /sha1 $c.Thumbprint "$t\test.appx"; if ($LASTEXITCODE) { throw 'The test copy could not be signed' }
+          powershell -NoProfile -Command "Add-AppxPackage -Path '$t\test.appx' -ErrorAction Stop"; if ($LASTEXITCODE) { throw 'The package could not be installed' }
+          $fam = powershell -NoProfile -Command "(Get-AppxPackage -Name '$($m.Package.Identity.Name)').PackageFamilyName"; "Installed: $fam"
+          Add-Type -TypeDefinition @'
+          using System; using System.Runtime.InteropServices;
+          [ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IAam { int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string id, [MarshalAs(UnmanagedType.LPWStr)] string args, int options, out uint pid); }
+          [ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")] class Aam {}
+          public static class Open { public static uint App(string id, string args) { uint p; int h = ((IAam)new Aam()).ActivateApplication(id, args, 0, out p); return p; } }
+          '@
+          $app = [Open]::App("$fam!Landlordspaces", "--ls-smoke=$t"); "Process $app"
+          for ($i = 0; $i -lt 120 -and -not (Test-Path "$t\result.json"); $i++) { Start-Sleep 2 }
+          if (-not (Test-Path "$t\result.json")) { throw 'The Store copy did not finish its check' }; Start-Sleep 2
+          $j = Get-Content "$t\result.json" -Raw; $j; $r = $j | ConvertFrom-Json
+          if ($r.error -or -not $r.store -or -not $r.bridge -or $r.node -ne 'undefined' -or $r.url -notlike 'https://landlordspaces.com/*') { throw 'The Store copy did not open the site correctly' }
+          powershell -NoProfile -Command "Get-AppxPackage -Name '$($m.Package.Identity.Name)' | Remove-AppxPackage"
+          "Removed cleanly: $(-not (powershell -NoProfile -Command "Get-AppxPackage -Name '$($m.Package.Identity.Name)'"))"
+      - name: Microsoft's own certification check (for information)
+        shell: pwsh
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          $k = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"; if (-not (Test-Path $k)) { 'The kit is not on this machine'; exit 0 }
+          & $k reset | Out-Null; & $k test -appxpackagepath "$env:RUNNER_TEMP\storetest\test.appx" -reportoutputpath "$env:RUNNER_TEMP\storetest\report.xml" | Out-Null
+          if (Test-Path "$env:RUNNER_TEMP\storetest\report.xml") { [xml]$x = Get-Content "$env:RUNNER_TEMP\storetest\report.xml"; "Overall: $($x.REPORT.OVERALL_RESULT)"; $x.SelectNodes('//TEST') | ForEach-Object { "$($_.RESULT.InnerText)  $($_.NAME)  $(($_.MESSAGES.MESSAGE.TEXT) -join ' | ')" } }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: landlordspaces-windows-store
+          path: windows/dist/Landlordspaces-Store*.appx
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: landlordspaces-windows

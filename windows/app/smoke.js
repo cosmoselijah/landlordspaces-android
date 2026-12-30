@@ -2,7 +2,7 @@
 // Used only by the build machine: opens the real site in the packaged app, records what happened and closes.
 const fs = require('fs'), path = require('path');
 exports.run = async ({ win, app, dir, R, ORIGIN, update, setLocation, locate }) => {
-  const wait = ms => new Promise(r => setTimeout(r, ms)), out = { version: app.getVersion() };
+  const wait = ms => new Promise(r => setTimeout(r, ms)), out = { version: app.getVersion(), store: require('./store').on };
   try {
     for (let i = 0; i < 40 && (win.webContents.isLoading() || !R.ours(win.webContents.getURL())); i++) await wait(1000);
     await wait(4000);
