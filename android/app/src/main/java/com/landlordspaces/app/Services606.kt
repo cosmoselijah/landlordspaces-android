@@ -464,7 +464,7 @@ fun ServiceOrderScreen(repo: Repo, ref: String, onBack: () -> Unit, navigate: (D
                         o.optJSONArray("steps").objects().forEach { s -> val st = s.str("state")
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(when (st) { "done" -> Brand.Primary; "now" -> Amber; "bad" -> Brand.Danger; else -> Brand.Line }))
-                                Text(s.str("label"), fontSize = 9.5.sp, lineHeight = 11.sp, fontWeight = if (st == "now" || st == "bad") FontWeight.Bold else FontWeight.Normal, color = if (st == "off") Glass.Text2 else Glass.Text)
+                                Text(s.str("label"), fontSize = 10.5.sp, lineHeight = 12.sp, fontWeight = if (st == "now" || st == "bad") FontWeight.Bold else FontWeight.Normal, color = if (st == "off") Glass.Text2 else Glass.Text)
                             } }
                     }
                 }
@@ -510,7 +510,7 @@ fun ServiceOrderScreen(repo: Repo, ref: String, onBack: () -> Unit, navigate: (D
                         if (can.optBoolean("again")) Button({ act("again", JSONObject().put("mode", "express")) }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = AmberInk)) { Icon(Icons.Outlined.Bolt, null); Spacer(Modifier.width(6.dp)); Text("Try Express again", fontWeight = FontWeight.Bold) }
                         if (ph == "released" && who == "client" && !rated) SolidPanel(Modifier.fillMaxWidth()) {
                             Text("Rate your professional", fontWeight = FontWeight.Bold, color = Glass.Text)
-                            Row { (1..5).forEach { n -> Icon(if (n <= stars) Icons.Outlined.Star else Icons.Outlined.StarBorder, "$n stars", Modifier.size(34.dp).clickable { stars = n }, tint = Color(0xFFA16207)) } }
+                            Row { (1..5).forEach { n -> Icon(if (n <= stars) Icons.Outlined.Star else Icons.Outlined.StarBorder, "$n stars", Modifier.size(44.dp).clickable { stars = n }.padding(6.dp), tint = Color(0xFFA16207)) } }
                             PrimaryButton("Send rating", { act("rate", JSONObject().put("stars", stars), "Thank you for rating."); rated = true }, Modifier.fillMaxWidth())
                         }
                     }

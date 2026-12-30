@@ -531,7 +531,7 @@ private fun HomeHeader(msgs: Int, unread: Int, avatar: String, name: String, ope
             LsLogo(42.dp)
             Column {
                 LsWordmark(19.sp, Brand.Ink)
-                Text("Find, list, rent and buy property you can trust.", fontSize = 9.5.sp, lineHeight = 12.sp, color = Glass.Text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("Find, list, rent and buy property you can trust.", fontSize = 11.sp, lineHeight = 14.sp, color = Glass.Text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         HeaderIcon(Icons.Outlined.AutoAwesome, "Ask Max", 0, false) { Nav621.open(AiRoute) }

@@ -225,7 +225,7 @@ private fun CityCard(name: String, cover: String, count: Int, onClick: () -> Uni
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000)))))
             Column(Modifier.align(Alignment.BottomStart).padding(8.dp)) {
                 Text(name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
-                if (count > 0) Text("$count ${if (count == 1) "Property" else "Properties"}", color = Color.White.copy(alpha = 0.9f), fontSize = 9.sp, maxLines = 1)
+                if (count > 0) Text("$count ${if (count == 1) "Property" else "Properties"}", color = Color.White.copy(alpha = 0.9f), fontSize = 10.5.sp, maxLines = 1)
             }
         }
     }
@@ -308,11 +308,11 @@ fun HomeScreen(
         // ---- A. header ----
         GreenHeader {
             Row(Modifier.padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Menu, "Menu", Modifier.clickable { openWorkspace() }.padding(6.dp).size(24.dp), tint = Color.White)
+                Icon(Icons.Filled.Menu, "Menu", Modifier.clickable { openWorkspace() }.padding(12.dp).size(24.dp), tint = Color.White)
                 LsLogo(38.dp, onDark = true)
                 Column(Modifier.padding(start = 8.dp).weight(1f)) {
                     LsWordmark(17.sp, Color.White)
-                    Text("WORLD SMARTEST REAL ESTATE MARKETPLACE", color = Color.White.copy(alpha = 0.85f), fontSize = 7.sp, lineHeight = 9.sp, maxLines = 2, letterSpacing = 0.2.sp)
+                    Text("WORLD SMARTEST REAL ESTATE MARKETPLACE", color = Color.White.copy(alpha = 0.85f), fontSize = 9.sp, lineHeight = 11.sp, maxLines = 2, letterSpacing = 0.2.sp)
                 }
                 Surface(onClick = openAi, shape = RoundedCornerShape(18.dp), color = Color.Transparent, border = BorderStroke(1.5.dp, Brand.Gold)) {
                     Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -367,7 +367,7 @@ fun HomeScreen(
                                             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { openBrowse("", "", search) }),
                                             decorationBox = { inner -> if (search.isEmpty()) Text("Search location, property, agent or developer…", color = Brand.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); inner() },
                                         )
-                                        Icon(Icons.Outlined.Tune, "Filters", Modifier.clickable { openBrowse("", "", search) }.padding(6.dp).size(24.dp), tint = Brand.Ink)
+                                        Icon(Icons.Outlined.Tune, "Filters", Modifier.clickable { openBrowse("", "", search) }.padding(12.dp).size(24.dp), tint = Brand.Ink)
                                         Surface(onClick = { openWeb("Map", "/search?view=map") }, modifier = Modifier.padding(start = 4.dp).height(44.dp), shape = RoundedCornerShape(22.dp), color = Brand.Primary) {
                                             Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Icon(Icons.Filled.LocationOn, null, Modifier.size(18.dp), tint = Color.White)

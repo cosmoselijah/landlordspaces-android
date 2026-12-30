@@ -287,11 +287,11 @@ fun ListScreen(
             Box(Modifier.fillMaxWidth().statusBarsPadding()) {
                 Column(Modifier.padding(bottom = 14.dp)) {
                     Row(Modifier.padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Menu, "Menu", Modifier.clickable { openMenu() }.padding(6.dp).size(24.dp), tint = Brand.Ink)
+                        Icon(Icons.Filled.Menu, "Menu", Modifier.clickable { openMenu() }.padding(12.dp).size(24.dp), tint = Brand.Ink)
                         LsLogo(40.dp)
                         Column(Modifier.padding(start = 8.dp).weight(1f)) {
                             LsWordmark(17.sp, Brand.Ink)
-                            Text("My Workspace · Properties", color = Brand.Muted, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("My Workspace · Properties", color = Brand.Muted, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Surface(onClick = openAi, shape = RoundedCornerShape(20.dp), color = Color.Transparent, border = BorderStroke(1.5.dp, Brand.Gold), modifier = Modifier.height(40.dp)) {
                             Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
