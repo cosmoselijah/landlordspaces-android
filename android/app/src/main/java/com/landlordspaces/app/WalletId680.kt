@@ -67,10 +67,19 @@ data object IdCompanyRoute : Screen
 internal fun WalletIdCard(rule: JSONObject?) {
     if (rule?.optBoolean("need") != true) return
     val wait = rule.optBoolean("waiting")
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFFFFFBEB)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (wait) "We are checking your BVN" else "Activate your wallet with your BVN", color = Color(0xFF78350F), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        Text("Your wallet opens as soon as your BVN is confirmed. Your money is safe and can still come in.", color = Color(0xFF92400E), fontSize = 13.5.sp, lineHeight = 19.sp)
-        PrimaryButton(if (wait) "See the status" else "Activate my wallet", { Nav621.open(WalletIdRoute) }, Modifier.fillMaxWidth())
+    Card621(Modifier) { // v3.36.0: what the wallet is for and what to do, in steps
+        Column(Modifier.fillMaxWidth().padding(4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(if (wait) "Wallet review in progress" else "Activate your wallet", color = Brand.Ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })
+            Text(if (wait) "We are reviewing your details. You do not need to do anything now. We will notify you when your wallet is ready." else "Use it to add money, pay safely, save for rent and withdraw to your bank.", color = Brand.Muted, fontSize = 14.5.sp, lineHeight = 21.sp)
+            if (!wait) listOf("Confirm your first and last name", "Enter your 11-digit BVN", "Start using your wallet").forEachIndexed { i, t ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(28.dp).clip(CircleShape).background(Brand.MintSoft), contentAlignment = Alignment.Center) { Text("${i + 1}", color = Brand.Primary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold) }
+                    Text(t, color = Brand.Ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                }
+            }
+            PrimaryButton(if (wait) "See the status" else "Activate my wallet", { Nav621.open(WalletIdRoute) }, Modifier.fillMaxWidth())
+            Text(if (wait) "You can still receive money while we complete it." else "Any money you already have here is safe. You can use it after activation.", color = Brand.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        }
     }
 }
 
@@ -189,7 +198,7 @@ private fun One85(repo: Repo, onBack: () -> Unit, kyc: Boolean, d0: JSONObject?)
                     else if (open) PrimaryButton("Open my wallet", { Nav621.open(WalletRoute) }, Modifier.fillMaxWidth()) else Text("Your wallet is on hold. Please contact support.", color = Brand.Muted, fontSize = 13.5.sp)
                     return@Column
                 }
-                Text((if (kyc) "Use your National Identification Number to complete your KYC profile." else "Confirm your bank identity to unlock wallet access.") + (if (!kyc && v.str("balance").isNotEmpty()) " You have ${v.str("balance")} waiting in your wallet." else ""), color = Brand.Muted, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
+                Text((if (kyc) "Use your National Identification Number to complete your KYC profile." else "Confirm your bank identity to unlock wallet access.") + (if (!kyc && v.str("balance").isNotEmpty()) " Your balance of ${v.str("balance")} will be available after activation." else ""), color = Brand.Muted, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
                 if (s != "not_started" && s.isNotEmpty()) { val look = toneOf(v.str("tone"), Brand.MintSoft to Brand.PrimaryDark); Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(look.first).padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) { Text(v.str("label"), color = look.second, fontWeight = FontWeight.Bold, fontSize = 14.5.sp); Text(if (s == "pending") "Your check is running. Pull down to refresh in a minute." else v.str("why"), color = look.second, fontSize = 13.5.sp, lineHeight = 19.sp) } }
                 if (!d.optBoolean("available") || !d.optBoolean("nigeria")) { Note85(Icons.Outlined.Info, if (d.optBoolean("nigeria")) "Instant checks are not available right now. Please try again later." else "The $n is a Nigerian number, so your country does not need it."); return@Column }
                 val replace = v.optBoolean("can_replace"); if (!v.optBoolean("can_start") && !replace) return@Column
