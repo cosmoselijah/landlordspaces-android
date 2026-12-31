@@ -17,8 +17,8 @@ android {
         applicationId = "com.landlordspaces.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 117
-        versionName = "3.39.0"
+        versionCode = 118
+        versionName = "3.39.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Google Navigation SDK key: from the MAPS_API_KEY repository secret at build time, never stored in the code.
         val mapsKey = System.getenv("MAPS_API_KEY") ?: ""
@@ -63,7 +63,8 @@ android {
     lint { checkReleaseBuilds = false; abortOnError = false }
     // Design check pictures (test only, never in the app): Robolectric renders the screens on the build machine.
     testOptions { unitTests { isIncludeAndroidResources = true; all { it.systemProperty("roborazzi.test.record", "true"); it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2"); it.maxHeapSize = "3g"; it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } } } }
-    packaging { resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES") }
+    packaging { jniLibs.useLegacyPackaging = true // v3.39.1: the map engine is packed small in the download; phones unpack it when they install
+        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES") }
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }

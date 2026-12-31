@@ -365,6 +365,9 @@ class Session(context: Context) {
         }
     }
 
+    /** v3.39.1: a question that anyone may ask (a route to a property): a visitor is not sent to the sign-in page for it. */
+    fun ask(path: String, body: JSONObject): JSONObject = if (refresh == null) Api.request("POST", path, body, null) else live(false, "POST", path, body)
+
     /** Reads are remembered on the phone; with no connection the saved copy is shown instead. */
     private fun withCopy(read: Boolean, key: String, fetch: () -> JSONObject): JSONObject {
         if (!read) return fetch()

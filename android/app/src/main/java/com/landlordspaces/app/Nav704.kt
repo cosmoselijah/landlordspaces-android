@@ -55,7 +55,7 @@ import org.json.JSONObject
 data object NavNowRoute : Screen
 
 class Net704(val get: (String) -> JSONObject, val post: (String, JSONObject) -> JSONObject, val site: (String) -> JSONObject, val keep: (String, String) -> Unit, val read: (String) -> String?) {
-    constructor(repo: Repo) : this({ repo.session.fresh("GET", it) }, { p, b -> repo.session.fresh("POST", p, b) }, { repo.session.callSite("GET", it) }, { k, v -> repo.session.cachePut(k, v) }, { repo.session.cacheGet(it) })
+    constructor(repo: Repo) : this({ repo.session.fresh("GET", it) }, { p, b -> repo.session.ask(p, b) }, { repo.session.callSite("GET", it) }, { k, v -> repo.session.cachePut(k, v) }, { repo.session.cacheGet(it) })
 }
 
 /** Where the journey ends, as the website allows it for this person. */
