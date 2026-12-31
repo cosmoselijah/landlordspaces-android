@@ -99,10 +99,21 @@ object Near703 {
     /** Points on the ground at [m] metres around a place. */
     fun ring(lat: Double, lng: Double, m: Double, n: Int = 72): List<Pair<Double, Double>> { val a = m / 111320.0; val b = a / cos(Math.toRadians(lat)).coerceAtLeast(0.05); return (0..n).map { val t = 2 * Math.PI * it / n; Pair(lat + a * cos(t), lng + b * kotlin.math.sin(t)) } }
 
+    // the map's own flat projection, so the page can say exactly where the middle must be
+    private fun mx(lng: Double) = (lng + 180) / 360
+    private fun my(lat: Double) = Math.toRadians(lat.coerceIn(-85.0, 85.0)).let { (1 - kotlin.math.ln(kotlin.math.tan(it) + 1 / cos(it)) / Math.PI) / 2 }
+    private fun world(zoom: Double, density: Float) = 512.0 * density * Math.pow(2.0, zoom)
+    /** Latitude, longitude and zoom that put these points inside the free part of a [w] by [h] map; [pad] is what covers its left, top, right and bottom. */
+    fun aim(p: List<Pair<Double, Double>>, w: Int, h: Int, pad: IntArray, density: Float, most: Double): DoubleArray {
+        val x0 = p.minOf { mx(it.second) }; val x1 = p.maxOf { mx(it.second) }; val y0 = p.minOf { my(it.first) }; val y1 = p.maxOf { my(it.first) }; val fw = (w - pad[0] - pad[2]).coerceAtLeast(w / 5); val fh = (h - pad[1] - pad[3]).coerceAtLeast(h / 6)
+        val z = (Math.log(minOf(fw / (x1 - x0).coerceAtLeast(1e-9), fh / (y1 - y0).coerceAtLeast(1e-9)) / (512.0 * density)) / Math.log(2.0)).coerceIn(8.5, most); val k = world(z, density)
+        val cx = (x0 + x1) / 2 - (pad[0] + fw / 2.0 - w / 2.0) / k; val cy = (y0 + y1) / 2 - (pad[1] + fh / 2.0 - h / 2.0) / k
+        return doubleArrayOf(Math.toDegrees(kotlin.math.atan(kotlin.math.sinh(Math.PI * (1 - 2 * cy)))), cx * 360 - 180, z)
+    }
+    fun project(p: List<Pair<Double, Double>>, aim: DoubleArray, w: Int, h: Int, density: Float): FloatArray { val k = world(aim[2], density); val cx = mx(aim[1]); val cy = my(aim[0]); return FloatArray(p.size * 2) { i -> val q = p[i / 2]; if (i % 2 == 0) ((mx(q.second) - cx) * k + w / 2.0).toFloat() else ((my(q.first) - cy) * k + h / 2.0).toFloat() } }
+
     fun geo(features: List<JSONObject>) = JSONObject().put("type", "FeatureCollection").put("features", JSONArray(features)).toString()
     fun lineOf(p: List<Pair<Double, Double>>, props: JSONObject = JSONObject()) = JSONObject().put("type", "Feature").put("properties", props).put("geometry", JSONObject().put("type", "LineString").put("coordinates", JSONArray(p.map { JSONArray(listOf(it.second, it.first)) })))
-    fun areaOf(p: List<Pair<Double, Double>>) = JSONObject().put("type", "Feature").put("properties", JSONObject()).put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray(listOf(JSONArray(p.map { JSONArray(listOf(it.second, it.first)) })))))
-    fun pointOf(lat: Double, lng: Double, props: JSONObject = JSONObject()) = JSONObject().put("type", "Feature").put("properties", props).put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray(listOf(lng, lat))))
 
     /** The streets and satellite pictures the website uses, as a map style. */
     fun style(map: JSONObject, sat: Boolean): String {

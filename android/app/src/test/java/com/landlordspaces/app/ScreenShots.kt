@@ -535,7 +535,7 @@ class ScreenShots {
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s703Full() = big703("s703_full") { it.sheet = 2 }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s703Wide10() = big703("s703_10km", "near703_10km.json", 10000)
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s703Place() = big703("s703_place") { it.open("health"); it.pick("n2368"); it.sheet = 2 }
-    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s703Compare() = big703("s703_compare") { it.compare("n2368"); it.compare("n2300"); it.view = "cmp" }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s703Compare() = big703("s703_two") { it.compare("n2368"); it.compare("n2300"); it.view = "cmp" }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s703Hidden() = big703("s703_hidden", "near703_hidden.json")
     @Test @Config(sdk = [34], qualifiers = "w360dp-h740dp-xhdpi") fun s703Big() = big703("s703_big", font = 1.4f)
     @Test @Config(sdk = [34], qualifiers = "w800dp-h1280dp-hdpi") fun s703Tablet() = big703("s703_tablet") { it.open("school") }
@@ -554,6 +554,8 @@ class ScreenShots {
         for (i in g.indices) for (j in 0 until i) if (!g[i].alone && !g[j].alone) check(Math.hypot((g[i].x - g[j].x).toDouble(), (g[i].y - g[j].y).toDouble()) >= 46) { "two groups touch" }
         check(Near703.dist(340, false) == "340 m" && Near703.dist(1350, false) == "1.4 km" && Near703.dist(12, false) == "10 m" && Near703.dist(1609, true) == "1.0 mi" && Near703.dist(100, true) == "330 ft" && Near703.mins(311) == "5 min" && Near703.mins(3900) == "1 h 5 min") { Near703.dist(1350, false) + Near703.dist(1609, true) + Near703.dist(100, true) }
         val l = Near703.unpack("_p~iF~ps|U_ulLnnqC_mqNvxq`@"); check(l.size == 3 && l[0] == Pair(38.5, -120.2) && l[2] == Pair(43.252, -126.453)) { l }; check(Near703.day("2026-12-31") == "31 Dec 2026"); check(near703("near703_hidden.json").area)
+        // the circle always stands in the free part of the map, whatever covers its sides
+        for ((w, h, f) in listOf(Triple(1080, 2000, intArrayOf(220, 180, 180, 980)), Triple(2560, 1400, intArrayOf(220, 180, 180, 80)), Triple(720, 1100, intArrayOf(168, 140, 140, 560)))) for (r in Near703.RADII) { val rg = Near703.ring(a.home!!.lat, a.home!!.lng, r.toDouble()); val q = Near703.project(rg, Near703.aim(rg, w, h, f, 2.6f, 17.5), w, h, 2.6f); for (i in rg.indices) check(q[i * 2] in f[0] - 1f..w - f[2] + 1f && q[i * 2 + 1] in f[1] - 1f..h - f[3] + 1f) { "$w $h $r ${q[i * 2]} ${q[i * 2 + 1]}" } }
         val st = org.json.JSONObject(Near703.style(a.map!!, true)); check(st.getJSONArray("layers").length() == 3 && st.getJSONObject("sources").getJSONObject("road").getJSONArray("tiles").getString(0).startsWith("https://"))
     }
     /** Reading the answer: waits while the website reads the map, keeps the last answer without a connection, and steps aside on a website that does not have the map yet. */
