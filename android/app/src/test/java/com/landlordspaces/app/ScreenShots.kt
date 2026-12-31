@@ -478,6 +478,7 @@ class ScreenShots {
     @Test @Config(sdk = [34], qualifiers = "w412dp-h1500dp-xhdpi") fun s702Tools() = shell("s702_tools") { r -> r.session.cachePut("shell702", res("shell702_landlord.json")); AllTools702Screen(r, {}, { _, _ -> }, "rent") }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h900dp-xhdpi") fun s702Roles() { rule.setContent { LsTheme { androidx.compose.foundation.layout.Column(Modifier.background(androidx.compose.ui.graphics.Color.White).padding(androidx.compose.ui.unit.Dp(16f))) { Roles702(org.json.JSONObject(res("shell702_agent.json")).optJSONArray("roles").objects(), false, "", { _, _ -> }) {} } } }; settle(800); rule.onRoot().captureRoboImage("build/shots/s702_roles.png") }
     /** The real shell, as a visitor: every tab is tapped, the bar stays the same, Explore opens the results and the arrow leads back; private places ask for sign-in. */
+    private fun texts702() = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("all") { true }).fetchSemanticsNodes().mapNotNull { n -> val t = n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString("/") { it.text }; val l = n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label; if (t == null && l == null) null else (t ?: "") + (if (l != null) "[" + l + "]" else "") }.joinToString(" ; ").take(1800)
     private fun clickLabel702(t: String) = androidx.compose.ui.test.SemanticsMatcher("click label " + t) { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == t }
     private fun walk(name: String) {
         val c = ApplicationProvider.getApplicationContext<android.content.Context>(); Guest.forget(); val asked = mutableListOf<String>(); val s = Session(c)
@@ -487,7 +488,7 @@ class ScreenShots {
         fun bar() { for (t in TABS702) check(rule.onAllNodes(androidx.compose.ui.test.hasText(t.label)).fetchSemanticsNodes().isNotEmpty()) { "tab missing: " + t.label } }
         settle(3000); bar(); tap("Explore"); bar(); check(rule.onAllNodes(androidx.compose.ui.test.hasText("People and services")).fetchSemanticsNodes().isNotEmpty()) { "Explore did not open" }
         rule.onRoot().captureRoboImage("build/shots/$name.png")
-        tap("Search"); check(rule.onAllNodes(androidx.compose.ui.test.hasText("People and services")).fetchSemanticsNodes().isEmpty()) { "search results did not open" }; bar()
+        tap("Search"); settle(1500); check(rule.onAllNodes(androidx.compose.ui.test.hasText("People and services")).fetchSemanticsNodes().isEmpty()) { "search results did not open; on the screen: " + texts702() }; bar()
         tap("Explore"); check(rule.onAllNodes(androidx.compose.ui.test.hasText("People and services")).fetchSemanticsNodes().isNotEmpty()) { "Explore did not come back" }
         tap("Saved"); check(asked.size == 1) { "Saved should ask a visitor to sign in" }; tap("Profile"); check(asked.size == 2) { "Profile should ask a visitor to sign in" }
         tap("Home"); bar(); tap(if (name.endsWith("tablet")) "Workspace" else "My Workspace"); check(asked.size == 3) { "My Workspace should ask a visitor to sign in" }; Guest.forget()
@@ -498,7 +499,7 @@ class ScreenShots {
     @Test @Config(sdk = [34], qualifiers = "w412dp-h1100dp-xhdpi") fun s702Open() = shell("s702_open") { r -> androidx.compose.foundation.layout.Column(Modifier.background(Brand.Bg).padding(androidx.compose.ui.unit.Dp(16f))) { Sections702(org.json.JSONObject(res("shell702_landlord.json")), "properties", {}) { _, _ -> } } }
     /** My Workspace as a member (no server): the page keeps its place while tabs change, and every single tool opens a screen and comes back. */
     @Test @Config(sdk = [34], qualifiers = "w412dp-h5200dp-mdpi") fun s702Tour() {
-        val c = ApplicationProvider.getApplicationContext<android.content.Context>(); Guest.forget(); val s = Session(c); val d = org.json.JSONObject(res("shell702_landlord.json")); s.cachePut("shell702", d.toString()); SpotKeep.offerDone(c)
+        val c = ApplicationProvider.getApplicationContext<android.content.Context>(); Guest.forget(); val s = Session(c); val d = org.json.JSONObject(res("shell702_landlord.json")); s.cachePut("shell702", d.toString()); SpotKeep.offerDone(c); runCatching { androidx.work.WorkManager.initialize(c, androidx.work.Configuration.Builder().build()) }
         var backs: androidx.activity.OnBackPressedDispatcher? = null
         rule.mainClock.autoAdvance = false
         rule.setContent { LsTheme { backs = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher; MainShell(s, androidx.compose.runtime.mutableStateOf<String?>(null)) {} } }
