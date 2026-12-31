@@ -17,13 +17,13 @@ import org.json.JSONObject
 
 class Pt704(val lat: Double, val lng: Double)
 class Fix704(val lat: Double, val lng: Double, val acc: Double, val speed: Double?, val heading: Double?, val t: Long)
-class Step704(val turn: String, val exit: Int, val road: String, val at: Double, val m: Int, val s: Double, val text: String, val leftSide: Boolean)
+class Step704(val turn: String, val exit: Int, val road: String, val at: Double, val m: Int, val s: Double, val text: String, val leftSide: Boolean, val names: List<Pair<Double, String>> = emptyList())
 class Slow704(val a: Int, val b: Int, val jam: Boolean)
 
 class Path704(val raw: JSONObject) {
     val seconds = raw.optDouble("seconds", 0.0); val meters = raw.optDouble("meters", 0.0); val gap = raw.optInt("gap"); val best = raw.optBoolean("best")
     val line = Line704(Core704.decode(raw.optString("poly")))
-    val steps = list(raw.optJSONArray("steps")) { Step704(it.optString("turn"), it.optInt("exit"), it.optString("road"), it.optDouble("at", 0.0), it.optInt("m"), it.optDouble("s", 0.0), it.optString("text"), it.optString("side") == "left") }
+    val steps = list(raw.optJSONArray("steps")) { Step704(it.optString("turn"), it.optInt("exit"), it.optString("road"), it.optDouble("at", 0.0), it.optInt("m"), it.optDouble("s", 0.0), it.optString("text"), it.optString("side") == "left", it.optJSONArray("names")?.let { n -> (0 until n.length()).mapNotNull { k -> n.optJSONArray(k) }.map { x -> Pair(x.optDouble(0, 0.0), x.optString(1)) } } ?: emptyList()) }
     val tags = words(raw.optJSONArray("tags")); val roads = words(raw.optJSONArray("roads")); val warnings = words(raw.optJSONArray("warnings"))
     val delay: Int? = if (raw.isNull("delay")) null else raw.optInt("delay")
     val slow = list(raw.optJSONArray("traffic")) { Slow704(it.optInt("a"), it.optInt("b"), it.optString("sp") == "TRAFFIC_JAM").takeIf { x -> it.optString("sp") != "NORMAL" && it.optString("sp") != "" && x.b > x.a } }.filterNotNull()
@@ -140,7 +140,7 @@ class Engine704(route: Path704, mode: String, var words: JSONObject, val miles: 
     fun state(say: String? = null, off: Boolean = false, weak: Boolean = false, used: Boolean = false): Now704 {
         val st = steps[idx]; val cur = steps.getOrNull(idx - 1) ?: st; val left = max(0.0, line.length - at); var sec = 0.0; for (i in idx until steps.size) sec += steps[i].s; val part = st.at - cur.at; if (cur !== st && part > 0) sec += cur.s * max(0.0, min(1.0, (st.at - at) / part))
         val tot = steps.sumOf { it.s }; val ratio = if (tot > 0 && seconds > 0) seconds / tot else 1.0; val len = if (line.length > 0) line.length else 1.0; val sn = snapAt; val f = last
-        return Now704(idx, max(0.0, st.at - at), st, steps.getOrNull(idx + 1), cur.road, if (arrived) 0.0 else left * (route.meters / len), if (arrived) 0.0 else if (tot > 0) sec * ratio else seconds * left / len, at, sn, sn?.lat ?: f?.lat, sn?.lng ?: f?.lng, sn?.dir ?: f?.heading?.takeIf { it >= 0 }, f?.acc, say, off, arrived, weak, used)
+        return Now704(idx, max(0.0, st.at - at), st, steps.getOrNull(idx + 1), cur.names.lastOrNull { it.first <= at }?.second ?: cur.road, if (arrived) 0.0 else left * (route.meters / len), if (arrived) 0.0 else if (tot > 0) sec * ratio else seconds * left / len, at, sn, sn?.lat ?: f?.lat, sn?.lng ?: f?.lng, sn?.dir ?: f?.heading?.takeIf { it >= 0 }, f?.acc, say, off, arrived, weak, used)
     }
     /** The sentence for "say it again" and after a new route; the same stage is then not said a second time by itself. */
     fun now(): String { val st = steps[idx]; val d = st.at - at; if (!arrived) said += (if (d <= s.now) listOf("${idx}n", "${idx}c", "${idx}e") else if (d <= s.close * 1.5) listOf("${idx}c", "${idx}e") else if (s.early > 0 && d <= s.early * 1.3) listOf("${idx}e") else listOf("${idx}g")); return if (arrived) words.optString("arrive") else if (d > s.now) words.optString("in").replace("{d}", Core704.spoken(d, words, miles)).replace("{t}", Core704.low(st.text)) else st.text }

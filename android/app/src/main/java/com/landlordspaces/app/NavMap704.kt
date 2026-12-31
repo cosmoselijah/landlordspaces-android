@@ -195,7 +195,7 @@ internal class Map704 {
     fun see(lat: Double, lng: Double) { follow = false; aim(listOf(Pair(lat, lng)), most = 17.0) }
 
     /** A new position arrived: from here the arrow glides on. */
-    fun next(n: Now704) { val lat = n.lat ?: return; val lng = n.lng ?: return; line = Trip704.engine?.line; val d = n.dir ?: shown?.dir ?: 0.0; goal = Shown(if (n.snap != null) n.at else null, lat, lng, d); was = shown ?: goal; goalAt = SystemClock.uptimeMillis() }
+    fun next(n: Now704) { val lat = n.lat ?: return; val lng = n.lng ?: return; val l = Trip704.engine?.line; if (l !== line) shown = shown?.let { Shown(null, it.lat, it.lng, it.dir) }; line = l; val d = n.dir ?: shown?.dir ?: 0.0; goal = Shown(if (n.snap != null) n.at else null, lat, lng, d); was = shown ?: goal; goalAt = SystemClock.uptimeMillis() }
     fun forget() { shown = null; was = null; goal = null }
     /** One picture. The arrow and the map move in the same step, so the arrow stands still on the glass while the streets pass. */
     fun step(calm: Boolean) {
