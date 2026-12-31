@@ -142,7 +142,7 @@ class Engine704(route: Path704, mode: String, var words: JSONObject, val miles: 
         val tot = steps.sumOf { it.s }; val ratio = if (tot > 0 && seconds > 0) seconds / tot else 1.0; val len = if (line.length > 0) line.length else 1.0; val sn = snapAt; val f = last
         return Now704(idx, max(0.0, st.at - at), st, steps.getOrNull(idx + 1), cur.road, if (arrived) 0.0 else left * (route.meters / len), if (arrived) 0.0 else if (tot > 0) sec * ratio else seconds * left / len, at, sn, sn?.lat ?: f?.lat, sn?.lng ?: f?.lng, sn?.dir ?: f?.heading?.takeIf { it >= 0 }, f?.acc, say, off, arrived, weak, used)
     }
-    /** The sentence for "say it again". */
-    fun now(): String { val st = steps[idx]; val d = st.at - at; return if (arrived) words.optString("arrive") else if (d > s.now) words.optString("in").replace("{d}", Core704.spoken(d, words, miles)).replace("{t}", Core704.low(st.text)) else st.text }
+    /** The sentence for "say it again" and after a new route; the same stage is then not said a second time by itself. */
+    fun now(): String { val st = steps[idx]; val d = st.at - at; if (!arrived) said += (if (d <= s.now) listOf("${idx}n", "${idx}c", "${idx}e") else if (d <= s.close * 1.5) listOf("${idx}c", "${idx}e") else if (s.early > 0 && d <= s.early * 1.3) listOf("${idx}e") else listOf("${idx}g")); return if (arrived) words.optString("arrive") else if (d > s.now) words.optString("in").replace("{d}", Core704.spoken(d, words, miles)).replace("{t}", Core704.low(st.text)) else st.text }
     fun begin(name: String): String = words.optString("begin").replace("{p}", name).replace("{d}", steps.firstOrNull()?.text ?: "")
 }
