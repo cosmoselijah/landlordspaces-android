@@ -384,7 +384,7 @@ fun SavedGlass(repo: Repo, wide: Boolean, openListing: (Int) -> Unit, openSearch
 
 // ================================================================ Messages
 @Composable
-fun MessagesGlass(repo: Repo, wide: Boolean, openChat: (Int) -> Unit) {
+fun MessagesGlass(repo: Repo, wide: Boolean, titled: Boolean = true, openChat: (Int) -> Unit) {
     StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     var rows by remember { mutableStateOf(repo.conversationsCopy()) }
@@ -396,7 +396,7 @@ fun MessagesGlass(repo: Repo, wide: Boolean, openChat: (Int) -> Unit) {
     val shown = if (unreadOnly) rows.filter { it.unread > 0 } else rows
     Box(Modifier.fillMaxSize().glassBackground()) {
         RefreshBox(loading, { load() }) { LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = navSpace()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { GlassTitle("Messages", "Property enquiries, tenants and support") }
+            if (titled) item { GlassTitle("Messages", "Property enquiries, tenants and support") }
             item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { GChip("All", !unreadOnly) { unreadOnly = false }; GChip("Unread", unreadOnly) { unreadOnly = true } } }
             if (loading) item { Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Glass.Mint) } }
             if (error.isNotEmpty()) item { GlassMessage("Messages did not load", error, "Try again") { load() } }

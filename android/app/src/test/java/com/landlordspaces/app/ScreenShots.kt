@@ -8,7 +8,9 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -454,4 +456,43 @@ class ScreenShots {
     @Test @Config(sdk = [34], qualifiers = "w412dp-h460dp-xhdpi") fun walletIdCard() = pf679("wallet_id_card") { _, _ -> WalletIdCard(org.json.JSONObject("""{"need":true}""")) }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h340dp-xhdpi") fun walletIdCard2() = pf679("wallet_id_card2") { _, _ -> WalletIdCard(org.json.JSONObject("""{"need":true,"waiting":true}""")) }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h560dp-xhdpi") fun appOutdated() = pf679("app_outdated") { _, _ -> AppUpdateCard(AppUpdate.Info(110, "3.34.0", "https://example.com/a.apk", 18_000_000, "", listOf("Your BVN activates your wallet"), false, "This version of the app is outdated. Some new features and account upgrades are missing until you update."), "idle", false) }
+
+    // v3.37.0: one bottom bar, Marketplace and My Workspace, Explore, All tools and the role sheet
+    private fun shell(name: String, big: Boolean = false, tab: String = "home", body: @androidx.compose.runtime.Composable (Repo) -> Unit) {
+        val r = repo(); r.session.cachePut("home649", res("home649.json")); if (big) org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { Scaffold(bottomBar = { GlassNavBar(TABS702, tab, emptyMap()) {} }) { p -> androidx.compose.runtime.CompositionLocalProvider(LocalNavPad provides p.calculateBottomPadding()) { body(r) } } } }
+        settle(4000); rule.onRoot().captureRoboImage("build/shots/$name.png")
+    }
+    private fun ws702(name: String, who: String, big: Boolean = false) = shell(name, big) { r -> r.session.cachePut("shell702", res("shell702_$who.json"))
+        androidx.compose.foundation.layout.Column(Modifier.background(androidx.compose.ui.graphics.Color.White)) { Header702(false, "Example Member", "", 4, 12, {}, {}, {}, {}) {}; Switch702(Env.WORK, {}, Modifier.padding(androidx.compose.ui.unit.Dp(12f))); Workspace702(r, false, { _, _ -> }) {} } }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s702Phone() = ws702("s702_phone", "landlord")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1500dp-xhdpi") fun s702Landlord() = ws702("s702_landlord", "landlord")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1600dp-xhdpi") fun s702Agent() = ws702("s702_agent", "agent")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1400dp-xhdpi") fun s702Pro() = ws702("s702_pro", "pro")
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h1700dp-xhdpi") fun s702Big() = ws702("s702_big", "tenant", true)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s702Home() = shell("s702_home") { r -> androidx.compose.foundation.layout.Column(Modifier.background(androidx.compose.ui.graphics.Color.White)) { Header702(true, "", "", 0, 0, {}, {}, {}, {}) {}; Switch702(Env.MARKET, {}, Modifier.padding(androidx.compose.ui.unit.Dp(12f))); HomeFull(r, false, { _, _ -> }, {}, {}, null, {}, bare = true) } }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1900dp-xhdpi") fun s702Explore() = shell("s702_explore", tab = "explore") { Explore702(false, { _, _ -> }, {}) {} }
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h900dp-xhdpi") fun s702ExploreBig() = shell("s702_explore_big", true, "explore") { Explore702(false, { _, _ -> }, {}) {} }
+    @Test @Config(sdk = [34], qualifiers = "w900dp-h1000dp-hdpi") fun s702Wide() = shell("s702_wide") { r -> r.session.cachePut("shell702", res("shell702_landlord.json")); Workspace702(r, true, { _, _ -> }) {} }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1500dp-xhdpi") fun s702Tools() = shell("s702_tools") { r -> r.session.cachePut("shell702", res("shell702_landlord.json")); AllTools702Screen(r, {}, { _, _ -> }, "rent") }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h900dp-xhdpi") fun s702Roles() { rule.setContent { LsTheme { androidx.compose.foundation.layout.Column(Modifier.background(androidx.compose.ui.graphics.Color.White).padding(androidx.compose.ui.unit.Dp(16f))) { Roles702(org.json.JSONObject(res("shell702_agent.json")).optJSONArray("roles").objects(), false, "", { _, _ -> }) {} } } }; settle(800); rule.onRoot().captureRoboImage("build/shots/s702_roles.png") }
+    /** The real shell, as a visitor: every tab is tapped, the bar stays the same, Explore opens the results and the arrow leads back; private places ask for sign-in. */
+    private fun clickLabel702(t: String) = androidx.compose.ui.test.SemanticsMatcher("click label " + t) { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == t }
+    private fun walk(name: String) {
+        val c = ApplicationProvider.getApplicationContext<android.content.Context>(); Guest.forget(); val asked = mutableListOf<String>(); val s = Session(c)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { MainShell(s, androidx.compose.runtime.mutableStateOf<String?>(null), guest = true, onSignIn = { asked.add(it) }) {} } }
+        fun tap(t: String) { val all = rule.onAllNodes(clickLabel702(t).or(androidx.compose.ui.test.hasText(t))); all[all.fetchSemanticsNodes().size - 1].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(1200) }
+        fun bar() { for (t in TABS702) check(rule.onAllNodes(androidx.compose.ui.test.hasText(t.label)).fetchSemanticsNodes().isNotEmpty()) { "tab missing: " + t.label } }
+        settle(3000); bar(); tap("Explore"); bar(); check(rule.onAllNodes(androidx.compose.ui.test.hasText("People and services")).fetchSemanticsNodes().isNotEmpty()) { "Explore did not open" }
+        rule.onRoot().captureRoboImage("build/shots/$name.png")
+        tap("Search"); check(rule.onAllNodes(androidx.compose.ui.test.hasText("People and services")).fetchSemanticsNodes().isEmpty()) { "search results did not open" }; bar()
+        tap("Explore"); check(rule.onAllNodes(androidx.compose.ui.test.hasText("People and services")).fetchSemanticsNodes().isNotEmpty()) { "Explore did not come back" }
+        tap("Saved"); check(asked.size == 1) { "Saved should ask a visitor to sign in" }; tap("Profile"); check(asked.size == 2) { "Profile should ask a visitor to sign in" }
+        tap("Home"); bar(); tap("My Workspace"); check(asked.size == 3) { "My Workspace should ask a visitor to sign in" }; Guest.forget()
+        java.io.File("build/shots/$name.ok").writeText("ok")
+    }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s702Walk() = walk("s702_walk")
+    @Test @Config(sdk = [34], qualifiers = "w1000dp-h800dp-hdpi") fun s702WalkTablet() = walk("s702_walk_tablet")
 }

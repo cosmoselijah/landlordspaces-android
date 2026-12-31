@@ -19,6 +19,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Every screen can still be opened
+        run: python3 tools/reach702.py
+
       # Finds the SDK manager on the build machine (downloads it if missing), accepts licences and adds the packages the app needs.
       - name: Android SDK packages
         run: |
@@ -137,6 +140,7 @@ jobs:
             echo "Maven Central busy (attempt $attempt); waiting"; sleep $((attempt * 120))
           done
           ls -la app/build/shots || true
+          grep -E 'ScreenShots > .*FAILED' -A4 "$RUNNER_TEMP/t.log" || echo 'All screen tests passed'
       - name: Print small copies (design review reads them from the log)
         run: |
           cd app/build/shots 2>/dev/null || exit 0

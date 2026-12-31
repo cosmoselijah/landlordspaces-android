@@ -175,11 +175,11 @@ fun App(session: Session, link: MutableState<String?>, opened: androidx.compose.
     }
     var phase by remember {
         // v3.30.17: the welcome page is the first screen every time the app is opened, for members too. Only a tapped link or alert, or coming back from Google or Facebook, goes straight to its page.
-        mutableStateOf(if (link.value == null && Social.pending.value == null && !Launch.welcomed) "welcome" else { Launch.welcomed = true; startPhase(context, session, link.value != null) })
+        mutableStateOf(if (link.value == null && Social.pending.value == null && !Launch.welcomed && Layout702.filmDue(context)) "welcome" else { Launch.welcomed = true; startPhase(context, session, link.value != null) })
     }
     // The icon was tapped while the app was open: the welcome page is laid over what was there, and Continue returns to exactly that place.
     var seen by remember { mutableIntStateOf(opened.intValue) }
-    val cover = opened.intValue > seen && phase in listOf("main", "browse", "bio")
+    val cover = Layout702.classic(context) && opened.intValue > seen && phase in listOf("main", "browse", "bio") // v3.37.0: only on the earlier layout
     if (opened.intValue > seen && !cover) seen = opened.intValue
     // v3.30.12: browsing needs no account. The homepage, search, map and property pages are open; anything personal asks for sign-in and then continues.
     // v3.30.30: "Create new account" on the first page opens the form for a new account; every other way in opens Sign in.
@@ -215,11 +215,12 @@ fun App(session: Session, link: MutableState<String?>, opened: androidx.compose.
     }
     // Warm the first screen's data while the opening film plays, so the app is ready when a button is tapped.
     LaunchedEffect(Unit) { online { Repo(session).listings("", "", "", "", "", 1) } }
+    LaunchedEffect(Unit) { online { Layout702.learn(context) } } // v3.37.0: which layout the next start uses
     Box(Modifier.fillMaxSize()) {
         when (if (cover && phase == "bio") "covered" else phase) {
             "covered" -> Box(Modifier.fillMaxSize().background(Color(0xFF052B27))) // the fingerprint is asked for after the welcome page
             "welcome" -> { val sc by Social.pending.collectAsState()
-                fun leave(to: String) { Launch.welcomed = true; phase = to }
+                fun leave(to: String) { Launch.welcomed = true; Layout702.filmSeen(context, true); phase = to }
                 val member = session.signedIn()
                 LaunchedEffect(sc, link.value) { if (sc != null) leave("auth") else if (link.value != null) leave(startPhase(context, session, true)) }
                 WelcomeScreen(onStart = { leave(startPhase(context, session, false)) }, onSignIn = { leave("auth") }, onCreate = { wantNew = true; leave("auth") }, member = member, name = if (member) session.name.trim().substringBefore(" ") else "") }
@@ -235,7 +236,7 @@ fun App(session: Session, link: MutableState<String?>, opened: androidx.compose.
             }
             // v3.30.16: location is never required. It is asked for only when somebody taps a location button, starts navigation, books a pro or pins a property.
             else -> if (emailAsk && !SvcDraft.live) EmailVerifyScreen(session, { emailAsk = false }, { emailAsk = false })
-                else MainShell(session, link) { ProOnline.offHere(context); Drafts.clearAll(context); SvcDraft.clear(context); EmailGate.asked = false; Launch.signedIn = false; Launch.notice = ""; Guest.forget(); phase = "browse" }
+                else MainShell(session, link) { ProOnline.offHere(context); Drafts.clearAll(context); SvcDraft.clear(context); EmailGate.asked = false; Launch.signedIn = false; Launch.notice = ""; Guest.forget(); if (Layout702.classic(context)) phase = "browse" else { Layout702.filmSeen(context, false); Launch.welcomed = false; phase = "welcome" } } // v3.37.0: the film again after signing out
         }
         // v3.30.5: update check right after sign-in (ignores the 6-hour pause) and on cold start; the prompt sits above everything
         if (phase == "main") {
@@ -300,9 +301,12 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
     val context = LocalContext.current
     val size = widthClass()
     val hinge = rememberHinge()
-    var env by rememberSaveable { mutableStateOf(if (guest) Env.MARKET else Env.get(context)) }
-    var dest by rememberSaveable { mutableStateOf(if (guest) Guest.openTab else Env.lastDest(context, Env.get(context)) ?: homeOf(Env.get(context))) }
-    if (destsOf(env).none { it.key == dest }) dest = homeOf(env)
+    val modern = remember { !Layout702.classic(context) } // v3.37.0: five fixed tabs, Marketplace first
+    var env by rememberSaveable { mutableStateOf(if (guest || modern) Env.MARKET else Env.get(context)) }
+    var dest by rememberSaveable { mutableStateOf(if (guest) Guest.openTab else if (modern) "home" else Env.lastDest(context, Env.get(context)) ?: homeOf(Env.get(context))) }
+    if (modern) { if (TABS702.none { it.key == dest }) dest = "home" } else if (destsOf(env).none { it.key == dest }) dest = homeOf(env)
+    var results by rememberSaveable { mutableStateOf(false) } // Explore: the search results instead of the shop window
+    var avatar by remember { mutableStateOf("") }
     var propBonus by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { if (!guest) online { session.call("GET", "/property-bonus") }.onSuccess { propBonus = it.optBoolean("visible") || it.optBoolean("manager") } }
     var hub by rememberSaveable { mutableStateOf(true) }
@@ -320,7 +324,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
     var unreadNotes by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         while (!guest) {
-            online { repo.home() }.onSuccess { unreadMsgs = it.optJSONObject("kpi")?.optInt("unread_messages") ?: 0; unreadNotes = it.optJSONObject("kpi")?.optInt("unread_notifications") ?: 0 }
+            online { repo.home() }.onSuccess { unreadMsgs = it.optJSONObject("kpi")?.optInt("unread_messages") ?: 0; unreadNotes = it.optJSONObject("kpi")?.optInt("unread_notifications") ?: 0; avatar = it.optJSONObject("user")?.str("avatar").orEmpty() }
             delay(30000)
         }
     }
@@ -349,14 +353,28 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
     fun signIn(note: String = "Sign in or create a free account to continue. We will take you straight back to what you were doing.") { Guest.open = stack.toList(); Guest.openTab = dest; onSignIn(note) }
     fun push(s: Screen) { if (guest && !Guest.may(s)) { Guest.after = s; Guest.tab = null; signIn() } else stack.add(s) }
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+    /** v3.37.0: every place of the earlier layout has one place in the new one. Pages that lost their tab open on top, with a way back. */
+    fun go702(e: String, d: String) {
+        if (guest && (e == Env.WORK || d == "saved" || d == "profile")) { Guest.tab = Pair(e, d); Guest.after = null; signIn(); return }
+        when (d) {
+            "messages" -> if (stack.lastOrNull() != MessagesRoute) stack.add(MessagesRoute)
+            "properties" -> if (stack.lastOrNull() != MyPropertiesRoute) stack.add(MyPropertiesRoute)
+            "money" -> stack.add(WalletRoute)
+            "overview" -> { stack.clear(); env = Env.WORK; dest = "home" }
+            "home" -> { stack.clear(); env = e; dest = "home" }
+            "search" -> { stack.clear(); results = true; dest = "explore" }
+            else -> { stack.clear(); if (d == "explore") results = false; dest = d }
+        }
+    }
     fun go(e: String, d: String) {
+        if (modern) { go702(e, d); return }
         if (guest && (e == Env.WORK || d == "saved" || d == "profile")) { Guest.tab = Pair(e, d); Guest.after = null; signIn(); return }
         stack.clear(); env = e; dest = d
         if (guest) return
         Env.set(context, e); Env.setLastDest(context, e, d)
     }
-    fun pick(d: String) { if (d == "home") hub = true; go(env, d) } // the Home tab is the member's dashboard
-    fun switchEnv(e: String) { go(e, Env.lastDest(context, e) ?: homeOf(e)) }
+    fun pick(d: String) { if (modern) { if (d == "home") { stack.clear(); dest = "home" } else if (d == "explore" && dest != "explore") { stack.clear(); dest = d } else go702(Env.MARKET, d); return }; if (d == "home") hub = true; go(env, d) } // the Home tab is the member's dashboard
+    fun switchEnv(e: String) { if (modern) go702(e, if (e == Env.WORK) "overview" else "home") else go(e, Env.lastDest(context, e) ?: homeOf(e)) }
     val openListing: (Int) -> Unit = { push(ListingScreen(it.toString())) }
     // Pages that have a native screen open natively; every other website page opens inside the signed-in web view.
     var creatingHub by remember { mutableStateOf(false) }
@@ -394,7 +412,12 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         when {
             // v3.30.11: every remaining money, saved, viewing, profile and security address has its own screen
             q0 == "/account/coordinates" || p == "app:spot" -> push(SpotRoute) // v3.30.25
-            q0 == "/account" || q0 == "/account/dashboard" -> { hub = true; go(Env.MARKET, "home") }
+            q0 == "/account" || q0 == "/account/dashboard" -> if (modern) go702(Env.WORK, "overview") else { hub = true; go(Env.MARKET, "home") }
+            p == "app:messages" || p == "/messages" -> go(Env.WORK, "messages") // v3.37.0: names used by My Workspace and All tools
+            p == "app:my-properties" -> go(Env.WORK, "properties")
+            p == "app:tab-saved" -> pick("saved")
+            p == "app:all-tools" -> push(AllToolsRoute)
+            p == "app:max" -> push(AiRoute)
             q0 == "/account/property-bonus" || p == "app:property-bonus" -> push(PropertyBonusRoute) // v3.30.13
             q0 == "/account/wallet/identity" || q0 == "/account/wallet/activate" || (q0 == "/account/identity" && p.contains("for=wallet")) -> push(WalletIdRoute) // v3.35.0
             q0 == "/account/identity" -> push(IdCentreRoute)
@@ -547,6 +570,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             path.startsWith("/account/listings") || path.startsWith("/account/studio") -> go(Env.WORK, "properties")
             path == "/account/devices" || path == "/account/security" || path.startsWith("/account/sessions") -> push(SecurityRoute)
             path == "/account/notification-settings" -> push(PrefsRoute)
+            modern && (path == "/account" || path == "/account/dashboard") -> go702(Env.WORK, "overview")
             path.startsWith("/account/profile") || path == "/account" || path == "/account/dashboard" -> push(ProfileRoute)
             path == "/saved" || path == "/account/saved" || path == "/account/favourites" -> push(SavedRoute)
             path.startsWith("/u/") && n(1) != null -> push(PersonRoute(n(1)!!))
@@ -622,11 +646,13 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
     val openAccount: () -> Unit = { pick("profile") }
     val openMessages: () -> Unit = { go(Env.WORK, "messages") }
 
-    BackHandler(enabled = stack.isEmpty() && !guest && dest == "home" && !hub) { hub = true }
+    // v3.37.0: Back is always one step: page, results, tab, My Workspace, then out of the app.
+    BackHandler(enabled = modern && stack.isEmpty() && (dest != "home" || env == Env.WORK)) { if (dest == "explore" && results) results = false else if (dest != "home") dest = "home" else env = Env.MARKET }
+    BackHandler(enabled = !modern && stack.isEmpty() && !guest && dest == "home" && !hub) { hub = true }
     BackHandler(enabled = stack.isNotEmpty()) { pop() }
-    BackHandler(enabled = stack.isEmpty() && dest != homeOf(env)) { pick(homeOf(env)) }
+    BackHandler(enabled = !modern && stack.isEmpty() && dest != homeOf(env)) { pick(homeOf(env)) }
 
-    val badges = mapOf("messages" to unreadMsgs)
+    val badges = if (modern) emptyMap() else mapOf("messages" to unreadMsgs)
     // With the full sidebar the page sits to the right of it, so screens split their own width evenly instead of at the hinge.
     val fullSide = size == WidthClass.Expanded
     val paneHinge = if (fullSide) null else hinge
@@ -663,7 +689,33 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             if (repo.offline) OfflineBanner(waiting = session.pending() + Drafts.waiting(context), top = notice == null)
             val inner = if (band || repo.offline || notice != null) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
             Box(Modifier.weight(1f).fillMaxWidth().then(inner)) {
-                when (dest) {
+                val find: @Composable () -> Unit = {
+                    key(bMarket, bCat, bQuery, bCity, bMin, bMax, bSort) { SearchGlass(repo, size != WidthClass.Compact, paneHinge, bMarket, bCat, bQuery, openListing, bFilters, { bFilters = false }, openWeb, { push(PersonRoute(it)) }, { pick("map") }, bCity, bMin, bMax, bSort) }
+                }
+                if (modern) when (dest) {
+                    "home" -> Column(Modifier.fillMaxSize().background(Color.White)) {
+                        StatusBar(darkBackground = false)
+                        Header702(guest, session.name, avatar, unreadMsgs, unreadNotes, { push(AiRoute) }, openMessages, { push(NotificationsRoute) }, openAccount) { signIn("") }
+                        if (!fullSide) Switch702(env, { switchEnv(it) }, Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp))
+                        Box(Modifier.weight(1f)) {
+                            if (env == Env.WORK && !guest) Workspace702(repo, size != WidthClass.Compact, { t, u -> openWeb(t, u) }) { push(it) }
+                            else HomeFull(repo, size != WidthClass.Compact, { u, t -> openWeb(t, u) }, openListing, { signIn("") }, null, { push(NotificationsRoute) }, bare = true)
+                        }
+                    }
+                    "explore" -> if (!results) Explore702(size != WidthClass.Compact, { t, u -> openWeb(t, u) }, { openBrowse("", "", "") }) { push(AiRoute) }
+                        else Column(Modifier.fillMaxSize()) {
+                            TopBar("Search", { results = false })
+                            Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) {
+                                find()
+                                if (reserveHint) ReserveHintBanner(bMarket, { bMarket = if (bMarket == "sell") "rent" else "sell" }, { reserveHint = false }, Modifier.align(Alignment.BottomCenter).padding(bottom = navSpace()))
+                            }
+                        }
+                    "map" -> Box(Modifier.fillMaxSize()) { ExploreMapScreen(repo, size != WidthClass.Compact, openListing); if (stack.isEmpty()) SpotBeacon(Modifier.align(Alignment.CenterStart).padding(start = 2.dp)) { push(SpotRoute) } }
+                    "saved" -> SavedGlass(repo, size != WidthClass.Compact, openListing, { go702(Env.MARKET, "search") })
+                    else -> ProfileGlass(repo, size != WidthClass.Compact, paneHinge, openWeb, { push(ProfileRoute) }, { push(SecurityRoute) }, { push(HelpRoute) }, { push(AiRoute) },
+                        { pick("saved") }, { push(NotificationsRoute) }, { push(WalletRoute) },
+                        { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() }, { session.signOut(); Alerts.stop(context); Push.forget(context); onSignedOut() })
+                } else when (dest) {
                     // v3.30.12: the website's homepage, top to bottom without its footer; open to everyone
                     // v3.30.13: members have their main dashboard (hub) and the website's homepage; visitors have the homepage.
                     "home" -> if (hub && !guest) MarketHome(repo, size != WidthClass.Compact, paneHinge, "hub", { if (it == Env.MARKET) hub = false else switchEnv(it) }, openListing, openBrowse, openWeb, { push(NotificationsRoute) }, openMessages, { pick("map") }, { push(WalletRoute) },
@@ -691,7 +743,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                 if (stack.isEmpty() && dest == "properties") TabFab("List Property", Icons.Outlined.AddHome, { push(NewListingRoute("sell")) }, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalNavPad.current))
                 if (stack.isEmpty() && dest == "messages") TabFab("New chat", Icons.Outlined.AddComment, { newChat = true }, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalNavPad.current))
                 // v3.30.25: the exact-location beacon, for visitors and members, with or without internet (the map has its own locator)
-                if (stack.isEmpty() && dest != "map") SpotBeacon(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = LocalNavPad.current + (if (dest == "properties" || dest == "messages" || compare.size >= 2) 78.dp else 2.dp))) { push(SpotRoute) }
+                if (!modern && stack.isEmpty() && dest != "map") SpotBeacon(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = LocalNavPad.current + (if (dest == "properties" || dest == "messages" || compare.size >= 2) 78.dp else 2.dp))) { push(SpotRoute) }
                 // v3.28.0: no floating button on the Marketplace tabs (Ask Max is in the Home top bar)
             }
         }
@@ -702,7 +754,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             Scaffold(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 containerColor = Color.Transparent,
-                bottomBar = { GlassNavBar(destsOf(env), dest, badges) { pick(it) } },
+                bottomBar = { GlassNavBar(if (modern) TABS702 else destsOf(env), dest, badges) { pick(it) } },
             ) { pad ->
                 // v3.30.15: every tab is full screen: the page runs behind the floating bar and keeps its own space at the end (navSpace)
                 androidx.compose.runtime.CompositionLocalProvider(LocalNavPad provides pad.calculateBottomPadding()) {
@@ -712,7 +764,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         }
     } else {
         Row(Modifier.fillMaxSize().glassBackground()) {
-            GlassSideNav(env, dest, badges, fullSide, { pick(it) }, { switchEnv(it) }, if (fullSide) sideLinks else emptyList())
+            GlassSideNav(env, dest, badges, fullSide, { pick(it) }, { switchEnv(it) }, if (fullSide && !modern) sideLinks else emptyList(), if (modern) TABS702 else null)
             Box(Modifier.weight(1f).fillMaxHeight()) { content() }
         }
     }
@@ -723,6 +775,16 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             when (s) {
                 is ListingScreen -> DetailGlass(repo, s.key, size != WidthClass.Compact, hinge, { pop() }, openListing, { push(ChatRoute(it)) }, openWeb, compare.any { c -> c.id.toString() == s.key || c.id == (s.key.toIntOrNull() ?: -1) }, toggleCompare, { tg, auto -> push(MapRoute(tg, auto)) })
                 is ChatRoute -> ChatScreen(repo, s.id, { pop() }, openListing)
+                // v3.37.0: these had a tab before; now they open on top of whatever is on the screen
+                MessagesRoute -> Box(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize()) { StatusBar(darkBackground = false); TopBar("Messages", { pop() }); Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { MessagesGlass(repo, size != WidthClass.Compact, false) { push(ChatRoute(it)) } } }
+                    TabFab("New chat", Icons.Outlined.AddComment, { newChat = true }, Modifier.align(Alignment.BottomEnd).navigationBarsPadding())
+                }
+                MyPropertiesRoute -> Box(Modifier.fillMaxSize()) {
+                    ListScreen(session, repo, openWeb, { pop() }, { push(NotificationsRoute) }, { push(AiRoute) }, openAccount, { pop() }, back = true)
+                    TabFab("Add property", Icons.Outlined.AddHome, { push(NewListingRoute("sell")) }, Modifier.align(Alignment.BottomEnd).navigationBarsPadding())
+                }
+                AllToolsRoute -> AllTools702Screen(repo, { pop() }, openWeb)
                 is WebRoute -> Column(Modifier.fillMaxSize()) {
                     StatusBar(darkBackground = false)
                     var liveTitle by remember(i) { mutableStateOf(s.title) }

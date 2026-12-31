@@ -93,7 +93,7 @@ private fun hIcon(k: String): ImageVector = when (k) {
  *  @param dashboard the member's main dashboard, or null for a visitor */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openListing: (Int) -> Unit, signIn: () -> Unit, dashboard: (() -> Unit)?, notifications: () -> Unit) {
+fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openListing: (Int) -> Unit, signIn: () -> Unit, dashboard: (() -> Unit)?, notifications: () -> Unit, bare: Boolean = false) {
     StatusBar(darkBackground = false)
     val scope = rememberCoroutineScope()
     // v3.30.14: the homepage follows the phone (or the place being explored) and reloads when the market changes
@@ -128,7 +128,7 @@ fun HomeFull(repo: Repo, wide: Boolean, open: (String, String) -> Unit, openList
     if (switching) CountrySwitcher(repo.session) { switching = false }
     val side = if (wide) 24.dp else 16.dp; val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
     Column(Modifier.fillMaxSize().background(Brand.Bg)) {
-        Row(Modifier.fillMaxWidth().background(Color.White).statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!bare) Row(Modifier.fillMaxWidth().background(Color.White).statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LsLogo(36.dp); LsWordmark(17.sp, Brand.Ink); Spacer(Modifier.weight(1f))
             Box(Modifier.size(42.dp).clip(CircleShape).clickable { Nav621.open(AiRoute) }, contentAlignment = Alignment.Center) { MaxFace(34.dp, "Ask Max, the AI assistant") } // v3.30.16
             if (dashboard == null) {

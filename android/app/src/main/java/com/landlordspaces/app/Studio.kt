@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowForward
@@ -155,7 +156,7 @@ private fun two(n: Int) = if (n in 0..9) "0$n" else n.toString()
 @Composable
 fun ListScreen(
     session: Session, repo: Repo, openWeb: (String, String) -> Unit, onBack: () -> Unit,
-    openNotifications: () -> Unit = {}, openAi: () -> Unit = {}, openAccount: () -> Unit = {}, openMenu: () -> Unit = {},
+    openNotifications: () -> Unit = {}, openAi: () -> Unit = {}, openAccount: () -> Unit = {}, openMenu: () -> Unit = {}, back: Boolean = false,
 ) {
     StatusBar(darkBackground = false)
     val ctx = LocalContext.current
@@ -287,7 +288,7 @@ fun ListScreen(
             Box(Modifier.fillMaxWidth().statusBarsPadding()) {
                 Column(Modifier.padding(bottom = 14.dp)) {
                     Row(Modifier.padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Menu, "Menu", Modifier.clickable { openMenu() }.padding(12.dp).size(24.dp), tint = Brand.Ink)
+                        Icon(if (back) Icons.AutoMirrored.Filled.ArrowBack else Icons.Filled.Menu, if (back) "Back" else "Menu", Modifier.clickable { openMenu() }.padding(12.dp).size(24.dp), tint = Brand.Ink)
                         LsLogo(40.dp)
                         Column(Modifier.padding(start = 8.dp).weight(1f)) {
                             LsWordmark(17.sp, Brand.Ink)
@@ -312,7 +313,7 @@ fun ListScreen(
                     }
                     Row(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Property Studio", color = Brand.Ink, fontWeight = FontWeight.Bold, fontSize = 27.sp)
+                            Text(if (back) "My properties" else "Property Studio", color = Brand.Ink, fontWeight = FontWeight.Bold, fontSize = 27.sp)
                             Text("Create, manage and publish your properties.", color = Brand.Muted, fontSize = 14.sp, lineHeight = 18.sp)
                         }
                         Surface(onClick = { helpOpen = true }, shape = RoundedCornerShape(22.dp), color = Color.Transparent, border = BorderStroke(1.5.dp, Brand.Line), modifier = Modifier.padding(start = 8.dp).height(42.dp)) {

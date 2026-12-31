@@ -219,8 +219,8 @@ private fun NavItem(d: NavDest, on: Boolean, badge: Int, modifier: Modifier, onC
 class SideLink(val icon: ImageVector, val label: String, val badge: Int = 0, val go: () -> Unit)
 
 @Composable
-fun GlassSideNav(env: String, current: String, badges: Map<String, Int>, expanded: Boolean, onPick: (String) -> Unit, onEnv: (String) -> Unit, links: List<SideLink> = emptyList()) {
-    val dests = destsOf(env)
+fun GlassSideNav(env: String, current: String, badges: Map<String, Int>, expanded: Boolean, onPick: (String) -> Unit, onEnv: (String) -> Unit, links: List<SideLink> = emptyList(), tabs: List<NavDest>? = null) {
+    val dests = tabs ?: destsOf(env)
     if (expanded) {
         Column(Modifier.width(232.dp).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(start = 14.dp, top = 12.dp, bottom = 12.dp)
             .glass(RoundedCornerShape(22.dp)).padding(horizontal = 12.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
