@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
@@ -122,7 +123,9 @@ internal class Map704 {
     var over by mutableStateOf<Over704?>(null); var ready by mutableStateOf(false); var broken by mutableStateOf(false); var follow by mutableStateOf(true); var pad: () -> IntArray = { intArrayOf(40, 40, 40, 40) }; var tap: (Double, Double) -> Boolean = { _, _ -> false }; var tell: (String) -> Unit = {}
     // the arrow glides from the last position to the newest one, along the road
     private var was: Shown? = null; private var goal: Shown? = null; private var shown: Shown? = null; private var goalAt = 0L; private var line: Line704? = null
-    private var names = emptyList<Name704>(); private var namesAt = 0L
+    private var names = emptyList<Name704>(); private var namesAt = 0L; private var namesFor: CameraPosition? = null; private var asked = 0
+    /** Reading the names costs time, so it is done when the picture really changed, never for every small step of the camera. */
+    private fun stale(): Boolean { val c = map?.cameraPosition ?: return false; val o = namesFor ?: return true; val a = c.target ?: return false; val b = o.target ?: return true; val t = SystemClock.uptimeMillis() - namesAt; return t > 1500 && (Core704.dist(a.latitude, a.longitude, b.latitude, b.longitude) > 60 || abs(Core704.turnBy(o.bearing, c.bearing)) > 25 || abs(o.zoom - c.zoom) > .4 || (names.isEmpty() && t > 3000 && asked < 8)) }
     private class Shown(val at: Double?, val lat: Double, val lng: Double, val dir: Double)
 
     fun make(ctx: Context): android.view.View = try {
@@ -134,7 +137,7 @@ internal class Map704 {
 
     private val drawn get() = base == "vec" || base == "3d"
     private fun begin(m: MapLibreMap) {
-        map = m; m.setMinZoomPreference(4.0); m.setMaxZoomPreference(19.5); m.setMaxPitchPreference(60.0); m.addOnCameraMoveListener { lay() }; m.addOnCameraIdleListener { streets(); lay() }
+        map = m; m.setMinZoomPreference(4.0); m.setMaxZoomPreference(19.5); m.setMaxPitchPreference(60.0); m.addOnCameraMoveListener { lay() }; m.addOnCameraIdleListener { if (!Trip704.going || !follow) streets(); lay() }
         m.addOnCameraMoveStartedListener { why -> if (why == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE && Trip704.going) follow = false }; m.addOnMapClickListener { at -> tap(at.latitude, at.longitude) }; look()
     }
     /** With "my direction up", the picture map would show street names upside down, so guidance uses the drawn map, where names stay upright. */
@@ -174,7 +177,7 @@ internal class Map704 {
     private val rank = mapOf("motorway" to 0, "trunk" to 1, "primary" to 2, "secondary" to 3, "tertiary" to 4, "minor" to 5)
     /** Reads the names of the streets on this screen from the map's own data, and gives each a straight piece of its street to stand on. */
     fun streets() {
-        namesAt = SystemClock.uptimeMillis(); val v = view ?: return; val st = style ?: return; if (!drawn || !ready || v.width == 0 || (map?.cameraPosition?.zoom ?: 0.0) < 13.5) { names = emptyList(); return }
+        val now = SystemClock.uptimeMillis(); if (now - namesAt < 700) return; namesAt = now; namesFor = map?.cameraPosition; val v = view ?: return; val st = style ?: return; Load704.names++; if (!drawn || !ready || v.width == 0 || (map?.cameraPosition?.zoom ?: 0.0) < 13.5) { names = emptyList(); return }
         try {
             class Piece(val text: String, val rank: Int, val a: Pair<Double, Double>, val b: Pair<Double, Double>); val all = ArrayList<Piece>(); val pts = ArrayList<Pair<Double, Double>>()
             for (s in st.sources.filterIsInstance<VectorSource>()) for (x in s.querySourceFeatures(arrayOf("transportation_name"), null)) {
@@ -182,11 +185,11 @@ internal class Map704 {
                 val lines = when (val g = x.geometry()) { is LineString -> listOf(g.coordinates()); is MultiLineString -> g.coordinates(); else -> emptyList() }
                 for (l in lines) for (i in 1 until l.size) { val a = Pair(l[i - 1].latitude(), l[i - 1].longitude()); val b = Pair(l[i].latitude(), l[i].longitude()); all += Piece(n, r, a, b); pts += a; pts += b }
             }
-            if (all.isEmpty()) { names = emptyList(); return }; val q = toScreen(pts); val kept = names.associateBy { it.text }; val best = HashMap<String, Pair<Float, Name704>>(); val ranks = HashMap<String, Int>()
+            if (all.isEmpty()) { asked++; names = emptyList(); return }; asked = 0; val q = toScreen(pts); val kept = names.associateBy { it.text }; val best = HashMap<String, Pair<Float, Name704>>(); val ranks = HashMap<String, Int>()
             all.forEachIndexed { i, p -> val x0 = q[i * 4]; val y0 = q[i * 4 + 1]; val x1 = q[i * 4 + 2]; val y1 = q[i * 4 + 3]; val mx = (x0 + x1) / 2; val my = (y0 + y1) / 2; val d = hypot(x1 - x0, y1 - y0); if (mx < 20 * density || my < 60 * density || mx > v.width - 20 * density || my > v.height - 80 * density || d < 26 * density) return@forEachIndexed
                 val same = kept[p.text]?.let { it.a == p.a && it.b == p.b } == true; val w = min(d, 400 * density) + (if (same) 1000 * density else 0f); if (w > (best[p.text]?.first ?: 0f)) { best[p.text] = Pair(w, Name704(p.text, p.a, p.b, mx, my)); ranks[p.text] = p.rank } }
             val out = ArrayList<Name704>(); for ((_, n) in best.values.sortedWith(compareBy({ ranks[it.second.text] ?: 9 }, { -it.first }))) { if (out.size >= 14) break; if (out.none { hypot(it.x - n.x, (it.y - n.y) * 1.6f) < (it.text.length + n.text.length) * 3.6f * density + 14 * density }) out += n }; names = out
-        } catch (e: Throwable) { names = emptyList() }
+        } catch (e: Throwable) { names = emptyList() } finally { Load704.namesMs += SystemClock.uptimeMillis() - now }
     }
     private fun placed(): List<Name704> { val l = names; if (l.isEmpty()) return l; val q = toScreen(l.flatMap { listOf(it.a, it.b) }); return l.mapIndexed { i, n -> val x0 = q[i * 4]; val y0 = q[i * 4 + 1]; val x1 = q[i * 4 + 2]; val y1 = q[i * 4 + 3]; var t = Math.toDegrees(kotlin.math.atan2((y1 - y0).toDouble(), (x1 - x0).toDouble())).toFloat(); if (t > 90) t -= 180; if (t < -90) t += 180; Name704(n.text, n.a, n.b, (x0 + x1) / 2, (y0 + y1) / 2, t) } } // always readable, never upside down
     fun aim(p: List<Pair<Double, Double>>, move: Boolean = true, most: Double = 16.5) { val m = map ?: return; val v = view ?: return; if (p.isEmpty() || v.width == 0) return; val c = Near703.aim(p, v.width, v.height, pad(), density, most); val z = if (p.size > 1) c[2] else min(c[2], most)
@@ -199,7 +202,7 @@ internal class Map704 {
     fun forget() { shown = null; was = null; goal = null }
     /** One picture. The arrow and the map move in the same step, so the arrow stands still on the glass while the streets pass. */
     fun step(calm: Boolean) {
-        if (drawn && SystemClock.uptimeMillis() - namesAt > 2000) streets(); val m = map ?: return; val v = view ?: return; val g = goal ?: return; val w = was ?: return; val k = if (calm) 1.0 else ((SystemClock.uptimeMillis() - goalAt) / 1000.0).coerceIn(0.0, 1.0); val l = line; val s0 = shown
+        if (drawn && stale()) streets(); Load704.frames++; val m = map ?: return; val v = view ?: return; val g = goal ?: return; val w = was ?: return; val k = if (calm) 1.0 else ((SystemClock.uptimeMillis() - goalAt) / 1000.0).coerceIn(0.0, 1.0); val l = line; val s0 = shown
         val p = if (g.at != null && w.at != null && l != null && abs(g.at - w.at) < 400) { val a = w.at + (g.at - w.at) * k; val q = l.point(a); Shown(a, q.lat, q.lng, q.dir) } else Shown(if (k == 1.0) g.at else null, w.lat + (g.lat - w.lat) * k, w.lng + (g.lng - w.lng) * k, g.dir)
         val d0 = s0?.dir ?: p.dir; val s = Shown(p.at, p.lat, p.lng, d0 + Core704.turnBy(d0, p.dir) * (if (calm) 1.0 else .16)); val still = s0 != null && s0.lat == s.lat && s0.lng == s.lng && abs(s0.dir - s.dir) < .05; shown = s; if (!follow) { if (!still) lay(); return }
         val speed = Trip704.fix?.speed ?: 0.0; val c = m.cameraPosition; val up = Trip704.up; val z = if (Trip704.mode == "walk") 17.8 else if ((Trip704.now?.toStep ?: 999.0) < 150) 17.3 else max(15.0, 17.1 - speed / 14); val e = if (calm) 1.0 else .09; val tilt = if (base == "3d") 56.0 else if (up) 42.0 else 0.0; val b = if (up) s.dir else c.bearing + Core704.turnBy(c.bearing, 0.0) * e * 2
@@ -216,6 +219,9 @@ internal class Map704 {
     fun namesNow() = names.map { it.text }; fun baseNow() = base; fun layersNow() = style?.layers?.map { it.id }.orEmpty(); fun camera() = map?.cameraPosition
     companion object { var last: Map704? = null }
 }
+
+/** What the page costs the phone, read by the test: pictures, times the whole page was put together again, and the time spent on street names. */
+internal object Load704 { @Volatile var frames = 0; @Volatile var pages = 0; @Volatile var names = 0; @Volatile var namesMs = 0L }
 
 /** Keeps the drawn map around the route on the phone, in OpenFreeMap's own format, which allows this. */
 internal object Keep704 {
@@ -240,7 +246,7 @@ internal object Keep704 {
 @Composable internal fun TurnArt(s: Step704, size: Dp, color: Color, modifier: Modifier = Modifier) { val p = remember(s.turn) { PathParser().parsePathString(Turn704.data(s.turn)).toPath() }; val flip = Turn704.flip(s)
     Box(modifier.size(size), contentAlignment = Alignment.Center) { Canvas(Modifier.fillMaxSize()) { val k = this.size.width / 24f; withTransform({ if (flip) { scale(-1f, 1f, Offset(this@Canvas.size.width / 2, 0f)) }; scale(k, k, Offset.Zero) }) { drawPath(p, color, style = Stroke(2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)) } }
         if (s.turn == "roundabout" && s.exit > 0) Text("${s.exit}", fontSize = (size.value * .3f).sp, fontWeight = FontWeight.ExtraBold, color = Brand.Forest, modifier = Modifier.align(Alignment.BottomEnd).background(Color.White, CircleShape).padding(horizontal = 5.dp)) } }
-@Composable private fun Knob(icon: ImageVector, label: String, modifier: Modifier = Modifier, on: Boolean = false, turn: Float = 0f, flat: Boolean = false, tap: () -> Unit) = Box(modifier.size(50.dp).then(if (flat) Modifier else Modifier.shadow(5.dp, CircleShape)).background(if (flat) Brand.Bg else Color.White, CircleShape).clip(CircleShape).clickable(onClick = tap), contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(23.dp).rotate(turn), tint = if (on) Brand.Primary else Brand.Ink) }
+@Composable private fun Knob(icon: ImageVector, label: String, modifier: Modifier = Modifier, on: Boolean = false, turn: (() -> Float)? = null, flat: Boolean = false, tap: () -> Unit) = Box(modifier.size(50.dp).then(if (flat) Modifier else Modifier.shadow(5.dp, CircleShape)).background(if (flat) Brand.Bg else Color.White, CircleShape).clip(CircleShape).clickable(onClick = tap), contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(23.dp).then(if (turn != null) Modifier.graphicsLayer { rotationZ = turn() } else Modifier), tint = if (on) Brand.Primary else Brand.Ink) }
 @Composable private fun Pick704(items: List<Pair<String, String>>, now: String, tap: (String) -> Unit) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Brand.Bg).padding(3.dp)) { items.forEach { (k, t) -> val on = k == now; Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).then(if (on) Modifier.background(Brand.Cta) else Modifier).clickable { tap(k) }.semantics { selected = on }.padding(4.dp), contentAlignment = Alignment.Center) { Text(t, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = if (on) Color.White else Brand.Ink) } } }
 @Composable private fun Note704(t: String, warn: Boolean) = Text(t, fontSize = 13.sp, lineHeight = 18.sp, color = if (warn) Color(0xFF7C2D12) else Brand.Ink, modifier = Modifier.fillMaxWidth().background(if (warn) Color(0xFFFFF7ED) else Brand.Bg, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 9.dp))
 private fun saver704(c: Context) = try { (c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode } catch (e: Exception) { false }
@@ -266,10 +272,12 @@ private fun saver704(c: Context) = try { (c.getSystemService(Context.POWER_SERVI
             o.area?.let { drawPath(path(it, true), Color(0x2410B981)); drawPath(path(it, true), Brand.Primary, style = Stroke(2 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(7 * dp, 5 * dp)))) }; o.gap?.let { drawPath(path(it, false), Color(0xFF0B3FA8), style = Stroke(3 * dp, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(1f, 7 * dp)))) }; o.ring?.let { drawPath(path(it, true), Color(0x1F2563EB)); drawPath(path(it, true), Color(0x552563EB), style = Stroke(1.2f * dp)) }
             o.me?.let { c -> if (t.stage == "plan") { drawCircle(Color.White, 11 * dp, c); drawCircle(Color(0xFF1D5BFF), 8 * dp, c) } else { drawCircle(Color(0x33021E1B), 25 * dp, c + Offset(0f, 2 * dp)); drawCircle(Color.White, 23 * dp, c); rotate(o.turn, c) { drawPath(Path().apply { moveTo(c.x, c.y - 15 * dp); lineTo(c.x + 11 * dp, c.y + 12 * dp); lineTo(c.x, c.y + 6 * dp); lineTo(c.x - 11 * dp, c.y + 12 * dp); close() }, Color(0xFF1D5BFF)) } } }
             o.home?.let { c -> if (!calm) { drawCircle(Color(0xFF10B981).copy(alpha = .5f * (1 - phase)), (8 + 20 * phase) * dp, c) } } }
-        m.over?.home?.let { c -> Box(Modifier.offset { IntOffset(c.x.roundToInt() - 29.dp.roundToPx(), c.y.roundToInt() - 70.dp.roundToPx()) }.size(58.dp, 72.dp).clickable(onClickLabel = "Show the destination") { onHome() }, contentAlignment = Alignment.TopCenter) {
+        // where things stand is read while they are placed, so a moving map does not put the page together again
+        val hasHome by remember(m) { derivedStateOf { m.over?.home != null } }; val hasNext by remember(m) { derivedStateOf { m.over?.next != null } }
+        if (hasHome) { Box(Modifier.offset { val c = m.over?.home ?: Offset(-9999f, -9999f); IntOffset(c.x.roundToInt() - 29.dp.roundToPx(), c.y.roundToInt() - 70.dp.roundToPx()) }.size(58.dp, 72.dp).clickable(onClickLabel = "Show the destination") { onHome() }, contentAlignment = Alignment.TopCenter) {
             Canvas(Modifier.fillMaxSize()) { val dp = 1.dp.toPx(); val r = 27 * dp; val x = size.width / 2; val y = 28 * dp; val drop = Path().apply { addArc(androidx.compose.ui.geometry.Rect(x - r, y - r, x + r, y + r), 135f, 270f); lineTo(x, y + r * 1.5f); close() }; withTransform({ translate(0f, 2 * dp) }) { drawPath(drop, Color(0x44021E1B)) }; drawPath(drop, Color.White); drawPath(drop, Brand.Primary, style = Stroke(3 * dp, join = StrokeJoin.Round)) }
             Image(painterResource(R.drawable.ls_logo), "Destination: " + (t.target?.title ?: ""), Modifier.padding(top = 11.dp).size(34.dp)) } }
-        val nx = t.now?.next; m.over?.next?.let { c -> if (nx != null && t.going) Text(nx.road, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.offset { IntOffset(c.x.roundToInt() - 50.dp.roundToPx(), c.y.roundToInt() - 40.dp.roundToPx()) }.widthIn(max = 200.dp).background(Color.White, RoundedCornerShape(13.dp)).padding(2.dp).background(Color(0xFF1D5BFF), RoundedCornerShape(11.dp)).padding(horizontal = 11.dp, vertical = 5.dp).clearAndSetSemantics { }) }
+        val nx = t.now?.next; if (hasNext) { if (nx != null && t.going) Text(nx.road, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.offset { val c = m.over?.next ?: Offset(-9999f, -9999f); IntOffset(c.x.roundToInt() - 50.dp.roundToPx(), c.y.roundToInt() - 40.dp.roundToPx()) }.widthIn(max = 200.dp).background(Color.White, RoundedCornerShape(13.dp)).padding(2.dp).background(Color(0xFF1D5BFF), RoundedCornerShape(11.dp)).padding(horizontal = 11.dp, vertical = 5.dp).clearAndSetSemantics { }) }
     }
 }
 /** For the picture tests only: paper instead of streets, because the map engine cannot run there. */
@@ -285,7 +293,7 @@ private fun saver704(c: Context) = try { (c.getSystemService(Context.POWER_SERVI
 /** [go] starts the guidance as soon as the route is there (service orders and inspections, where the person already chose to go). */
 @Composable
 internal fun NavScreen704(net: Net704, t0: MapTarget?, hinge: Hinge?, ask: Boolean, go: Boolean, openProperty: (String) -> Unit, openInspections: () -> Unit, legacy: @Composable (MapTarget) -> Unit, onBack: () -> Unit) {
-    StatusBar(darkBackground = false)
+    StatusBar(darkBackground = false); SideEffect { Load704.pages++ }
     val ctx = LocalContext.current; val t = Trip704; val scope = rememberCoroutineScope(); val den = LocalDensity.current; val m = remember { Map704() }; val focus = LocalFocusManager.current; val view = LocalView.current
     var change by remember { mutableStateOf(false) }; var ready by remember { mutableStateOf(Near703.testing) }
     if (!Near703.testing) LaunchedEffect(t0) { if (t0 == null) { ready = true } else if (t.going && !t.same(t0)) change = true else { t.open(ctx, net, t0); ready = true } }
@@ -317,7 +325,8 @@ internal fun NavScreen704(net: Net704, t0: MapTarget?, hinge: Hinge?, ask: Boole
     fun mode2() = if (t.mode == "bicycle") "bike" else t.mode
     fun pin() = Pair(t.end!!.lat, t.end!!.lng)
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFFE9EFEE))) {
+    val turned by remember(m) { derivedStateOf { abs(m.over?.bearing ?: 0f) > 1 } }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFFE9EFEE))) { SideEffect { Load704.pages++ }
         val w = maxWidth; val h = maxHeight; val wide = w >= 600.dp || hinge != null; val side = hinge?.left?.minus(14.dp)?.coerceIn(280.dp, 460.dp) ?: min((w * .46f).value, 410f).dp; val low = h < 480.dp; val bars = WindowInsets.safeDrawing.asPaddingValues(); val top = bars.calculateTopPadding(); val bot = bars.calculateBottomPadding(); fun px(v: Dp) = with(den) { v.roundToPx() }
         m.pad = { when (t.stage) { "go" -> if (wide) intArrayOf(px(side * (if (low) 1f else .35f)), px(top + 30.dp), px(70.dp), px(bot + 60.dp)) else intArrayOf(px(20.dp), px(top + 120.dp), px(20.dp), px(bot + 90.dp)); "there" -> intArrayOf(px(60.dp), px(top + 100.dp), px(60.dp), tall + px(30.dp)); else -> if (wide) intArrayOf(px(side + 50.dp), px(top + 90.dp), px(84.dp), px(bot + 40.dp)) else intArrayOf(px(44.dp), px(top + 96.dp), px(84.dp), tall + px(26.dp)) } }
         val key = "${w.value.toInt()}x${h.value.toInt()}"; LaunchedEffect(key, tall) { if (m.ready && !t.going) { delay(260); m.fit() } }
@@ -327,7 +336,7 @@ internal fun NavScreen704(net: Net704, t0: MapTarget?, hinge: Hinge?, ask: Boole
         Column(Modifier.align(Alignment.TopEnd).padding(top = top + (if (t.going && !wide) maxOf(142.dp, with(den) { head.toDp() } + 20.dp) else 12.dp), end = 12.dp).padding(end = bars.calculateEndPadding(androidx.compose.ui.platform.LocalLayoutDirection.current)), verticalArrangement = Arrangement.spacedBy(if (low) 6.dp else 10.dp)) {
             if (t.going) Knob(if (t.voice) Icons.AutoMirrored.Outlined.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff, if (t.voice) "Voice is on. Turn it off" else "Voice is off. Turn it on", on = t.voice) { t.choose(ctx, voice = !t.voice) }
             Knob(Icons.Outlined.Layers, "Map and voice settings", on = gear) { gear = !gear; about = false }
-            if (t.going || abs(m.over?.bearing ?: 0f) > 1) Knob(Icons.Outlined.Navigation, if (t.going && t.up) "My direction is up. Turn the map to north" else if (t.going) "North is up. Turn the map to my direction" else "Turn the map to north", on = t.up && t.going, turn = -(m.over?.bearing ?: 0f)) { if (t.going) { t.choose(ctx, up = !t.up); m.follow = true } else m.north() }
+            if (t.going || turned) Knob(Icons.Outlined.Navigation, if (t.going && t.up) "My direction is up. Turn the map to north" else if (t.going) "North is up. Turn the map to my direction" else "Turn the map to north", on = t.up && t.going, turn = { -(m.over?.bearing ?: 0f) }) { if (t.going) { t.choose(ctx, up = !t.up); m.follow = true } else m.north() }
             Knob(Icons.Outlined.ZoomOutMap, "See the whole route") { if (t.going) m.follow = false; m.fit() }
         }
         if (gear) Column(Modifier.align(Alignment.TopEnd).padding(top = top + (if (t.going && !wide) maxOf(142.dp, with(den) { head.toDp() } + 20.dp) else 12.dp), end = 72.dp, bottom = bot + 90.dp).width(276.dp).shadow(12.dp, RoundedCornerShape(20.dp)).background(Color.White, RoundedCornerShape(20.dp)).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) { val lowRam = remember { Map703.lowRam(ctx) }
