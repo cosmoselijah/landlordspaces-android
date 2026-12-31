@@ -155,7 +155,8 @@ internal class Map704 {
     private fun toScreen(p: List<Pair<Double, Double>>): FloatArray { val a = DoubleArray(p.size * 2); p.forEachIndexed { i, x -> a[i * 2] = x.first; a[i * 2 + 1] = x.second }; val o = DoubleArray(a.size); map?.projection?.toScreenLocations(a, o); return FloatArray(o.size) { o[it].toFloat() } }
     fun lay() { val m = map ?: return; compose(m.cameraPosition.bearing, ::toScreen) }
     fun compose(bearing: Double, at: (List<Pair<Double, Double>>) -> FloatArray) {
-        fun one(p: Pair<Double, Double>?) = p?.let { at(listOf(it)) }?.let { Offset(it[0], it[1]) }; val e = Trip704.end; val s = shown; val r = Trip704.routes.getOrNull(Trip704.sel); val go = Trip704.going; val n = Trip704.now
+        fun one(p: Pair<Double, Double>?) = p?.let { at(listOf(it)) }?.let { Offset(it[0], it[1]) }
+        val e = Trip704.end; val s = shown; val r = Trip704.routes.getOrNull(Trip704.sel); val go = Trip704.going; val n = Trip704.now
         val me = if (Trip704.stage == "plan") Trip704.from?.let { Pair(it.lat, it.lng) } else s?.let { Pair(it.lat, it.lng) } ?: n?.lat?.let { Pair(it, n.lng!!) } ?: r?.line?.p?.firstOrNull()?.let { Pair(it.lat, it.lng) }; val acc = Trip704.fix?.acc ?: 0.0
         over = Over704(one(e?.let { Pair(it.lat, it.lng) }), one(me), ((s?.dir ?: n?.dir ?: r?.line?.point(0.0)?.dir ?: 0.0) - bearing).toFloat(), if (go && n != null && r != null && n.next.road.isNotEmpty() && n.next.turn != "arrive") one(r.line.point(n.next.at).let { Pair(it.lat, it.lng) }) else null,
             e?.takeIf { it.approx && it.blur > 0 }?.let { at(Near703.ring(it.lat, it.lng, it.blur.toDouble(), 48)) }, if (go && acc > 20 && me != null) at(Near703.ring(me.first, me.second, acc, 36)) else null, if (e != null && r != null && r.gap > 20) r.line.p.lastOrNull()?.let { at(listOf(Pair(it.lat, it.lng), Pair(e.lat, e.lng))) } else null, bearing.toFloat())
@@ -283,7 +284,8 @@ internal fun NavScreen704(net: Net704, t0: MapTarget?, hinge: Hinge?, ask: Boole
     LaunchedEffect(t.stage) { if (t.stage == "there") { steps = false; gear = false } }
     fun leave() { if (t.stage != "go") t.finish(ctx); onBack() }
     BackHandler { when { steps -> steps = false; gear -> gear = false; about -> about = false; found != null -> found = null; pick -> pick = false; else -> leave() } }
-    fun mode2() = if (t.mode == "bicycle") "bike" else t.mode; fun pin() = Pair(t.end!!.lat, t.end!!.lng)
+    fun mode2() = if (t.mode == "bicycle") "bike" else t.mode
+    fun pin() = Pair(t.end!!.lat, t.end!!.lng)
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFFE9EFEE))) {
         val w = maxWidth; val h = maxHeight; val wide = w >= 600.dp || hinge != null; val side = hinge?.left?.minus(14.dp)?.coerceIn(280.dp, 460.dp) ?: min((w * .46f).value, 410f).dp; val low = h < 480.dp; val bars = WindowInsets.safeDrawing.asPaddingValues(); val top = bars.calculateTopPadding(); val bot = bars.calculateBottomPadding(); fun px(v: Dp) = with(den) { v.roundToPx() }
@@ -346,7 +348,8 @@ internal fun NavScreen704(net: Net704, t0: MapTarget?, hinge: Hinge?, ask: Boole
                 if (t.failed && !t.busy) OutlineButton("Try again", { if (t.end == null) t.info() else t.plan() }, Modifier.fillMaxWidth())
                 t.routes.forEachIndexed { i, r -> val on = i == t.sel; Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (on) Color(0xFFF3F7FF) else Color.White).border(1.5.dp, if (on) Route else Brand.Line, RoundedCornerShape(16.dp)).clickable { t.sel = i }.semantics { selected = on }.padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text(Core704.minutes(r.seconds), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Primary); Text(t.dist(r.meters), fontSize = 14.sp, color = Brand.Ink, modifier = Modifier.padding(bottom = 2.dp)) }
-                    @OptIn(ExperimentalLayoutApi::class) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { @Composable fun tag(s: String, warn: Boolean) = Text(s, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (warn) Color(0xFF9A3412) else Brand.Forest, modifier = Modifier.background(if (warn) Color(0xFFFFEDD5) else Color(0xFFD7EBE8), CircleShape).padding(horizontal = 9.dp, vertical = 3.dp)); r.tags.forEach { tag(it, false) }; r.delay?.let { if (it >= 60) tag("+" + Core704.minutes(it.toDouble()) + " traffic", true) else tag("Light traffic", false) } }
+                    @OptIn(ExperimentalLayoutApi::class) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { @Composable fun tag(s: String, warn: Boolean) = Text(s, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (warn) Color(0xFF9A3412) else Brand.Forest, modifier = Modifier.background(if (warn) Color(0xFFFFEDD5) else Color(0xFFD7EBE8), CircleShape).padding(horizontal = 9.dp, vertical = 3.dp))
+                        r.tags.forEach { tag(it, false) }; r.delay?.let { if (it >= 60) tag("+" + Core704.minutes(it.toDouble()) + " traffic", true) else tag("Light traffic", false) } }
                     Text((if (r.roads.isNotEmpty()) "Via " + r.roads.joinToString(", ") + " \u00b7 " else "") + "arrive " + t.clock(r.seconds), fontSize = 12.5.sp, lineHeight = 17.sp, color = Brand.Muted); r.warnings.forEach { Text(it, fontSize = 12.sp, color = Color(0xFF92400E)) } } }
                 if (t.end != null && !small) { val e = t.end!!
                     if (t.routes.isNotEmpty() && t.map?.optJSONObject("three") != null) OutlineButton(if (Keep704.busy) "Saving the map\u2026" else "Keep this map for use without internet", { Keep704.save(ctx) }, Modifier.fillMaxWidth()); if (Keep704.note.isNotEmpty()) Text(Keep704.note, fontSize = 12.5.sp, color = Brand.Muted)
