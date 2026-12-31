@@ -478,13 +478,15 @@ class ScreenShots {
     @Test @Config(sdk = [34], qualifiers = "w412dp-h1500dp-xhdpi") fun s702Tools() = shell("s702_tools") { r -> r.session.cachePut("shell702", res("shell702_landlord.json")); AllTools702Screen(r, {}, { _, _ -> }, "rent") }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h900dp-xhdpi") fun s702Roles() { rule.setContent { LsTheme { androidx.compose.foundation.layout.Column(Modifier.background(androidx.compose.ui.graphics.Color.White).padding(androidx.compose.ui.unit.Dp(16f))) { Roles702(org.json.JSONObject(res("shell702_agent.json")).optJSONArray("roles").objects(), false, "", { _, _ -> }) {} } } }; settle(800); rule.onRoot().captureRoboImage("build/shots/s702_roles.png") }
     /** The real shell, as a visitor: every tab is tapped, the bar stays the same, Explore opens the results and the arrow leads back; private places ask for sign-in. */
+    /** The clock stands still in these tests: let the change through, draw, and look again. */
+    private fun steps702(n: Int) = repeat(n) { rule.waitForIdle(); rule.mainClock.advanceTimeBy(200); Thread.sleep(40) }.also { rule.waitForIdle() }
     private fun texts702() = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("all") { true }).fetchSemanticsNodes().mapNotNull { n -> val t = n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString("/") { it.text }; val l = n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label; if (t == null && l == null) null else (t ?: "") + (if (l != null) "[" + l + "]" else "") }.joinToString(" ; ").take(1800)
     private fun clickLabel702(t: String) = androidx.compose.ui.test.SemanticsMatcher("click label " + t) { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == t }
     private fun walk(name: String) {
         val c = ApplicationProvider.getApplicationContext<android.content.Context>(); Guest.forget(); val asked = mutableListOf<String>(); val s = Session(c)
         rule.mainClock.autoAdvance = false
         rule.setContent { LsTheme { MainShell(s, androidx.compose.runtime.mutableStateOf<String?>(null), guest = true, onSignIn = { asked.add(it) }) {} } }
-        fun tap(t: String) { val all = rule.onAllNodes(clickLabel702(t).or(androidx.compose.ui.test.hasText(t))); all[all.fetchSemanticsNodes().size - 1].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(1200) }
+        fun tap(t: String) { val all = rule.onAllNodes(clickLabel702(t).or(androidx.compose.ui.test.hasText(t))); all[all.fetchSemanticsNodes().size - 1].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); steps702(5) }
         fun bar() { for (t in TABS702) check(rule.onAllNodes(androidx.compose.ui.test.hasText(t.label)).fetchSemanticsNodes().isNotEmpty()) { "tab missing: " + t.label } }
         settle(3000); bar(); tap("Explore"); bar(); check(rule.onAllNodes(androidx.compose.ui.test.hasText("People and services")).fetchSemanticsNodes().isNotEmpty()) { "Explore did not open" }
         rule.onRoot().captureRoboImage("build/shots/$name.png")
@@ -504,11 +506,11 @@ class ScreenShots {
         rule.mainClock.autoAdvance = false
         rule.setContent { LsTheme { backs = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher; MainShell(s, androidx.compose.runtime.mutableStateOf<String?>(null)) {} } }
         fun has(t: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(t)).fetchSemanticsNodes().isNotEmpty()
-        fun tap(t: String) { val all = rule.onAllNodes(clickLabel702(t).or(androidx.compose.ui.test.hasText(t).and(androidx.compose.ui.test.hasClickAction()))); all[all.fetchSemanticsNodes().size - 1].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(700) }
-        fun back() { rule.runOnUiThread { backs!!.onBackPressed() }; settle(700) }
+        fun tap(t: String) { val all = rule.onAllNodes(clickLabel702(t).or(androidx.compose.ui.test.hasText(t).and(androidx.compose.ui.test.hasClickAction()))); all[all.fetchSemanticsNodes().size - 1].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); steps702(4) }
+        fun back() { rule.runOnUiThread { backs!!.onBackPressed() }; steps702(4) }
         fun print() = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("all") { true }).fetchSemanticsNodes().size
         settle(2500); tap("My Workspace"); check(has("Manage")) { "My Workspace did not open" }
-        tap("Explore"); check(!has("Manage")); back(); check(has("Manage")) { "Back from Explore should return to My Workspace" }
+        tap("Explore"); check(!has("Manage")); back(); check(has("Manage")) { "Back from Explore should return to My Workspace; on the screen: " + texts702() }
         tap("Tenants"); check(has("Rent receipts")) { "a section did not open" }
         val bad = mutableListOf<String>(); var n = 0
         d.optJSONArray("tools").objects().forEach { t ->
