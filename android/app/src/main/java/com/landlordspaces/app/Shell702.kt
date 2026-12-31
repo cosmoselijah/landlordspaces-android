@@ -87,7 +87,7 @@ fun icon702(k: String): ImageVector = when (k) {
     "check" -> Icons.Outlined.FactCheck; "layers" -> Icons.Outlined.Layers; "book" -> Icons.Outlined.AutoStories; "store" -> Icons.Outlined.Storefront; "image" -> Icons.Outlined.PhotoLibrary; "tool" -> Icons.Outlined.Build
     "list" -> Icons.Outlined.ListAlt; "briefcase" -> Icons.Outlined.BusinessCenter; "wallet" -> Icons.Outlined.AccountBalanceWallet; "bank" -> Icons.Outlined.AccountBalance; "shield" -> Icons.Outlined.Shield
     "handshake" -> Icons.Outlined.Handshake; "bookmark" -> Icons.Outlined.BookmarkBorder; "alert" -> Icons.Outlined.Gavel; "key" -> Icons.Outlined.Key; "money" -> Icons.Outlined.Payments; "truck" -> Icons.Outlined.LocalShipping
-    "search" -> Icons.Outlined.PersonSearch; "heart" -> Icons.Outlined.FavoriteBorder; "calc" -> Icons.Outlined.Calculate; "star" -> Icons.Outlined.Star; "bolt" -> Icons.Outlined.Bolt; "eye" -> Icons.Outlined.Visibility
+    "search" -> Icons.Outlined.PersonSearch; "heart" -> Icons.Outlined.FavoriteBorder; "calc" -> Icons.Outlined.Calculate; "star" -> Icons.Outlined.StarBorder; "bolt" -> Icons.Outlined.Bolt; "eye" -> Icons.Outlined.Visibility
     "file" -> Icons.Outlined.Description; "badge" -> Icons.Outlined.VerifiedUser; "flag" -> Icons.Outlined.Flag; "help" -> Icons.Outlined.HelpOutline; else -> Icons.Outlined.Apps
 }
 
@@ -102,10 +102,14 @@ private fun HeadIcon(icon: ImageVector, label: String, badge: Int, onClick: () -
     }
 }
 
+/** The name stays whole on small phones and with very large phone text. */
+@Composable
+private fun nameScale702(): Float { val c = androidx.compose.ui.platform.LocalConfiguration.current; val fs = c.fontScale.coerceAtLeast(1f); return (if (c.screenWidthDp < 400) 0.94f else 1f) / fs * minOf(fs, if (c.screenWidthDp < 400) 1f else 1.1f) }
+
 @Composable
 fun Header702(guest: Boolean, name: String, avatar: String, msgs: Int, alerts: Int, onMax: () -> Unit, onMessages: () -> Unit, onAlerts: () -> Unit, onProfile: () -> Unit, onSignIn: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(Color.White).statusBarsPadding().padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        LsLogo(32.dp); Box(Modifier.weight(1f).padding(start = 8.dp)) { LsWordmark(16.sp, Brand.Ink) }
+        LsLogo(32.dp); Box(Modifier.weight(1f).padding(start = 8.dp)) { LsWordmark(16.sp * nameScale702(), Brand.Ink) }
         Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Ask Max, the AI assistant") { onMax() }, contentAlignment = Alignment.Center) { MaxFace(29.dp, "Ask Max, the AI assistant") }
         if (guest) Text("Sign in", color = Brand.Primary, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(20.dp)).border(1.5.dp, Brand.Primary, RoundedCornerShape(20.dp)).clickable { onSignIn() }.padding(horizontal = 16.dp, vertical = 10.dp))
         else {
@@ -251,7 +255,7 @@ private fun Online702(repo: Repo, o: JSONObject, reload: () -> Unit) {
                     .onFailure { e -> note = friendly(e); if (want && e is ApiError && e.status == 400) ProOnline.goOffline(ctx, note) else if (want) note = "You will be online as soon as there is a connection." }
                 busy = false
             }
-        }, enabled = verified && !busy, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF15803D)), modifier = Modifier.semantics { contentDescription = "Online for jobs"; stateDescription = if (on) "On" else "Off" })
+        }, enabled = verified && !busy, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF15803D), uncheckedTrackColor = Color(0xFFE2E8EE), uncheckedThumbColor = Color(0xFF64748B), uncheckedBorderColor = Color(0xFF64748B)), modifier = Modifier.semantics { contentDescription = "Online for jobs"; stateDescription = if (on) "On" else "Off" })
     } }
 }
 
@@ -373,7 +377,7 @@ fun Explore702(wide: Boolean, open: (String, String) -> Unit, search: () -> Unit
         } }
         item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Properties", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Brand.Ink)
-            KINDS.chunked(if (wide) 6 else 3).forEach { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { x ->
+            KINDS.chunked(if (wide) 6 else if (androidx.compose.ui.platform.LocalConfiguration.current.fontScale > 1.15f) 2 else 3).forEach { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { x ->
                 Column(Modifier.weight(1f).clip(CARD).background(x.tone).clickable(onClickLabel = x.label) { open(x.label, x.to) }.heightIn(min = 96.dp).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) { Icon(x.icon, null, Modifier.size(27.dp), tint = Brand.PrimaryDark); Text(x.label, fontSize = 13.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, color = Brand.Ink, modifier = Modifier.padding(top = 12.dp)) }
             } } }
         } }

@@ -141,6 +141,7 @@ jobs:
           done
           ls -la app/build/shots || true
           grep -E 'ScreenShots > .*FAILED' -A4 "$RUNNER_TEMP/t.log" || echo 'All screen tests passed'
+          cat app/build/shots/*.txt 2>/dev/null || true
       - name: Print small copies (design review reads them from the log)
         run: |
           cd app/build/shots 2>/dev/null || exit 0

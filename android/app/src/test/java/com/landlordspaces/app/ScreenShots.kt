@@ -490,9 +490,35 @@ class ScreenShots {
         tap("Search"); check(rule.onAllNodes(androidx.compose.ui.test.hasText("People and services")).fetchSemanticsNodes().isEmpty()) { "search results did not open" }; bar()
         tap("Explore"); check(rule.onAllNodes(androidx.compose.ui.test.hasText("People and services")).fetchSemanticsNodes().isNotEmpty()) { "Explore did not come back" }
         tap("Saved"); check(asked.size == 1) { "Saved should ask a visitor to sign in" }; tap("Profile"); check(asked.size == 2) { "Profile should ask a visitor to sign in" }
-        tap("Home"); bar(); tap("My Workspace"); check(asked.size == 3) { "My Workspace should ask a visitor to sign in" }; Guest.forget()
+        tap("Home"); bar(); tap(if (name.endsWith("tablet")) "Workspace" else "My Workspace"); check(asked.size == 3) { "My Workspace should ask a visitor to sign in" }; Guest.forget()
         java.io.File("build/shots/$name.ok").writeText("ok")
     }
     @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s702Walk() = walk("s702_walk")
     @Test @Config(sdk = [34], qualifiers = "w1000dp-h800dp-hdpi") fun s702WalkTablet() = walk("s702_walk_tablet")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1100dp-xhdpi") fun s702Open() = shell("s702_open") { r -> androidx.compose.foundation.layout.Column(Modifier.background(Brand.Bg).padding(androidx.compose.ui.unit.Dp(16f))) { Sections702(org.json.JSONObject(res("shell702_landlord.json")), "properties", {}) { _, _ -> } } }
+    /** My Workspace as a member (no server): the page keeps its place while tabs change, and every single tool opens a screen and comes back. */
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h5200dp-mdpi") fun s702Tour() {
+        val c = ApplicationProvider.getApplicationContext<android.content.Context>(); Guest.forget(); val s = Session(c); val d = org.json.JSONObject(res("shell702_landlord.json")); s.cachePut("shell702", d.toString()); SpotKeep.offerDone(c)
+        var backs: androidx.activity.OnBackPressedDispatcher? = null
+        rule.mainClock.autoAdvance = false
+        rule.setContent { LsTheme { backs = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher; MainShell(s, androidx.compose.runtime.mutableStateOf<String?>(null)) {} } }
+        fun has(t: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(t)).fetchSemanticsNodes().isNotEmpty()
+        fun tap(t: String) { val all = rule.onAllNodes(clickLabel702(t).or(androidx.compose.ui.test.hasText(t).and(androidx.compose.ui.test.hasClickAction()))); all[all.fetchSemanticsNodes().size - 1].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(700) }
+        fun back() { rule.runOnUiThread { backs!!.onBackPressed() }; settle(700) }
+        fun print() = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("all") { true }).fetchSemanticsNodes().size
+        settle(2500); tap("My Workspace"); check(has("Manage")) { "My Workspace did not open" }
+        tap("Explore"); check(!has("Manage")); back(); check(has("Manage")) { "Back from Explore should return to My Workspace" }
+        tap("Tenants"); check(has("Rent receipts")) { "a section did not open" }
+        val bad = mutableListOf<String>(); var n = 0
+        d.optJSONArray("tools").objects().forEach { t ->
+            val l = t.str("label")
+            if (!has("What do you want to do?")) tap("All tools")
+            val before = print()
+            val e = runCatching { tap(l) }.exceptionOrNull()
+            if (e != null) bad.add(l + ": " + e.message.orEmpty().take(120)) else if (t.str("to") != "app:tab-saved") { if (print() == before) bad.add("$l: nothing opened"); back(); if (!has("What do you want to do?")) bad.add("$l: Back did not return") } else { check(!has("What do you want to do?")); tap("Home") }
+            n++
+        }
+        java.io.File("build/shots/s702_tour.txt").writeText("$n tools opened, ${bad.size} problems\n" + bad.joinToString("\n"))
+        check(bad.isEmpty()) { "TOUR " + bad.joinToString(" | ") }
+    }
 }

@@ -905,8 +905,9 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
     // v3.30.25: offered once after installing; location is asked for only after "Turn on"
     var offerSpot by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(2500); if (!SpotKeep.offered(context) && stack.isEmpty() && link.value == null) offerSpot = true }
-    if (offerSpot && stack.isEmpty()) { BackHandler { SpotKeep.offerDone(context); offerSpot = false }; SpotOffer(onOpen = { push(SpotRoute) }) { offerSpot = false } }
-    CampaignHost(session, if (offerSpot) AiRoute else stack.lastOrNull() ?: if (dest == "money" || dest == "messages") AiRoute else null, openWeb) // v3.30.16: notices and banners, one queue
+    if (offerSpot && stack.isEmpty() && (!modern || dest == "map")) { // v3.37.0: only where a place matters, never over the first page
+        BackHandler { SpotKeep.offerDone(context); offerSpot = false }; SpotOffer(onOpen = { push(SpotRoute) }) { offerSpot = false } }
+    CampaignHost(session, if (offerSpot && (!modern || dest == "map")) AiRoute else stack.lastOrNull() ?: if (dest == "money" || dest == "messages") AiRoute else null, openWeb) // v3.30.16: notices and banners, one queue
     if (newChat) NewChatSheet({ newChat = false }, { openWeb("Find agents", "/agents") }, { push(NewListingRoute("buy")) }, { push(ServicesRoute) })
     if (creatingHub) CreateSheet(
         onDismiss = { creatingHub = false },
