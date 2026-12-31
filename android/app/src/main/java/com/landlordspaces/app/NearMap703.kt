@@ -219,7 +219,7 @@ internal fun NearMap703(s: Near703State, m: Map703, modifier: Modifier, onHome: 
                 val soft = (size.minDimension / 2 / reach).coerceIn(.22f, 1f); drawPath(ring(1f), Brush.radialGradient(0f to Color(0x3810B981), .6f to Color(0x1210B981), 1f to Color(0x080F766E), center = c, radius = reach.coerceAtLeast(1f)), alpha = soft) // zoomed in, the streets stay clear
                 for (k in 0..2) { val f = (now + k / 3f) % 1f; val a = if (f < .12f) f / .12f else 1f - (f - .12f) / .88f; val p = ring(f.coerceAtLeast(.02f)); drawPath(p, Color(0xFF10B981).copy(alpha = .08f * a * soft)); drawPath(p, Color(0xFF10B981).copy(alpha = .75f * a), style = Stroke(2 * dp)) }
             }
-            fr.lines.forEach { drawLine(Color(0xFFB45309), Offset(it[0], it[1]), Offset(it[2], it[3]), 2.6f * dp, StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(6 * dp, 6 * dp))) }
+            fr.lines.forEach { drawPath(path(it, false), Color(0xFFB45309), style = Stroke(2.6f * dp, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 6 * dp)))) } // as a path: older Android draws a dashed line solid
             fr.way?.let { val p = path(it, false); drawPath(p, Color.White, style = Stroke(9 * dp, cap = StrokeCap.Round, join = StrokeJoin.Round)); drawPath(p, if (fr.walk) Color(0xFFD97706) else Color(0xFF0F766E), style = Stroke(5.5f * dp, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = if (fr.walk) PathEffect.dashPathEffect(floatArrayOf(1f, 9 * dp)) else null)) }
             drawIntoCanvas { cv -> for (up in listOf(false, true)) for (i in fr.pins.indices.reversed()) { val p = fr.pins[i]; if (p.on == up) cv.nativeCanvas.drawBitmap(p.bmp, p.x - p.bmp.width / 2f, p.y - if (p.round) p.bmp.height / 2f else p.bmp.height - 5 * dp, null) } }
             fr.me?.let { drawCircle(Color(0x380EA5A0), 16 * dp, it); drawCircle(Color.White, 10 * dp, it); drawCircle(Color(0xFF0EA5A0), 7 * dp, it) }
@@ -360,11 +360,11 @@ internal fun NearMapScreen(net: Net703?, key: String, hinge: Hinge?, directions:
     Column(Modifier.fillMaxSize().background(Color.White)) {
         TopBar("Nearby infrastructure", { if (card) card = false else onBack() }) { Image(painterResource(R.drawable.ls_logo), null, Modifier.padding(end = 14.dp).size(28.dp)) }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val shape = "${maxWidth.value.toInt()}x${maxHeight.value.toInt()}"; LaunchedEffect(shape) { val was = s.shape; s.shape = shape; if (was.isNotEmpty() && was != shape) { delay(350); s.spot(s.sel)?.let { m.see(listOf(Pair(it.lat, it.lng))) } ?: m.fit() } } // turned, unfolded or resized: the circle finds its place again
             val wide = maxWidth >= 600.dp || hinge != null; val part = (1f - 310f / maxWidth.value).coerceIn(.5f, .68f); val h = with(den) { maxHeight.toPx() }; fun px(v: Int) = with(den) { v.dp.roundToPx() }
             if (m.broken) Column(Modifier.fillMaxSize().padding(16.dp)) { Text("This phone cannot draw the map. The places are listed here.", fontSize = 13.sp, color = Brand.Muted); LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { panel703(s, act) } }
             else if (wide) {
                 m.pad = { intArrayOf(px(84), px(70), px(70), px(30)) }
-                LaunchedEffect(maxWidth, maxHeight) { delay(250); if (s.sel == null) m.fit() }
                 TwoPane(hinge, part, Modifier, start = { stage(true) }, end = { LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), state = list, contentPadding = PaddingValues(end = 14.dp, top = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) { item("line") { Text(line703(s), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Brand.Primary) }; panel703(s, act) } })
             } else {
                 val low = with(den) { 74.dp.toPx() } + WindowInsets.navigationBars.getBottom(den); val stops = listOf(low, h * .46f, h - with(den) { 64.dp.toPx() }).let { a -> listOf(a[0], a[1].coerceAtLeast(a[0] + 1), a[2].coerceAtLeast(a[1] + 2)) }

@@ -171,6 +171,7 @@ class Near703State(val key: String) {
     var ask by mutableIntStateOf(0)
     var legs by mutableStateOf<Map<String, Legs703>>(emptyMap())
     var me by mutableStateOf<Pair<Double, Double>?>(null)
+    var shape = ""
     var camera: org.maplibre.android.camera.CameraPosition? = null
     private val answers = sortedMapOf<Int, Answer703>()
 
