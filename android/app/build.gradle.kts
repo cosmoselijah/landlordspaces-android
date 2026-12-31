@@ -17,8 +17,9 @@ android {
         applicationId = "com.landlordspaces.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 115
-        versionName = "3.37.0"
+        versionCode = 116
+        versionName = "3.38.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Google Navigation SDK key: from the MAPS_API_KEY repository secret at build time, never stored in the code.
         val mapsKey = System.getenv("MAPS_API_KEY") ?: ""
         manifestPlaceholders["MAPS_API_KEY"] = mapsKey
@@ -47,6 +48,7 @@ android {
         }
     }
 
+    sourceSets.getByName("androidTest").assets.srcDir("src/test/resources") // the same sample answers in both kinds of test
     buildFeatures {
         compose = true
         buildConfig = true
@@ -71,6 +73,7 @@ configurations.all { exclude(group = "com.google.android.gms", module = "play-se
 
 dependencies {
     implementation("com.google.android.libraries.navigation:navigation:7.9.1")
+    implementation("org.maplibre.gl:android-sdk-opengl:13.6.1") // v3.38.0: the neighbourhood map, drawn natively. OpenGL ES runs on every phone the app supports
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)
@@ -97,6 +100,9 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.43.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.43.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("com.google.zxing:core:3.5.3") // v3.30.24: reads the QR code in a chosen photo or PDF, on the phone
     implementation("com.google.android.gms:play-services-location:21.3.0") // Fused Location Provider: readings only while the app is open

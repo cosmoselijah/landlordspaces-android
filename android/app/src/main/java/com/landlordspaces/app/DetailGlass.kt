@@ -233,7 +233,7 @@ fun DetailGlass(
                     }
                 }
                 DetailFacts(x)
-                NearbyPanel(repo, key)
+                NearSection703(repo, key, target, l.priceText) // v3.38.0: a real map; the earlier card stays for a website or phone that cannot show it
                 val pin = target.pin
                 if (pin != null) Column(Modifier.fillMaxWidth().glass().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Location", fontWeight = FontWeight.ExtraBold, color = Glass.Text, fontSize = 15.sp)

@@ -524,4 +524,46 @@ class ScreenShots {
         java.io.File("build/shots/s702_tour.txt").writeText("$n tools opened, ${bad.size} problems\n" + bad.joinToString("\n"))
         check(bad.isEmpty()) { "TOUR " + bad.joinToString(" | ") }
     }
+
+    // v3.38.0: the neighbourhood map. Sample places from the website's own service running on a test machine; the map engine itself is tested on the emulator.
+    private fun near703(f: String) = Answer703(org.json.JSONObject(res(f)))
+    private fun state703(f: String, r: Int = 2000, set: (Near703State) -> Unit = {}): Near703State { Near703.forget(); Near703.testing = true; Near703.radius = 2000; return Near703.state("15").apply { title = "SAMPLE 4 bedroom duplex"; price = "\u20a6250,000,000"; areaName = "Victoria Island, Lagos"; choose(r); put(near703(f)); legs = mapOf("n2368" to Near703.legs(org.json.JSONObject(res("near703_leg_a.json"))), "n2300" to Near703.legs(org.json.JSONObject(res("near703_leg_b.json")))); set(this) } }
+    private fun big703(name: String, f: String = "near703_2km.json", r: Int = 2000, font: Float = 1f, set: (Near703State) -> Unit = {}) { if (font != 1f) org.robolectric.RuntimeEnvironment.setFontScale(font); state703(f, r, set); spotShot(name) { Box(Modifier.fillMaxSize()) { NearMapScreen(null, "15", null, {}) {} } } }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1500dp-xhdpi") fun s703Section() { state703("near703_2km.json"); spotShot("s703_section") { Box(Modifier.fillMaxSize().background(Brand.Bg).padding(androidx.compose.ui.unit.Dp(14f))) { NearSection703(null, "15", MapTarget("SAMPLE home", "", "Lagos", "", 6.4248, 3.4121), "\u20a6250,000,000") } } }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s703Phone() = big703("s703_phone")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s703Closed() = big703("s703_closed") { it.sheet = 0 }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s703Full() = big703("s703_full") { it.sheet = 2 }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s703Wide10() = big703("s703_10km", "near703_10km.json", 10000)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s703Place() = big703("s703_place") { it.open("health"); it.pick("n2368"); it.sheet = 2 }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s703Compare() = big703("s703_compare") { it.compare("n2368"); it.compare("n2300"); it.view = "cmp" }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s703Hidden() = big703("s703_hidden", "near703_hidden.json")
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h740dp-xhdpi") fun s703Big() = big703("s703_big", font = 1.4f)
+    @Test @Config(sdk = [34], qualifiers = "w800dp-h1280dp-hdpi") fun s703Tablet() = big703("s703_tablet") { it.open("school") }
+    @Test @Config(sdk = [34], qualifiers = "w915dp-h412dp-xhdpi") fun s703Turned() = big703("s703_turned") { it.open("health"); it.pick("n2368") }
+    @Test @Config(sdk = [34], qualifiers = "w740dp-h840dp-hdpi") fun s703Fold() { state703("near703_2km.json"); spotShot("s703_fold") { Box(Modifier.fillMaxSize()) { NearMapScreen(null, "15", Hinge(androidx.compose.ui.unit.Dp(360f), androidx.compose.ui.unit.Dp(20f)), {}) {} } } }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s703Offline() { Near703.forget(); Near703.testing = true; Near703.state("15").trouble = "offline"; spotShot("s703_offline") { Box(Modifier.fillMaxSize()) { NearMapScreen(null, "15", null, {}) {} } } }
+    @Test @Config(sdk = [34]) fun s703Rules() {
+        val a = near703("near703_10km.json"); check(a.spots.size == 773 && a.kinds.size == 10 && !a.area && a.three != null) { a.spots.size }; val s = state703("near703_10km.json", 10000)
+        fun straight(p: Spot703): Double { val r = 6371000.0; val x = Math.toRadians(p.lat - a.home!!.lat); val y = Math.toRadians(p.lng - a.home!!.lng); val h = Math.sin(x / 2) * Math.sin(x / 2) + Math.cos(Math.toRadians(p.lat)) * Math.cos(Math.toRadians(a.home!!.lat)) * Math.sin(y / 2) * Math.sin(y / 2); return 2 * r * Math.asin(Math.sqrt(h)) }
+        check(a.spots.all { Math.abs(straight(it) - it.m) < 3 + it.m * 0.002 }) { "distance" }
+        for (r in Near703.RADII) { s.choose(r); check(s.inside.all { it.m <= r } && s.inside.size == a.spots.count { it.m <= r }) { "radius $r" } }; check(Near703.radius == 10000)
+        s.choose(1000); s.open("health"); check(s.shown.isNotEmpty() && s.shown.all { it.k == "health" && it.m <= 1000 }); s.pick("n2368"); check(s.view == "place"); check(s.back() && s.view == "list"); check(s.back() && s.view == "home" && s.kind == null); s.sheet = 1; check(!s.back())
+        s.pick("n2300"); s.choose(500); check(s.sel == null && s.view == "home") { "a place outside the new distance is let go" }
+        s.choose(10000); val ids = a.spots.take(5).map { it.id }; check(ids.take(4).all { s.compare(it) } && !s.compare(ids[4]) && s.compare(ids[0]) && s.cmp.size == 3)
+        val g = Near703.group(a.spots, 46f, 1000f, 1000f, setOf(ids[0])) { Pair(500f + ((it.lng - a.home!!.lng) * 4000).toFloat(), 500f - ((it.lat - a.home!!.lat) * 4000).toFloat()) }; check(g.sumOf { it.all.size } == 773 && g.count { it.alone } == 1 && g.first { it.alone }.all.size == 1) { g.sumOf { it.all.size } }
+        for (i in g.indices) for (j in 0 until i) if (!g[i].alone && !g[j].alone) check(Math.hypot((g[i].x - g[j].x).toDouble(), (g[i].y - g[j].y).toDouble()) >= 46) { "two groups touch" }
+        check(Near703.dist(340, false) == "340 m" && Near703.dist(1350, false) == "1.4 km" && Near703.dist(12, false) == "10 m" && Near703.dist(1609, true) == "1.0 mi" && Near703.dist(100, true) == "330 ft" && Near703.mins(311) == "5 min" && Near703.mins(3900) == "1 h 5 min") { Near703.dist(1350, false) + Near703.dist(1609, true) + Near703.dist(100, true) }
+        val l = Near703.unpack("_p~iF~ps|U_ulLnnqC_mqNvxq`@"); check(l.size == 3 && l[0] == Pair(38.5, -120.2) && l[2] == Pair(43.252, -126.453)) { l }; check(Near703.day("2026-12-31") == "31 Dec 2026"); check(near703("near703_hidden.json").area)
+        val st = org.json.JSONObject(Near703.style(a.map!!, true)); check(st.getJSONArray("layers").length() == 3 && st.getJSONObject("sources").getJSONObject("road").getJSONArray("tiles").getString(0).startsWith("https://"))
+    }
+    /** Reading the answer: waits while the website reads the map, keeps the last answer without a connection, and steps aside on a website that does not have the map yet. */
+    @Test @Config(sdk = [34]) fun s703Load() = kotlinx.coroutines.runBlocking {
+        val kept = HashMap<String, String>(); val asked = mutableListOf<String>(); val full = res("near703_2km.json"); var n = 0
+        fun net(f: (String) -> org.json.JSONObject) = Net703({ asked += it; f(it) }, { k, v -> kept[k] = v }, { kept[it] })
+        Near703.forget(); Near703.radius = 2000; var s = Near703.state("15"); val wait = org.json.JSONObject(full).put("state", "pending").put("again", 2).put("items", org.json.JSONArray())
+        s.load(net { if (n++ == 0) wait else org.json.JSONObject(full) }) { true }; check(s.inside.size == 34 && s.trouble == "" && asked.size == 2 && kept.keys == setOf("near703:15:2000")) { asked }
+        s.choose(500); s.load(net { error("no new question is needed for a smaller distance") }) { true }; check(s.inside.all { it.m <= 500 } && asked.size == 2)
+        Near703.forget(); Near703.radius = 2000; s = Near703.state("15"); val j = kotlinx.coroutines.withTimeoutOrNull(2500) { s.load(net { throw java.io.IOException("offline") }) { true } }; check(j == null && s.inside.size == 34 && s.data!!.saved && s.trouble == "offline") { s.trouble }
+        Near703.forget(); s = Near703.state("15"); s.load(net { throw ApiError("not_found", "x", 404) }) { true }; check(s.missing)
+    }
 }

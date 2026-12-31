@@ -96,7 +96,7 @@ object Guest {
     private val PRIVATE = Regex("^/(account|messages|saved|wallet|business|crm|pro|profile|community/me)(/|\\?|$)")
     fun may(s: Screen): Boolean = when (s) {
         is PageRoute -> !PRIVATE.containsMatchIn(s.path)
-        is ListingScreen, is GalleryRoute, is MapRoute, is PersonRoute, is ShowroomRoute, is MortgageRoute, is ServiceRequestRoute, is NavToRoute, is LinkGoneRoute, is AskWordsRoute, is AskAiRoute -> true
+        is ListingScreen, is GalleryRoute, is MapRoute, is NearMapRoute, is PersonRoute, is ShowroomRoute, is MortgageRoute, is ServiceRequestRoute, is NavToRoute, is LinkGoneRoute, is AskWordsRoute, is AskAiRoute -> true
         is PortfoliosRoute -> !s.saved
         is PortfolioRoute, is PfProjectRoute, is PfConfirmRoute -> true // v3.31.0
         SpotRoute -> true // v3.30.25: finding coordinates needs no account; saving them does

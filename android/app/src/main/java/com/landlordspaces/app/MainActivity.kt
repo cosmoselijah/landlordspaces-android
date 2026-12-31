@@ -814,6 +814,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                 AiRoute -> AiScreen(repo, { pop() }, openWeb, openListing)
                 is AskAiRoute -> AiScreen(repo, { pop() }, openWeb, openListing, s)
                 is MapRoute -> MapScreen(s.target, s.auto, { pop() })
+                is NearMapRoute -> NearMapScreen(remember(repo) { Net703(repo) }, s.key, hinge, { push(MapRoute(it, true)) }) { pop() } // v3.38.0
                 DealsRoute -> DealsGlass(repo, { pop() }, { push(DealRoute(it, false)) }, { push(DealRoute(it, true)) })
                 is DealRoute -> DealDetailGlass(repo, s.id, s.deposit, { pop() })
                 ConnectRoute -> ConnectGlass(repo, { pop() }, openWeb, { tg -> push(MapRoute(tg, true)) })

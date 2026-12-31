@@ -135,7 +135,7 @@ jobs:
       - name: Render screens
         run: |
           for attempt in 1 2 3 4; do
-            gradle --no-daemon :app:testDebugUnitTest --tests 'com.landlordspaces.app.ScreenShots' 2>&1 | tee "$RUNNER_TEMP/t.log" || true
+            gradle --no-daemon :app:testDebugUnitTest --tests 'com.landlordspaces.app.ScreenShots.s703*' 2>&1 | tee "$RUNNER_TEMP/t.log" || true
             grep -q 'status code 429\|Too Many Requests\|classMethod FAILED' "$RUNNER_TEMP/t.log" || break
             echo "Maven Central busy (attempt $attempt); waiting"; sleep $((attempt * 120))
           done
@@ -156,3 +156,49 @@ jobs:
           path: |
             android/app/build/shots/*.png
             android/app/build/reports/tests/testDebugUnitTest/**
+
+  # v3.38.0: the neighbourhood map on real Android systems, with the real map engine and real touches. Never blocks the app build.
+  phone:
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 34]
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" > local.properties
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Build the test app
+        run: |
+          for attempt in 1 2 3; do gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest 2>&1 | tee "$RUNNER_TEMP/b.log" && [ "${PIPESTATUS[0]}" = 0 ] && break; grep -qE 'status code (429|5[0-9][0-9])|Too Many' "$RUNNER_TEMP/b.log" || { grep -E '^e: ' "$RUNNER_TEMP/b.log" | head -40; exit 1; }; sleep $((attempt * 90)); done
+      - name: Try the map on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          cores: 4
+          ram-size: 4096M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash android/tools/phone703.sh
+      - name: Print small copies (design review reads them from the log)
+        if: always()
+        run: |
+          cat /tmp/near/steps.txt || true
+          for f in /tmp/near/*.png; do [ -f "$f" ] || continue; n=$(basename "${f%.png}"); ffmpeg -loglevel error -y -i "$f" -vf "scale='min(620,iw)':-1" -q:v 5 "/tmp/$n.jpg" && base64 -w 60000 "/tmp/$n.jpg" | sed "s/^/SHOT $n /"; done

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Test builds only: a small page that holds the neighbourhood map, so it can be tried on a real Android system without an account. Never in the app people install. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name=".NearHost703" android:exported="true" android:theme="@style/Theme.LandlordSpaces" />
+    </application>
+</manifest>
