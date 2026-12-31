@@ -13,9 +13,9 @@ import androidx.compose.ui.unit.dp
 
 /** Test builds only. The property section, the big map and a stand-in for the directions page, joined the way the app joins them. It is made again on every turn of the screen, on purpose. */
 class NearHost703 : androidx.fragment.app.FragmentActivity() {
-    companion object { val stack = mutableStateListOf<Screen>(); var net: Net703? = null; var went by mutableStateOf<MapTarget?>(null) }
+    companion object { val stack = mutableStateListOf<Screen>(); var net: Net703? = null; var went by mutableStateOf<MapTarget?>(null); var now: NearHost703? = null }
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState); enableEdgeToEdge(); Nav621.push = { stack.add(it) }
+        super.onCreate(savedInstanceState); now = this; enableEdgeToEdge(); Nav621.push = { stack.add(it) }
         setContent { LsTheme { val hinge = rememberHinge()
             when (val top = stack.lastOrNull()) {
                 is NearMapRoute -> NearMapScreen(net, top.key, hinge, { went = it; stack.add(MapRoute(it, true)) }) { stack.removeAt(stack.lastIndex) }

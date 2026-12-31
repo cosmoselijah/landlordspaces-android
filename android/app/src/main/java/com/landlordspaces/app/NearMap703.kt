@@ -113,7 +113,8 @@ internal class Map703(val s: Near703State, val inline: Boolean) {
         density = ctx.resources.displayMetrics.density; MapLibre.getInstance(ctx.applicationContext)
         val h = s.data?.home; val o = MapLibreMapOptions.createFromAttributes(ctx).textureMode(true).logoEnabled(false).attributionEnabled(false).compassEnabled(false)
         o.camera((if (inline) null else s.camera) ?: CameraPosition.Builder().target(LatLng(h?.lat ?: 0.0, h?.lng ?: 0.0)).zoom(12.5).build())
-        MapView(ctx, o).also { v -> view = v; v.onCreate(null); if (lowRam(ctx)) v.setMaximumFps(30); v.addOnDidFailLoadingMapListener { if (s.mode == "3d" && !three) v.post { flat("The 3D map could not be opened just now. The normal map is back.") } }; v.getMapAsync { begin(it) } }
+        MapView(ctx, o).also { v -> view = v; v.onCreate(null); v.importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS; // the page describes the map itself, in plain words
+            if (lowRam(ctx)) v.setMaximumFps(30); v.addOnDidFailLoadingMapListener { if (s.mode == "3d" && !three) v.post { flat("The 3D map could not be opened just now. The normal map is back.") } }; v.getMapAsync { begin(it) } }
     } catch (e: Throwable) { broken = true; android.view.View(ctx) } // a phone the map engine does not support: the earlier card is shown
 
     private fun begin(m: MapLibreMap) {
@@ -170,13 +171,13 @@ internal class Map703(val s: Near703State, val inline: Boolean) {
             a.filter { it != s.route?.id }.mapNotNull { s.spot(it) }.map { at(listOf(Pair(h.lat, h.lng), Pair(it.lat, it.lng))) }, s.route?.let { at(it.line) }, s.route?.way == "walk", s.me?.let { at(listOf(it)) }?.let { Offset(it[0], it[1]) }, pins)
     }
     /** Brings places into the part of the map that nothing covers: beside the buttons and above the sheet. */
-    private fun go(p: List<Pair<Double, Double>>, most: Double, move: Boolean = true) {
-        val m = map ?: return; val v = view ?: return; if (p.isEmpty() || v.width == 0) return; val f = pad(); val c = Near703.aim(p, v.width, v.height, f, density, most)
+    private fun go(p: List<Pair<Double, Double>>, most: Double, move: Boolean = true, pins: Boolean = false) {
+        val m = map ?: return; val v = view ?: return; if (p.isEmpty() || v.width == 0) return; val f = pad().let { a -> if (pins) intArrayOf(a[0] + (26 * density).toInt(), a[1] + (40 * density).toInt(), a[2] + (26 * density).toInt(), a[3] + (8 * density).toInt()) else a }; val c = Near703.aim(p, v.width, v.height, f, density, most)
         val to = CameraPosition.Builder().target(LatLng(c[0], c[1])).zoom(c[2]).bearing(if (s.mode == "3d") m.cameraPosition.bearing else 0.0).tilt(if (s.mode == "3d") m.cameraPosition.tilt else 0.0).padding(0.0, 0.0, 0.0, 0.0).build()
         if (move) m.animateCamera(CameraUpdateFactory.newCameraPosition(to), 650) else { m.moveCamera(CameraUpdateFactory.newCameraPosition(to)); draw() }
     }
     fun fit(move: Boolean = true) { val h = s.data?.home ?: return; go(Near703.ring(h.lat, h.lng, s.r * 1.02, 16), 17.5, move) }
-    fun see(p: List<Pair<Double, Double>>, home: Boolean = true) { val h = s.data?.home ?: return; go(if (home) p + Pair(h.lat, h.lng) else p, if (home) 16.5 else 18.0) }
+    fun see(p: List<Pair<Double, Double>>, home: Boolean = true) { val h = s.data?.home ?: return; go(if (home) p + Pair(h.lat, h.lng) else p, if (home) 16.5 else 18.0, true, true) }
     val zoom get() = map?.cameraPosition?.zoom ?: 0.0
     fun zoom(by: Double) { map?.animateCamera(CameraUpdateFactory.zoomBy(by), 250) }
     fun north() { map?.let { it.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(it.cameraPosition).bearing(0.0).tilt(if (s.mode == "3d") 52.0 else 0.0).build()), 400) } }
@@ -215,8 +216,8 @@ internal fun NearMap703(s: Near703State, m: Map703, modifier: Modifier, onHome: 
             fr.blur?.let { val p = path(it, true); drawPath(p, Color(0x14F59E0B)); drawPath(p, Color(0xFFD97706), style = Stroke(2 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(7 * dp, 5 * dp)))) }
             if (reach >= 4f && c.x > -reach && c.y > -reach && c.x < size.width + reach && c.y < size.height + reach) {
                 fun ring(f: Float) = Path().apply { for (i in 0 until e.size / 2) { val x = c.x + (e[i * 2] - c.x) * f; val y = c.y + (e[i * 2 + 1] - c.y) * f; if (i == 0) moveTo(x, y) else lineTo(x, y) }; close() }
-                drawPath(ring(1f), Brush.radialGradient(0f to Color(0x3810B981), .6f to Color(0x1210B981), 1f to Color(0x080F766E), center = c, radius = reach.coerceAtLeast(1f)))
-                for (k in 0..2) { val f = (now + k / 3f) % 1f; val a = if (f < .12f) f / .12f else 1f - (f - .12f) / .88f; val p = ring(f.coerceAtLeast(.02f)); drawPath(p, Color(0xFF10B981).copy(alpha = .08f * a)); drawPath(p, Color(0xFF10B981).copy(alpha = .75f * a), style = Stroke(2 * dp)) }
+                val soft = (size.minDimension / 2 / reach).coerceIn(.22f, 1f); drawPath(ring(1f), Brush.radialGradient(0f to Color(0x3810B981), .6f to Color(0x1210B981), 1f to Color(0x080F766E), center = c, radius = reach.coerceAtLeast(1f)), alpha = soft) // zoomed in, the streets stay clear
+                for (k in 0..2) { val f = (now + k / 3f) % 1f; val a = if (f < .12f) f / .12f else 1f - (f - .12f) / .88f; val p = ring(f.coerceAtLeast(.02f)); drawPath(p, Color(0xFF10B981).copy(alpha = .08f * a * soft)); drawPath(p, Color(0xFF10B981).copy(alpha = .75f * a), style = Stroke(2 * dp)) }
             }
             fr.lines.forEach { drawLine(Color(0xFFB45309), Offset(it[0], it[1]), Offset(it[2], it[3]), 2.6f * dp, StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(6 * dp, 6 * dp))) }
             fr.way?.let { val p = path(it, false); drawPath(p, Color.White, style = Stroke(9 * dp, cap = StrokeCap.Round, join = StrokeJoin.Round)); drawPath(p, if (fr.walk) Color(0xFFD97706) else Color(0xFF0F766E), style = Stroke(5.5f * dp, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = if (fr.walk) PathEffect.dashPathEffect(floatArrayOf(1f, 9 * dp)) else null)) }
