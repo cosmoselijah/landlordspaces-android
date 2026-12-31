@@ -124,7 +124,7 @@ fun DetailGlass(
         }
         val l = x.base
         val place = x.address.ifEmpty { l.area }
-        val target = MapTarget(l.title, place, l.area, l.cover, l.lat, l.lng)
+        val target = MapTarget(l.title, place, l.area, l.cover, l.lat, l.lng, l.id.toString())
 
         val gallery: @Composable (Modifier) -> Unit = { m ->
             val shots = remember(x) { shotsOf(x) }

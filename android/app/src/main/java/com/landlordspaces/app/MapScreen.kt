@@ -95,12 +95,13 @@ import java.net.URLEncoder
 import kotlin.coroutines.resume
 
 /** Where a property is. Coordinates come from the property itself; if it has none, the address is looked up and never guessed. */
-class MapTarget(val title: String, val address: String, val area: String, val cover: String, val lat: Double?, val lng: Double?) {
+/** [key] is the property's number. With it the website decides where the route may end, so a hidden home stays hidden. */
+class MapTarget(val title: String, val address: String, val area: String, val cover: String, val lat: Double?, val lng: Double?, val key: String = "") {
     val pin: Pair<Double, Double>?
         get() {
             val a = lat
             val b = lng
-            return if (a != null && b != null && !(a == 0.0 && b == 0.0)) Pair(a, b) else null
+            return if (a != null && b != null && !a.isNaN() && !b.isNaN() && !(a == 0.0 && b == 0.0)) Pair(a, b) else null
         }
 }
 

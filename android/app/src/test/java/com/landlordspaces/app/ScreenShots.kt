@@ -568,4 +568,35 @@ class ScreenShots {
         Near703.forget(); Near703.radius = 2000; s = Near703.state("15"); val j = kotlinx.coroutines.withTimeoutOrNull(2500) { s.load(net { throw java.io.IOException("offline") }) { true } }; check(j == null && s.inside.size == 34 && s.data!!.saved && s.trouble == "offline") { s.trouble }
         Near703.forget(); s = Near703.state("15"); s.load(net { throw ApiError("not_found", "x", 404) }) { true }; check(s.missing)
     }
+
+    // v3.39.0: navigation. Real routes of the routing engine on real roads (central Helsinki); the property is a sample
+    private fun j704(f: String) = org.json.JSONObject(res(f))
+    private fun nav704(name: String, route: String? = "nav704_drive.json", at: Double = -1.0, there: Boolean = false, info: String = "nav704_info.json", mode: String = "drive", font: Float = 1f, hinge: Hinge? = null, set: () -> Unit = {}) {
+        if (font != 1f) org.robolectric.RuntimeEnvironment.setFontScale(font); Near703.testing = true; val c = ApplicationProvider.getApplicationContext<android.content.Context>(); val i = j704(info)
+        Trip704.stageFor(c, i, route?.let { j704(it) }, MapTarget(i.getJSONObject("property").getString("title"), "", "", "", null, null, "15"), at, there, mode); set()
+        spotShot(name) { Box(Modifier.fillMaxSize()) { NavScreen704(Net704({ i }, { _, _ -> i }, { i }, { _, _ -> }, { null }), null, hinge, false, false, {}, {}, {}) {} } } }
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s704Plan() = nav704("s704_plan", "nav704_alts.json")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h1700dp-xhdpi") fun s704PlanLong() = nav704("s704_plan_long", "nav704_alts.json")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s704Hidden() = nav704("s704_hidden", "nav704_private.json", info = "nav704_hidden.json")
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s704Go() = nav704("s704_go", at = 160.0)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s704Then() = nav704("s704_then", at = 5.0)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi") fun s704There() = nav704("s704_there", at = 1475.0, there = true)
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h740dp-xhdpi") fun s704Big() = nav704("s704_big", at = 160.0, font = 1.4f)
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h740dp-xhdpi") fun s704BigPlan() = nav704("s704_big_plan", "nav704_alts.json", font = 1.4f)
+    @Test @Config(sdk = [34], qualifiers = "w915dp-h412dp-xhdpi") fun s704Turned() = nav704("s704_turned", at = 160.0)
+    @Test @Config(sdk = [34], qualifiers = "w915dp-h412dp-xhdpi") fun s704TurnedPlan() = nav704("s704_turned_plan", "nav704_alts.json")
+    @Test @Config(sdk = [34], qualifiers = "w800dp-h1280dp-hdpi") fun s704Tablet() = nav704("s704_tablet", "nav704_alts.json")
+    @Test @Config(sdk = [34], qualifiers = "w1280dp-h800dp-hdpi") fun s704TabletGo() = nav704("s704_tablet_go", at = 160.0)
+    @Test @Config(sdk = [34], qualifiers = "w740dp-h840dp-hdpi") fun s704Fold() = nav704("s704_fold", at = 160.0, hinge = Hinge(androidx.compose.ui.unit.Dp(360f), androidx.compose.ui.unit.Dp(20f)))
+    @Test @Config(sdk = [34], qualifiers = "w740dp-h840dp-hdpi") fun s704FoldThere() = nav704("s704_fold_there", at = 1475.0, there = true, hinge = Hinge(androidx.compose.ui.unit.Dp(360f), androidx.compose.ui.unit.Dp(20f)))
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h200dp-xhdpi") fun s704Bar() { Near703.testing = true; val c = ApplicationProvider.getApplicationContext<android.content.Context>(); Trip704.stageFor(c, j704("nav704_info.json"), j704("nav704_drive.json"), MapTarget("SAMPLE", "", "", "", null, null, "15"), 160.0); spotShot("s704_bar") { Box(Modifier.fillMaxSize().background(Brand.Bg).padding(androidx.compose.ui.unit.Dp(14f))) { NavBar704(Modifier) {} } } }
+    /** The phone's rules and the website's rules must say the same words at the same moments, on the same journeys. */
+    @Test @Config(sdk = [34]) fun s704Rules() {
+        val j = j704("nav704_journeys.json"); val a = j.getJSONArray("journeys"); val bad = mutableListOf<String>(); check(a.length() >= 12)
+        for (k in 0 until a.length()) { val x = a.getJSONObject(k); val e = Engine704(Path704(x.getJSONObject("route")), x.getString("mode"), j.getJSONObject("words").getJSONObject(x.getString("lang")), x.getString("units") == "mi"); val said = org.json.JSONArray().put(e.begin("Test Home")); val off = org.json.JSONArray(); val marks = mutableListOf<String>(); var arr = -1; val f = x.getJSONArray("fixes")
+            for (i in 0 until f.length()) { val p = f.getJSONObject(i); val o = e.update(Fix704(p.getDouble("lat"), p.getDouble("lng"), p.getDouble("acc"), p.getDouble("speed").takeIf { it >= 0 }, p.getDouble("heading").takeIf { it >= 0 }, p.getLong("t"))); o.say?.let { said.put("$i: $it") }; if (o.off) { off.put(i); if (x.getBoolean("fail")) e.failed(p.getLong("t")) }; if (o.arrived && arr < 0) arr = i; if (i % 10 == 0) marks += "[$i,${o.step},${Math.round(o.at)},${Math.round(o.left)},${Math.round(o.seconds)}]" }
+            val w = x.getJSONObject("expect"); if (said.toString() != w.getJSONArray("said").toString()) bad += x.getString("name") + " words " + said + " not " + w.getJSONArray("said"); if (off.toString() != w.getJSONArray("off").toString() || arr != w.getInt("arrived")) bad += x.getString("name") + " off $off arrived $arr"; if (marks.joinToString(",", "[", "]") != w.getJSONArray("marks").toString()) bad += x.getString("name") + " places $marks" }
+        java.io.File("build/shots").mkdirs(); java.io.File("build/shots/s704_rules.txt").writeText("NAVRULES ${a.length()} journeys, ${bad.size} different\n" + bad.joinToString("\n") { it.take(1500) } + "\n"); check(bad.isEmpty()) { bad.size }
+        val p = Path704(j704("nav704_alts.json").getJSONArray("routes").getJSONObject(1)); check(p.tags == listOf("Alternative") && p.delay == null && p.slow.isEmpty() && p.steps.last().turn == "arrive"); check(Core704.meters(90.0, false) == "90 m" && Core704.meters(6400.0, false) == "6.4 km" && Core704.meters(161.0, true) == "550 ft" && Core704.minutes(2880.0) == "48 min" && Core704.minutes(3700.0) == "1 h 2 min") { Core704.meters(161.0, true) }
+    }
 }

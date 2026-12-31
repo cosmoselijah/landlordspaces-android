@@ -203,7 +203,7 @@ fun DetailScreen(
                             }
                             else -> Column {
                                 val place = x.address.ifEmpty { x.base.area }
-                                val target = MapTarget(x.base.title, place, x.base.area, x.base.cover, x.base.lat, x.base.lng)
+                                val target = MapTarget(x.base.title, place, x.base.area, x.base.cover, x.base.lat, x.base.lng, x.base.id.toString())
                                 val pin = target.pin
                                 Surface(
                                     onClick = { openMap(target, false) }, shape = RoundedCornerShape(14.dp), color = Color.White,

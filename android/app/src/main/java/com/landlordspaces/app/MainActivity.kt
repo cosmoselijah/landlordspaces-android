@@ -411,6 +411,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
         }
         when {
             // v3.30.11: every remaining money, saved, viewing, profile and security address has its own screen
+            p == "/app-navigation" -> if (stack.lastOrNull().let { it != NavNowRoute && it !is MapRoute && it !is NavToRoute }) push(NavNowRoute) // v3.39.0: from the navigation notification
             q0 == "/account/coordinates" || p == "app:spot" -> push(SpotRoute) // v3.30.25
             q0 == "/account" || q0 == "/account/dashboard" -> if (modern) go702(Env.WORK, "overview") else { hub = true; go(Env.MARKET, "home") }
             p == "app:messages" || p == "/messages" -> go(Env.WORK, "messages") // v3.37.0: names used by My Workspace and All tools
@@ -813,7 +814,8 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                 HelpRoute, HelpCenterRoute -> HelpCenterScreen(repo, { pop() }, { push(GuideRoute(it)) }, { push(SupportTicketsRoute) }) { push(AiRoute) } // v3.29.0: native Help Centre
                 AiRoute -> AiScreen(repo, { pop() }, openWeb, openListing)
                 is AskAiRoute -> AiScreen(repo, { pop() }, openWeb, openListing, s)
-                is MapRoute -> MapScreen(s.target, s.auto, { pop() })
+                is MapRoute -> NavScreen704(remember(repo) { Net704(repo) }, s.target, hinge, s.auto, false, { k -> stack.remove(s); push(ListingScreen(k)) }, { stack.remove(s); push(ViewingsRoute) }, { t -> MapScreen(t, s.auto, { pop() }) }) { stack.remove(s) } // v3.39.0: the earlier page only for a website without navigation
+                NavNowRoute -> NavScreen704(remember(repo) { Net704(repo) }, null, hinge, false, false, { k -> stack.remove(s); push(ListingScreen(k)) }, { stack.remove(s); push(ViewingsRoute) }, { t -> MapScreen(t, false, { pop() }) }) { stack.remove(s) }
                 is NearMapRoute -> NearMapScreen(remember(repo) { Net703(repo) }, s.key, hinge, { push(MapRoute(it, true)) }) { pop() } // v3.38.0
                 DealsRoute -> DealsGlass(repo, { pop() }, { push(DealRoute(it, false)) }, { push(DealRoute(it, true)) })
                 is DealRoute -> DealDetailGlass(repo, s.id, s.deposit, { pop() })
@@ -899,10 +901,12 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
                 is EscrowRoomRoute -> EscrowRoomScreen(repo, s.ref, { pop() }, openWeb) { push(ServiceOrderRoute(it)) }
                 is ServiceOrderRoute -> ServiceOrderScreen(repo, s.ref, { pop() }) { la, ln, t -> push(NavToRoute(la, ln, t)) }
                 ProConsoleRoute -> ProConsoleScreen(repo, { pop() }, { push(ServiceOrderRoute(it)) }, openWeb)
-                is NavToRoute -> TurnByTurn(Pair(s.lat, s.lng), s.title, "drive") { pop() }
+                is NavToRoute -> NavScreen704(remember(repo) { Net704(repo) }, remember(s) { MapTarget(s.title, "", "", "", s.lat, s.lng) }, hinge, true, true, { k -> stack.remove(s); push(ListingScreen(k)) }, { stack.remove(s); push(ViewingsRoute) }, { t -> TurnByTurn(Pair(s.lat, s.lng), s.title, "drive") { pop() } }) { stack.remove(s) }
             }
         }
     }
+    // v3.39.0: a running journey stays in reach on every page
+    if (stack.lastOrNull().let { it != NavNowRoute && it !is MapRoute && it !is NavToRoute }) Box(Modifier.fillMaxSize()) { NavBar704(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 88.dp)) { t -> push(if (t == null) NavNowRoute else MapRoute(t, true)) } }
     // v3.30.25: offered once after installing; location is asked for only after "Turn on"
     var offerSpot by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(2500); if (!SpotKeep.offered(context) && stack.isEmpty() && link.value == null) offerSpot = true }

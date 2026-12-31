@@ -224,6 +224,11 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+        <!-- v3.39.0: turn-by-turn navigation, only between Start and End; it is started while the app is open, so no background location permission is needed -->
+        <service
+            android:name=".NavService704"
+            android:exported="false"
+            android:foregroundServiceType="location" />
         <service
             android:name=".OnlineService"
             android:exported="false"
