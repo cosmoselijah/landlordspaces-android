@@ -9,7 +9,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.Orientation
@@ -368,16 +368,19 @@ internal fun NearMapScreen(net: Net703?, key: String, hinge: Hinge?, directions:
                 TwoPane(hinge, part, Modifier, start = { stage(true) }, end = { LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), state = list, contentPadding = PaddingValues(end = 14.dp, top = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) { item("line") { Text(line703(s), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Brand.Primary) }; panel703(s, act) } })
             } else {
                 val low = with(den) { 74.dp.toPx() } + WindowInsets.navigationBars.getBottom(den); val stops = listOf(low, h * .46f, h - with(den) { 64.dp.toPx() }).let { a -> listOf(a[0], a[1].coerceAtLeast(a[0] + 1), a[2].coerceAtLeast(a[1] + 2)) }
-                val y = remember { Animatable(stops[s.sheet]) }; LaunchedEffect(s.sheet, h) { y.animateTo(stops[s.sheet], tween(260)) }
+                // one height, moved either by the finger (held) or by the page, never by both
+                var y by remember { mutableFloatStateOf(stops[s.sheet]) }; var held by remember { mutableStateOf(false) }; var turn by remember { mutableIntStateOf(0) }
+                LaunchedEffect(s.sheet, h, low, held, turn) { if (!held && abs(y - stops[s.sheet]) > .5f) animate(y, stops[s.sheet], animationSpec = tween(240)) { v, _ -> y = v } }
                 m.pad = { intArrayOf(px(84), px(70), px(70), px(26) + stops[minOf(1, s.sheet)].roundToInt()) }
-                val settle: suspend (Float) -> Unit = { v -> val near = stops.indices.minByOrNull { abs(stops[it] - y.value) } ?: 1; val to = if (v < -900) stops.indexOfFirst { it > y.value + 1 }.let { if (it < 0) 2 else it } else if (v > 900) stops.indexOfLast { it < y.value - 1 }.coerceAtLeast(0) else near; s.sheet = to; y.animateTo(stops[to], tween(220)) }
-                val nest = remember(h) { object : NestedScrollConnection { // the list pulls the sheet up first and pushes it down when it is at its top
-                    override fun onPreScroll(a: Offset, source: NestedScrollSource): Offset = if (a.y < 0 && y.value < stops[2]) { val was = y.value; val to = (was - a.y).coerceAtMost(stops[2]); scope.launch { y.snapTo(to) }; Offset(0f, was - to) } else Offset.Zero
-                    override fun onPostScroll(c: Offset, a: Offset, source: NestedScrollSource): Offset = if (a.y > 0 && source == NestedScrollSource.UserInput) { val was = y.value; val to = (was - a.y).coerceAtLeast(stops[0]); scope.launch { y.snapTo(to) }; Offset(0f, was - to) } else Offset.Zero
-                    override suspend fun onPreFling(v: Velocity): Velocity { if (stops.none { abs(it - y.value) < 2f }) { settle(v.y); return v }; return Velocity.Zero } } }
+                fun settle(v: Float) { val near = stops.indices.minByOrNull { abs(stops[it] - y) } ?: 1; s.sheet = if (v < -900) stops.indexOfFirst { it > y + 1 }.let { if (it < 0) 2 else it } else if (v > 900) stops.indexOfLast { it < y - 1 }.coerceAtLeast(0) else near; held = false; turn++ }
+                val nest = remember(h, low) { object : NestedScrollConnection { // the list pulls the sheet up first and pushes it down when it is at its top
+                    fun by(d: Float): Offset { val to = (y - d).coerceIn(stops[0], stops[2]); val used = y - to; if (used != 0f) { held = true; y = to }; return Offset(0f, used) }
+                    override fun onPreScroll(a: Offset, source: NestedScrollSource): Offset = if (a.y < 0 && y < stops[2] && source == NestedScrollSource.UserInput) by(a.y) else Offset.Zero
+                    override fun onPostScroll(c: Offset, a: Offset, source: NestedScrollSource): Offset = if (a.y > 0 && source == NestedScrollSource.UserInput) by(a.y) else Offset.Zero
+                    override suspend fun onPreFling(v: Velocity): Velocity { if (held) { settle(v.y); return v }; return Velocity.Zero } } }
                 stage(false)
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(with(den) { y.value.toDp() }).shadow(14.dp, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(Color.White, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).nestedScroll(nest)) {
-                    Column(Modifier.fillMaxWidth().draggable(rememberDraggableState { dy -> scope.launch { y.snapTo((y.value - dy).coerceIn(stops[0], stops[2])) } }, Orientation.Vertical, onDragStopped = { v -> settle(v) }).clickable(onClickLabel = if (s.sheet == 2) "Make the list smaller" else "Make the list bigger") { s.sheet = when (s.sheet) { 0 -> 1; 1 -> 2; else -> 0 } }.semantics { stateDescription = listOf("Closed", "Half open", "Open")[s.sheet] }.heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) { Box(Modifier.size(46.dp, 5.dp).background(Color(0xFFCBD5D5), CircleShape)); Text(line703(s), fontSize = 13.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, color = Brand.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(with(den) { y.toDp() }).shadow(14.dp, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(Color.White, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).nestedScroll(nest)) {
+                    Column(Modifier.fillMaxWidth().draggable(rememberDraggableState { dy -> y = (y - dy).coerceIn(stops[0], stops[2]) }, Orientation.Vertical, onDragStarted = { held = true }, onDragStopped = { v -> settle(v) }).clickable(onClickLabel = if (s.sheet == 2) "Make the list smaller" else "Make the list bigger") { s.sheet = when (s.sheet) { 0 -> 1; 1 -> 2; else -> 0 } }.semantics { stateDescription = listOf("Closed", "Half open", "Open")[s.sheet] }.heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) { Box(Modifier.size(46.dp, 5.dp).background(Color(0xFFCBD5D5), CircleShape)); Text(line703(s), fontSize = 13.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, color = Brand.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 24.dp + with(den) { WindowInsets.navigationBars.getBottom(den).toDp() }), verticalArrangement = Arrangement.spacedBy(9.dp)) { panel703(s, act) }
                 }
             }
