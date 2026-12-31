@@ -372,7 +372,8 @@ internal fun NearMapScreen(net: Net703?, key: String, hinge: Hinge?, directions:
                 var y by remember { mutableFloatStateOf(stops[s.sheet]) }; var held by remember { mutableStateOf(false) }; var turn by remember { mutableIntStateOf(0) }
                 LaunchedEffect(s.sheet, h, low, held, turn) { if (!held && abs(y - stops[s.sheet]) > .5f) animate(y, stops[s.sheet], animationSpec = tween(240)) { v, _ -> y = v } }
                 m.pad = { intArrayOf(px(84), px(70), px(70), px(26) + stops[minOf(1, s.sheet)].roundToInt()) }
-                fun settle(v: Float) { val near = stops.indices.minByOrNull { abs(stops[it] - y) } ?: 1; s.sheet = if (v < -900) stops.indexOfFirst { it > y + 1 }.let { if (it < 0) 2 else it } else if (v > 900) stops.indexOfLast { it < y - 1 }.coerceAtLeast(0) else near; held = false; turn++ }
+                fun settle(v: Float) { val aim = y - v * .16f; val near = stops.indices.minByOrNull { abs(stops[it] - aim) } ?: 1 // where the hand was heading: a flick is one step, a long push goes all the way
+                    s.sheet = if (v < -900) maxOf(near, stops.indexOfFirst { it > y + 1 }.let { if (it < 0) 2 else it }) else if (v > 900) minOf(near, stops.indexOfLast { it < y - 1 }.coerceAtLeast(0)) else near; held = false; turn++ }
                 val nest = remember(h, low) { object : NestedScrollConnection { // the list pulls the sheet up first and pushes it down when it is at its top
                     fun by(d: Float): Offset { val to = (y - d).coerceIn(stops[0], stops[2]); val used = y - to; if (used != 0f) { held = true; y = to }; return Offset(0f, used) }
                     override fun onPreScroll(a: Offset, source: NestedScrollSource): Offset = if (a.y < 0 && y < stops[2] && source == NestedScrollSource.UserInput) by(a.y) else Offset.Zero
