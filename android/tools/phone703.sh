@@ -9,5 +9,6 @@ one() { # class, tag, file
   adb logcat -c; timeout 1500 adb shell am instrument -w -r -e class com.landlordspaces.app.$1 $RUN > /tmp/near/$3.run.txt 2>&1
   adb logcat -d -s $2:I | sed -E "s/^.*$2 *: //" > /tmp/near/$3.txt; [ "$(wc -l < /tmp/near/$3.txt)" -gt 3 ] || { adb logcat -d -s NEAR703:I | sed -E 's/^.*NEAR703 *: //' > /tmp/near/$3.txt; echo "THE TEST DID NOT END" >> /tmp/near/$3.txt; tail -30 /tmp/near/$3.run.txt >> /tmp/near/$3.txt; }
   adb logcat -d -b crash | tail -40 >> /tmp/near/$3.txt; }
-one NavPhoneTest NAVSTEP nav; [ -f tools/only-nav ] || one NearMapPhoneTest NEARSTEP near
+one NavPhoneTest NAVSTEP nav; for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm revoke com.landlordspaces.app android.permission.$p; done # taking a permission away closes the app, so it is done between the tests
+[ -f tools/only-nav ] || one NearMapPhoneTest NEARSTEP near
 cat /tmp/near/nav.txt /tmp/near/near.txt > /tmp/near/steps.txt 2>/dev/null; adb pull /data/local/tmp/near/. /tmp/near/ > /dev/null; ls /tmp/near | head -60
