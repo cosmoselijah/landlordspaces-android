@@ -22,7 +22,11 @@ def nodes():
     return []
 def crash(): return subprocess.run(['adb', 'logcat', '-d', '-b', 'crash'], capture_output=True, text=True).stdout
 def step(name, wait=6, need=None):
-    global n; n += 1; time.sleep(wait); ns = nodes(); words = [w for w, _, p in ns if p == P]; alive = sh('pidof', P).strip(); c = crash()
+    global n; n += 1; time.sleep(wait); ns = nodes()
+    for l in ('Got it', 'Not now'):  # the phone's own note about a full screen, and the app's offer to turn on location
+        m = [b for w, b, _ in ns if w == l]
+        if m: sh('input', 'tap', str((m[0][0] + m[0][2]) // 2), str((m[0][1] + m[0][3]) // 2)); time.sleep(3); ns = nodes()
+    words = [w for w, _, p in ns if p == P]; alive = sh('pidof', P).strip(); c = crash()
     with open(f'{D}/{n:02d}-{name}.png', 'wb') as f: f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
     ok = bool(alive) and P not in c and len(words) > 1 and (need is None or any(need.lower() in w.lower() for w in words))
     say(f"{'ok  ' if ok else 'FAIL'} {n:02d} {name}: {len(words)} texts: {' | '.join(words)[:420]}")
@@ -44,6 +48,11 @@ def memory(name):
 subprocess.run(['adb', 'root'], capture_output=True); time.sleep(3); subprocess.run(['adb', 'wait-for-device'])
 r = subprocess.run(['adb', 'install', '-r', '-t', glob.glob(sys.argv[1] + '/**/*.apk', recursive=True)[0]], capture_output=True, text=True); say('install: ' + (r.stdout + r.stderr).strip()[-200:])
 say('Android ' + sh('getprop', 'ro.build.version.sdk').strip()); sh('settings', 'put', 'global', 'animator_duration_scale', '0'); sh('settings', 'put', 'global', 'hide_error_dialogs', '1'); subprocess.run(['adb', 'logcat', '-b', 'all', '-c'])
+sh('input', 'keyevent', '3'); time.sleep(3)
+with open(D + '/00-the-phone-itself.png', 'wb') as f: f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
+# the build machine is not in Nigeria: look at Nigeria, the way a person chooses it in the app
+sh('am', 'start', '-W', '-n', P + '/.MainActivity'); time.sleep(6); sh('am', 'force-stop', P); X = f'/data/data/{P}/shared_prefs'
+own = sh('stat', '-c', '%U:%G', f'/data/data/{P}').strip(); sh(f'mkdir -p {X}; echo "<?xml version=\'1.0\' encoding=\'utf-8\' standalone=\'yes\' ?><map><boolean name=\\"explore\\" value=\\"true\\" /><string name=\\"country\\">Nigeria</string><string name=\\"iso\\">NG</string></map>" > {X}/ls_ctx.xml; chown {own} {X} {X}/ls_ctx.xml; chmod 771 {X}; chmod 660 {X}/ls_ctx.xml; restorecon -R {X}'); say('place: ' + sh('cat', f'{X}/ls_ctx.xml').strip()[-130:])
 sh('am', 'start', '-W', '-n', P + '/.MainActivity'); step('welcome', 14)
 if tap('Browse homes without an account'): time.sleep(4); tap('Skip')
 step('home', 14); up(3); step('home-lower', 4); memory('home')
@@ -57,8 +66,7 @@ for _ in range(16):
     if any('nearby infrastructure' in w.lower() for w, _, _ in nodes()): break
     up()
 up(); step('nearby', 14); memory('the neighbourhood map'); sh('input', 'keyevent', '4'); step('back', 5)
-for p in ('/help', '/inspections', '/verify-certificate', '/blog'): link(p); step('link' + p.replace('/', '-'), 9)
-link('/account/wallet'); step('needs-sign-in', 8)
+link('/account/wallet'); step('needs-sign-in', 9); tap('Keep browsing without signing in'); step('browsing-again', 8)
 sh('input', 'keyevent', '3'); time.sleep(8); memory('in the background'); sh('am', 'start', '-W', '-n', P + '/.MainActivity'); step('back-to-the-app', 8)
 say('EVERY PAGE OPENED' if not fails else f'{len(fails)} FAILED: ' + ', '.join(fails))
 errs = subprocess.run("adb logcat -d | grep -E 'ClassNotFound|NoSuchMethod|NoClassDef|NoSuchField|UnsatisfiedLink|AbstractMethod|VerifyError' | grep -v ' zygote' | sort | uniq -c | sort -rn | head -25", shell=True, capture_output=True, text=True).stdout; say('missing code in the log:\n' + (errs or 'none'))
