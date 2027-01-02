@@ -114,7 +114,9 @@ jobs:
             android/app/build/outputs/bundle/release/*.aab
 
   # v3.40.0: the optimised release file itself on real Android systems, walked as a visitor. Never blocks the app build.
+  # Only when started by hand (Run workflow): it opens a real property page, which counts as a view.
   walk:
+    if: github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-24.04
     continue-on-error: true
