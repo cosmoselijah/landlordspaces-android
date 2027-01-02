@@ -23,7 +23,7 @@ def nodes():
 def crash(): return subprocess.run(['adb', 'logcat', '-d', '-b', 'crash'], capture_output=True, text=True).stdout
 def step(name, wait=6, need=None):
     global n; n += 1; time.sleep(wait); ns = nodes()
-    for l in ('Got it', 'Not now'):  # the phone's own note about a full screen, and the app's offer to turn on location
+    for l in ('Got it', 'Not now', 'While using the app', 'Allow only while using the app'):  # the phone's own note about a full screen, and the app's offer to turn on location
         m = [b for w, b, _ in ns if w == l]
         if m: sh('input', 'tap', str((m[0][0] + m[0][2]) // 2), str((m[0][1] + m[0][3]) // 2)); time.sleep(3); ns = nodes()
     words = [w for w, _, p in ns if p == P]; alive = sh('pidof', P).strip(); c = crash()
@@ -56,7 +56,7 @@ own = sh('stat', '-c', '%U:%G', f'/data/data/{P}').strip(); sh(f'mkdir -p {X}; e
 sh('am', 'start', '-W', '-n', P + '/.MainActivity'); step('welcome', 14)
 if tap('Browse homes without an account'): time.sleep(4); tap('Skip')
 step('home', 14); up(3); step('home-lower', 4); memory('home')
-for t in ('Explore', 'Map', 'Saved', 'Profile'): tap(t, last=True, exact=True); step('tab-' + t.lower(), 12 if t != 'Saved' else 5)
+for t in ('Explore', 'Map', 'Saved', 'Profile'): tap(t, last=True, exact=True); step('tab-' + t.lower(), 12 if t != 'Saved' else 5); t in ('Saved', 'Profile') and tap('Keep browsing without signing in') and time.sleep(5)
 memory('after the map'); tap('Home', last=True, exact=True); step('tab-home', 5)
 link('/search'); step('search', 12)
 ns = nodes(); homes = [b for w, b, p in ns if p == P and '₦' in w and b[1] > 500]
@@ -65,7 +65,9 @@ else: say('      no home with a price on the search page')
 for _ in range(16):
     if any('nearby infrastructure' in w.lower() for w, _, _ in nodes()): break
     up()
-up(); step('nearby', 14); memory('the neighbourhood map'); sh('input', 'keyevent', '4'); step('back', 5)
+up(); step('nearby', 14); memory('the neighbourhood map'); up(); step('nearby-lower', 5)
+if tap('Directions', 'Get directions'): step('directions', 14); memory('directions'); sh('input', 'keyevent', '4'); time.sleep(4)
+sh('input', 'keyevent', '4'); step('back', 5)
 link('/account/wallet'); step('needs-sign-in', 9); tap('Keep browsing without signing in'); step('browsing-again', 8)
 sh('input', 'keyevent', '3'); time.sleep(8); memory('in the background'); sh('am', 'start', '-W', '-n', P + '/.MainActivity'); step('back-to-the-app', 8)
 say('EVERY PAGE OPENED' if not fails else f'{len(fails)} FAILED: ' + ', '.join(fails))
