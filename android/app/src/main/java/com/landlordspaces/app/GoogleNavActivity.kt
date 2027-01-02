@@ -84,7 +84,13 @@ class GoogleNavActivity : FragmentActivity() {
             setOnClickListener { quit("You chose Landlordspaces navigation.") }
         }
         box.addView(skipView, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER_HORIZONTAL or android.view.Gravity.BOTTOM).apply { bottomMargin = 160 })
+        // from Android 15 a screen runs behind the clock and the phone's own buttons: keep Google's guidance clear of both
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(box) { v, i ->
+            val b = i.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(b.left, b.top, b.right, b.bottom); i
+        }
         setContentView(box)
+        onBackPressedDispatcher.addCallback(this, back)
         if (savedInstanceState == null) supportFragmentManager.beginTransaction().replace(navBox.id, SupportNavigationFragment.newInstance()).commitNow()
         if (!BuildConfig.GOOGLE_NAV) { quit("Google navigation is not set up in this build."); return }
         if (BuildConfig.DEBUG) Log.i(TAG, "package=$packageName signing SHA-1=${signingSha1()} (must match the key's Android restriction in Google Cloud)")
@@ -220,9 +226,12 @@ class GoogleNavActivity : FragmentActivity() {
         java.security.MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString(":") { String.format("%02X", it) }
     } catch (e: Exception) { "unknown (${e.javaClass.simpleName})" }
 
-    override fun onBackPressed() {
-        setResult(Activity.RESULT_OK, Intent().putExtra("arrived", arrived))
-        @Suppress("DEPRECATION") super.onBackPressed()
+    /** v3.40.0: Android 16 no longer calls onBackPressed, so Back is answered here. */
+    private val back = object : androidx.activity.OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+            setResult(Activity.RESULT_OK, Intent().putExtra("arrived", arrived))
+            finish()
+        }
     }
 
     override fun onDestroy() {

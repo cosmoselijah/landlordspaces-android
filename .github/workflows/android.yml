@@ -40,7 +40,7 @@ jobs:
           fi
           echo "Using $SM"
           yes | "$SM" --sdk_root="$SDK" --licenses > /dev/null || true
-          "$SM" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0"
+          "$SM" --sdk_root="$SDK" "platforms;android-36" "build-tools;36.0.0"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "sdk.dir=$SDK" > "$GITHUB_WORKSPACE/android/local.properties"
 
@@ -97,6 +97,10 @@ jobs:
       - name: Show checksum
         run: sha256sum app/build/outputs/apk/release/*.apk app/build/outputs/bundle/release/*.aab
 
+      # v3.40.0: stops the build when Google Play would refuse the file or limit the app
+      - name: Google Play's rules
+        run: python3 tools/play700.py
+
       - name: Show signing certificate fingerprints (public; needed for Google API key restrictions)
         run: |
           AS=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
@@ -108,6 +112,43 @@ jobs:
           path: |
             android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/bundle/release/*.aab
+
+  # v3.40.0: the optimised release file itself on real Android systems, walked as a visitor. Never blocks the app build.
+  walk:
+    needs: build
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [28, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: landlordspaces-android
+          path: release
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: Walk through the app
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          cores: 4
+          ram-size: 4096M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: python3 android/tools/walk700.py release
+      - name: Print small copies (design review reads them from the log)
+        if: always()
+        run: |
+          command -v convert > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq imagemagick > /dev/null; }
+          for f in /tmp/walk/*.png; do [ -f "$f" ] || continue; n=$(basename "${f%.png}"); convert "$f" -resize '420x950>' -quality 62 "/tmp/$n.jpg" && base64 -w 60000 "/tmp/$n.jpg" | sed "s/^/SHOT $n /"; done
 
   # Design check: renders the new screens with Robolectric and the live public website data. Never blocks the app build.
   screens:
@@ -127,7 +168,7 @@ jobs:
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           SM="$(command -v sdkmanager || find "$SDK" /usr/local/lib/android -maxdepth 6 -name sdkmanager -type f 2>/dev/null | head -n1)"
           yes | "$SM" --sdk_root="$SDK" --licenses > /dev/null || true
-          "$SM" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0"
+          "$SM" --sdk_root="$SDK" "platforms;android-36" "build-tools;36.0.0"
           echo "sdk.dir=$SDK" > "$GITHUB_WORKSPACE/android/local.properties"
       - uses: gradle/actions/setup-gradle@v4
         with:

@@ -16,9 +16,9 @@ android {
     defaultConfig {
         applicationId = "com.landlordspaces.app"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 118
-        versionName = "3.39.1"
+        targetSdk = 36 // v3.40.0: Android 16, which Google Play asks for in every new upload
+        versionCode = 119
+        versionName = "3.40.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Google Navigation SDK key: from the MAPS_API_KEY repository secret at build time, never stored in the code.
         val mapsKey = System.getenv("MAPS_API_KEY") ?: ""
@@ -43,7 +43,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // v3.40.0: Google Play asks for optimised code (at least 25%) from 15 February 2027. Unused code and pictures are left out of the release.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (ksPath != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }

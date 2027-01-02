@@ -41,6 +41,7 @@ object PhoneStorage {
     /** The one image loader every photo in the app uses. Set up once, when the app starts. */
     fun install(c: Context) {
         val app = c.applicationContext
+        letGo(app)
         coil.Coil.setImageLoader {
             ImageLoader.Builder(app)
                 .memoryCache { MemoryCache.Builder(app).maxSizePercent(0.20).build() }
@@ -57,6 +58,19 @@ object PhoneStorage {
                 .respectCacheHeaders(false)
                 .build()
         }
+    }
+
+    private var watching = false
+    /** v3.40.0: when the app leaves the screen, the photos held in memory are let go. They come back from the phone's own storage, not from the internet. */
+    private fun letGo(app: Context) {
+        if (watching) return
+        watching = true
+        app.registerComponentCallbacks(object : android.content.ComponentCallbacks2 {
+            override fun onConfigurationChanged(c: android.content.res.Configuration) {}
+            @Deprecated("Deprecated in Java") override fun onLowMemory() { free() }
+            override fun onTrimMemory(level: Int) { if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) free() }
+            private fun free() { runCatching { app.imageLoader.memoryCache?.clear() } }
+        })
     }
 
     fun photoBytes(c: Context): Long = try { c.applicationContext.imageLoader.diskCache?.size ?: 0L } catch (e: Exception) { 0L }
