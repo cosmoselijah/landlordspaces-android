@@ -138,7 +138,7 @@ fun IdCentreScreen(repo: Repo, onBack: () -> Unit, d0: JSONObject? = null) {
                 Icon(Icons.Outlined.ChevronRight, null, tint = Brand.Muted)
             }
         }
-        Note85(Icons.Outlined.Shield, "Your information is encrypted and handled in line with the Nigeria Data Protection Act (2023). Landlordspaces never asks for these numbers by phone, email or chat.")
+        Note85(Icons.Outlined.Shield, "Your information is encrypted and handled in line with the Nigeria Data Protection Act (2023).")
     }
 }
 

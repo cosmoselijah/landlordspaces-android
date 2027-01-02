@@ -76,6 +76,7 @@ fun boardOf(d: Draft, publish: Boolean, online: Boolean): Board673 {
         d.state == "sent" && !publish -> Board673(100, 4, "Saved", "Your property is in your account as a draft.", files, publish, "ok")
         d.state == "sent" && pub == "published" -> Board673(100, 4, "Your property is live", "It is on Landlordspaces now, and people can find it. A confirmation email is on its way.", files, publish, "live")
         d.state == "sent" && pub == "pending" -> Board673(100, 4, "Sent for a quick check", d.note, files, publish, "wait")
+        (d.state == "sent" || d.state == "failed") && pub == "nin" -> Board673(if (d.state == "sent") 96 else 5, 3, "Verify your NIN to list more", d.note, files, publish, "nin") // v3.41.0
         d.state == "sent" || d.state == "failed" -> Board673(if (d.state == "sent") 96 else 5, 3, "Not published yet", d.note.ifBlank { "Something is missing." }, files, publish, "fix")
         d.state == "draft" -> Board673(Up673.percent(d), 1, "Stopped", "What was already sent is kept. You can continue at any time.", files, publish, "stop")
         !online && d.state == "queued" -> Board673(Up673.percent(d), if (d.serverId == 0) 0 else 1, if (publish) "Waiting for a connection" else "Waiting to save", "It continues by itself as soon as you are online, even if you leave this screen.", files, publish, "")
@@ -92,7 +93,7 @@ fun boardOf(d: Draft, publish: Boolean, online: Boolean): Board673 {
 fun PublishBoard(b: Board673, onStop: () -> Unit, onContinue: () -> Unit, onFix: () -> Unit, onView: () -> Unit, onClose: () -> Unit) {
     val shown by animateFloatAsState(b.percent.toFloat(), tween(500), label = "percent")
     val good = b.end == "live" || b.end == "wait" || b.end == "ok"
-    val ring = if (b.end == "fix" || b.end == "stop") Brand.Warn else Brand.Primary; val track = Brand.MintSoft
+    val ring = if (b.end == "fix" || b.end == "nin" || b.end == "stop") Brand.Warn else Brand.Primary; val track = Brand.MintSoft
     Column(Modifier.fillMaxSize().background(Brand.Bg).statusBarsPadding().navigationBarsPadding()) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Box(Modifier.size(156.dp).semantics { contentDescription = "${b.percent} percent" }, contentAlignment = Alignment.Center) {
@@ -125,6 +126,7 @@ fun PublishBoard(b: Board673, onStop: () -> Unit, onContinue: () -> Unit, onFix:
             when (b.end) {
                 "live" -> { PrimaryButton("View my property", onView, Modifier.fillMaxWidth()); OutlineButton("Done", onClose, Modifier.fillMaxWidth()) }
                 "wait", "ok" -> PrimaryButton("Done", onClose, Modifier.fillMaxWidth())
+                "nin" -> { PrimaryButton("Verify with NIN", onFix, Modifier.fillMaxWidth()); OutlineButton("Keep as draft", onClose, Modifier.fillMaxWidth()) }
                 "fix" -> { PrimaryButton("Fix it", onFix, Modifier.fillMaxWidth()); OutlineButton("Keep as draft", onClose, Modifier.fillMaxWidth()) }
                 "stop" -> { PrimaryButton("Continue", onContinue, Modifier.fillMaxWidth()); OutlineButton("Keep as draft", onClose, Modifier.fillMaxWidth()) }
                 else -> { OutlineButton("Hide and keep uploading", onClose, Modifier.fillMaxWidth()); TextButton(onStop, Modifier.fillMaxWidth()) { Text("Stop and keep as draft", color = Brand.Muted) } }
@@ -157,7 +159,7 @@ fun PublishScreen(session: Session, id: String, publish: Boolean, onEdit: () -> 
     PublishBoard(boardOf(cur, publish, online),
         onStop = { Drafts.stop(ctx, id) },
         onContinue = { Drafts.resume(ctx, id); run += 1 },
-        onFix = { if (cur.serverId > 0) { onClose(); Nav621.open(PropertyFormRoute(cur.serverId)) } else onEdit() },
+        onFix = { if (cur.fields.optString("_pub") == "nin") { onClose(); Nav621.open(IdNinRoute) } else if (cur.serverId > 0) { onClose(); Nav621.open(PropertyFormRoute(cur.serverId)) } else onEdit() },
         onView = { val slug = cur.fields.optString("_slug"); onClose(); if (slug.isNotEmpty()) Nav621.open(ListingScreen(slug)) },
         onClose = onClose)
 }

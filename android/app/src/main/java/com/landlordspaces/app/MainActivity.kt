@@ -687,6 +687,7 @@ fun MainShell(session: Session, link: MutableState<String?>, guest: Boolean = fa
             if (band) EnvBand(env) { switchEnv(it) }
             ForceBar()
             val notice by Comms.bar.collectAsState()
+            NinGateHost()
             if (repo.offline) OfflineBanner(waiting = session.pending() + Drafts.waiting(context), top = notice == null)
             val inner = if (band || repo.offline || notice != null) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
             Box(Modifier.weight(1f).fillMaxWidth().then(inner)) {

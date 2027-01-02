@@ -263,7 +263,7 @@ fun ListScreen(
         scope.launch {
             online { repo.session.call("POST", "/listings/$id/publish", JSONObject()) }
                 .onSuccess { message = it.optString("message").ifBlank { "Your property is live." }; loadServer() }
-                .onFailure { e -> message = friendly(e); if (e is ApiError && e.code == "pin") openWeb("Map pin", "app:loc:$id") else if (e is ApiError && e.code in setOf("photos", "details")) editProperty9(id, "") }
+                .onFailure { e -> message = friendly(e); if (NinGate.on(e)) Unit else if (e is ApiError && e.code == "pin") openWeb("Map pin", "app:loc:$id") else if (e is ApiError && e.code in setOf("photos", "details")) editProperty9(id, "") }
         }
     }
     // v3.30.12: puts a closed listing back on the market on the same page address; anything missing opens the edit page
@@ -272,12 +272,12 @@ fun ListScreen(
         scope.launch {
             online { repo.session.fresh("POST", "/listings/$id/relist", JSONObject()) }
                 .onSuccess { message = it.optString("message").ifBlank { "Relisted." }; tab = if (it.optString("status") == "published") "live" else "drafts"; loadServer() }
-                .onFailure { e -> message = friendly(e); if (e is ApiError && e.status == 422) { if (e.code == "pin") openWeb("Map pin", "app:loc:$id") else if (e.code in setOf("photos", "details")) editProperty9(id, "", relist = true) } }
+                .onFailure { e -> message = friendly(e); NinGate.on(e); if (e is ApiError && e.status == 422) { if (e.code == "pin") openWeb("Map pin", "app:loc:$id") else if (e.code in setOf("photos", "details")) editProperty9(id, "", relist = true) } }
         }
     }
     fun statusChange(id: Int, status: String, done: String) {
         scope.launch {
-            online { repo.setListingStatus(id, status) }.onSuccess { message = done; loadServer() }.onFailure { message = friendly(it) }
+            online { repo.setListingStatus(id, status) }.onSuccess { message = done; loadServer() }.onFailure { message = friendly(it); NinGate.on(it) }
         }
     }
 

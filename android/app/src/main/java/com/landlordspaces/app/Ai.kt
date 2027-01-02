@@ -186,7 +186,7 @@ fun AiScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> Unit, 
                 }
                 IconButton({ ask(text) }, enabled = text.isNotBlank() && !busy) { Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = if (text.isNotBlank() && !busy) Brand.Primary else Brand.Muted) }
             }
-            Text("Questions are saved with your account and approximate location to improve the answers. Never type a PIN or code.", color = Brand.Muted, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+            Text("Questions are saved with your account and approximate location to improve the answers.", color = Brand.Muted, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
             }
         }
     }

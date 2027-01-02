@@ -46,7 +46,7 @@ import org.json.JSONObject
 
 /** Profile photo: shows the current photo with Change / Remove. The website re-encodes the picture before it is shown. */
 @Composable
-fun ProfilePhotoCard(repo: Repo, photo0: String, name: String) {
+fun ProfilePhotoCard(repo: Repo, photo0: String, name: String, locked: Boolean = false) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var photo by remember(photo0) { mutableStateOf(photo0) }
@@ -78,7 +78,7 @@ fun ProfilePhotoCard(repo: Repo, photo0: String, name: String) {
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Profile photo", fontWeight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!locked) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ pick.launch("image/*") }, enabled = !busy) { Text(if (photo.isEmpty()) "Add photo" else "Change") }
                 if (photo.isNotEmpty()) TextButton({
                     busy = true; note = ""

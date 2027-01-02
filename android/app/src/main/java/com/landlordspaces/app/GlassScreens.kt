@@ -470,7 +470,7 @@ fun ProfileGlass(
     var deleting by remember { mutableStateOf(false) }
     var signingOut by remember { mutableStateOf(false) }
     fun load() { scope.launch { error = ""; online { repo.account() }.onSuccess { acc = it }.onFailure { if (acc == null) error = friendly(it) } } }
-    LaunchedEffect(Unit) { load() }
+    LaunchedEffect(Refresh6.tick) { load() }
     val u = acc?.optJSONObject("user")
     val sum = acc?.optJSONObject("summary")
     val completion = acc?.optInt("completion") ?: 0
@@ -482,7 +482,7 @@ fun ProfileGlass(
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(u?.str("name")?.ifEmpty { null } ?: repo.session.name, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Glass.Text, maxLines = 1)
-                        if (u?.optBoolean("verified") == true) Icon(Icons.Outlined.Verified, "Verified", Modifier.padding(start = 6.dp).size(17.dp), tint = Glass.Mint)
+                        if (u?.optBoolean("verified") == true || u?.optJSONObject("kyc").ninVerified()) Icon(Icons.Outlined.Verified, "Verified", Modifier.padding(start = 6.dp).size(17.dp), tint = Glass.Mint)
                     }
                     Text(u?.str("email") ?: "", fontSize = 12.5.sp, color = Glass.Text2, maxLines = 1)
                 }
@@ -498,9 +498,12 @@ fun ProfileGlass(
     // v3.26.0: Profile is exactly: My Profile, Verification & Badge, Security & Sign-In (Wallet PIN + Fingerprint), Bank Accounts,
     // Notifications, Country, Language & Currency, Storage & Data, My Reports, Help & Support, Assistant, Sign Out, Delete Account.
     val account: @Composable () -> Unit = {
-        SolidPanel(Modifier.fillMaxWidth(), 10.dp) {
-            ProfileRow(Icons.Outlined.Person, "My Profile", openProfile)
-            ProfileRow(Icons.Outlined.Verified, "Verification & Badge", { openWeb("Verification", "app:verification") })
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (acc != null) NinPanel(u?.optJSONObject("kyc")) // v3.41.0: verify with the NIN, or Account Verified with its last 4 digits
+            SolidPanel(Modifier.fillMaxWidth(), 10.dp) {
+                ProfileRow(Icons.Outlined.Person, "My Profile", openProfile)
+                ProfileRow(Icons.Outlined.Verified, "Verification & Badge", { openWeb("Verification", "app:verification") })
+            }
         }
     }
     val security: @Composable () -> Unit = {

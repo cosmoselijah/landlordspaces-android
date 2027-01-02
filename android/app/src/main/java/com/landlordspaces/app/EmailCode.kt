@@ -127,7 +127,7 @@ fun EmailVerifyScreen(session: Session, onDone: () -> Unit, onLater: () -> Unit)
                 if (info.isNotEmpty()) Text(info, color = Color(0xFF087D59), fontSize = 14.sp, textAlign = TextAlign.Center)
                 PrimaryButton(if (busy) "Checking…" else "Verify email", { verify(code) }, Modifier.fillMaxWidth(), enabled = code.length == 6, loading = busy)
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFFFFF4D6)).padding(12.dp)) {
-                    Text("Never share this code. Landlordspaces support will never ask you for it.", fontSize = 13.sp, color = Color(0xFF5C4400))
+                    Text("Do not share this code.", fontSize = 13.sp, color = Color(0xFF5C4400))
                 }
                 OutlinedButton({ send() }, Modifier.fillMaxWidth().height(50.dp), enabled = wait == 0 && !busy, shape = RoundedCornerShape(25.dp)) {
                     Text(if (wait > 0) "Send a new code (${wait}s)" else "Send a new code", color = if (wait > 0) Color(0xFF94A3A0) else Color(0xFF087D59), fontWeight = FontWeight.SemiBold)

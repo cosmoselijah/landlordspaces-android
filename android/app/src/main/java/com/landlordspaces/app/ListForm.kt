@@ -83,6 +83,9 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
     val scope = rememberCoroutineScope()
     val formNew = form.has("structured"); val strict9 = form.optBoolean("structured", false); val minPhotos = form.optInt("min_photos", 0); val teamCheck = form.optBoolean("media_review", false)
     var going by remember { mutableStateOf<Pair<String, Boolean>?>(null) }; var made by remember { mutableStateOf(existing) } // v3.30.35: the publishing screen
+    // v3.41.0: after 3 properties the NIN comes first. Asked fresh, so a member who has just verified is not stopped.
+    var ninText by remember { mutableStateOf("") }
+    if (existing == null) LaunchedEffect(Unit) { online { session.fresh("GET", "/listing-form") }.onSuccess { ninText = it.optJSONObject("nin")?.optString("message").orEmpty() } }
     val markets = form.optJSONArray("markets").texts().ifEmpty { listOf("sell", "rent", "buy") }
     val types = form.optJSONArray("types").texts()
     val currencies = form.optJSONArray("currencies").texts().ifEmpty { listOf("NGN") }
@@ -95,6 +98,7 @@ internal fun ListingEditor(session: Session, form: JSONObject, existing: Draft?,
     var description by remember { mutableStateOf(f.optString("description")) }
     var market by remember { mutableStateOf(f.optString("market").ifEmpty { startMarket.takeIf { it in markets } ?: markets.first() }) }
     var type by remember { mutableStateOf(f.optString("type")) }
+    if (ninText.isNotEmpty() && market != "buy") NinAsk(ninText, { onClose(); Nav621.open(IdNinRoute) }, onClose, if ("buy" in markets) ({ market = "buy" }) else null)
     var price by remember { mutableStateOf(f.optString("price")) }
     var currency by remember { mutableStateOf(f.optString("currency").ifEmpty { defaults.optString("currency", currencies.first()) }) }
     var period by remember { mutableStateOf(f.optString("price_period").ifEmpty { "year" }) }

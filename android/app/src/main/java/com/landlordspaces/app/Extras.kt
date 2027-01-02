@@ -182,29 +182,29 @@ fun ProfileScreen(repo: Repo, onBack: () -> Unit, openWeb: (String, String) -> U
     var saving by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
     var good by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        online { repo.me() }.onSuccess { u -> name = u.str("name"); phone = u.str("phone"); city = u.str("city"); email = u.str("email"); photo = u.str("avatar") }.onFailure { note = friendly(it) }
+    var kyc by remember { mutableStateOf<JSONObject?>(null) } // v3.41.0: NIN state and the details it locks
+    LaunchedEffect(Refresh6.tick) {
+        online { repo.session.fresh("GET", "/me").getJSONObject("user") }.onSuccess { u -> kyc = u.optJSONObject("kyc"); name = u.str("name"); phone = u.str("phone"); city = u.str("city"); email = u.str("email"); photo = u.str("avatar") }.onFailure { note = friendly(it) }
         loading = false
     }
     Column(Modifier.fillMaxSize().background(Brand.Bg)) {
         TopBar("My Profile", onBack)
         Loadable(loading, "", {}) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ProfilePhotoCard(repo, photo, name) // v3.30.0: native photo upload
-                Text("Full name", fontWeight = FontWeight.SemiBold)
-                LsField(name, { name = it }, "Your name")
-                Text("Email", fontWeight = FontWeight.SemiBold)
-                Text(email, color = Brand.Muted)
-                Text("Phone", fontWeight = FontWeight.SemiBold)
-                LsField(phone, { phone = it }, "+234…", keyboard = KeyboardOptions(keyboardType = KeyboardType.Phone))
-                Text("City", fontWeight = FontWeight.SemiBold)
-                LsField(city, { city = it }, "Where you are based")
+                val shut = kyc.lockedKeys(); val open = listOf("name", "phone", "city").filter { it !in shut }
+                NinPanel(kyc)
+                ProfilePhotoCard(repo, photo, name, "avatar" in shut) // v3.30.0: native photo upload
+                if ("name" in shut) LockedLine("Full name", name) else { Text("Full name", fontWeight = FontWeight.SemiBold); LsField(name, { name = it }, "Your name") }
+                if (shut.isNotEmpty()) LockedLine("Email", email) else { Text("Email", fontWeight = FontWeight.SemiBold); Text(email, color = Brand.Muted) }
+                if ("phone" in shut) LockedLine("Phone", phone) else { Text("Phone", fontWeight = FontWeight.SemiBold); LsField(phone, { phone = it }, "+234…", keyboard = KeyboardOptions(keyboardType = KeyboardType.Phone)) }
+                if ("city" in shut) LockedLine("City", city) else { Text("City", fontWeight = FontWeight.SemiBold); LsField(city, { city = it }, "Where you are based") }
+                if (shut.isNotEmpty()) Text("Your account is verified, so these details are locked." + (if (open.isNotEmpty()) " A missing detail can be added once." else "") + " Contact support if something must be corrected.", color = Brand.Muted, fontSize = 13.sp, lineHeight = 18.sp)
                 if (note.isNotEmpty()) Text(note, color = if (good) Brand.Primary else Brand.Danger, fontSize = 13.sp)
-                PrimaryButton("Save changes", {
+                if (open.isNotEmpty()) PrimaryButton("Save changes", {
                     saving = true; note = ""
                     scope.launch {
                         online { repo.saveProfile(name, phone, city) }
-                            .onSuccess { good = true; note = "Saved."; repo.session.name = name }
+                            .onSuccess { good = true; note = "Saved."; repo.session.name = name; it.optJSONObject("user")?.optJSONObject("kyc")?.let { k -> kyc = k } }
                             .onFailure { good = false; note = friendly(it) }
                         saving = false
                     }

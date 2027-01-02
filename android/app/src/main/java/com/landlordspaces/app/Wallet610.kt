@@ -43,7 +43,6 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -330,10 +329,6 @@ fun Wallet610Screen(repo: Repo, openWeb: (String, String) -> Unit, openSavings: 
                     TextButton({ pinOpen = true }) { Text(if (pinSet) "Change" else "Set PIN", color = P.teal, fontWeight = FontWeight.Bold) }
                 }
                 if (bioOn) TextButton({ w10Prefs(ctx).edit().remove("pin_enc").apply(); notice = "Fingerprint for withdrawals is off on this phone." }) { Text("Turn off fingerprint for withdrawals", color = P.muted, fontSize = 12.5.sp) }
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.waitBg).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.WarningAmber, null, Modifier.size(18.dp), tint = P.wait)
-                    Text("Landlordspaces staff will never ask for your PIN, a one-time code or a \"release fee\", \"activation fee\" or \"tax\" to free your money. Anyone who does is a scammer: do not pay, and report it.", color = P.wait, fontSize = 12.5.sp)
-                }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton({ openWeb("Bank accounts", "/account/wallet/banks") }) { Text("Bank accounts", color = P.teal) }
                     TextButton({ openDeals() }) { Text("Deals & deposits", color = P.teal) }
@@ -650,14 +645,10 @@ private fun W10Withdraw(P: W10P, repo: Repo, sum: JSONObject, onDone: (String) -
                 Text(money2(used, c) + " / " + money2(max, c) + " used today", color = P.muted, fontSize = 12.sp, style = Tnum)
             }
             sel?.str("helper")?.takeIf { it.isNotEmpty() }?.let { Text(it, color = P.muted, fontSize = 12.sp) }
-            // 4. full-width PIN, fingerprint, one anti-scam note
+            // 4. full-width PIN, fingerprint
             if (pinNeeded && !pinSet) {
                 Text("Set your 4-digit Wallet PIN first. You need it for every withdrawal.", color = P.wait, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.waitBg).padding(10.dp))
                 TextButton(setPin) { Text("Set PIN", color = P.teal, fontWeight = FontWeight.Bold) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
-                Icon(Icons.Outlined.Shield, null, Modifier.size(15.dp), tint = P.muted)
-                Text(sh?.str("scam")?.ifEmpty { null } ?: "Never share your PIN or OTP.", color = P.muted, fontSize = 12.sp)
             }
             if (msg.isNotEmpty()) Text(msg, color = P.bad, fontSize = 13.sp)
             // 5. the button says what is missing, or the exact amount

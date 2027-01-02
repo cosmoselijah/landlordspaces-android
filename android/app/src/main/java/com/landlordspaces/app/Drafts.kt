@@ -250,7 +250,7 @@ object Drafts {
                             r.optString("message").ifBlank { "Your property is live." }
                         } catch (e: ApiError) {
                             if (e.status == 401 || e.status == 429 || e.status >= 500) throw e
-                            pubIs = "no"
+                            pubIs = if (e.code == "nin") "nin" else "no"
                             "Your property is saved as a draft. " + (e.message ?: "Please check the property.")
                         }
                     }
@@ -266,7 +266,7 @@ object Drafts {
                         update(c, id) { it.state = "queued" }
                         break
                     }
-                    update(c, id) { it.state = "failed"; it.note = e.message ?: "The server could not accept this property." }
+                    update(c, id) { it.state = "failed"; it.fields.put("_pub", if (e.code == "nin") "nin" else ""); it.note = e.message ?: "The server could not accept this property." }
                 } catch (e: java.io.IOException) {
                     update(c, id) { it.state = "queued" }
                     break
